@@ -68,7 +68,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const token = options.getToken ? await options.getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
     if (extra.idempotencyKey) headers['Idempotency-Key'] = extra.idempotencyKey;
-    let payload: BodyInit | undefined;
+    let payload: FormData | string | undefined;
     if (extra.form) payload = extra.form;
     else if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
