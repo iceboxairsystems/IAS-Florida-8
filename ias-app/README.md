@@ -1,0 +1,42 @@
+# IAS Florida platform
+
+In-house replacement for Housecall Pro: customers and equipment, schedule, technician field work, estimates with signatures, invoices, Stripe payments and Deep Freeze / Glacier memberships.
+
+- **IAS Team** (`apps/team`): staff app for the owner, dispatcher and technicians.
+- **IAS Florida** (`apps/client`): customer app.
+- **API** (`apps/api`): backend + background worker.
+
+Both apps run in the browser and ship to iPhone and Android with Capacitor.
+
+## Quick start (development)
+
+Requirements: Node 22, PostgreSQL 16 (or Docker).
+
+```bash
+cd ias-app
+npm install
+npm run db:start                      # local Postgres on port 54329 (or: docker compose -f infra/docker-compose.yml up -d)
+cp apps/api/.env.example apps/api/.env   # then fill APP_ENCRYPTION_KEY and APP_HMAC_KEY (openssl rand -base64 32)
+npm run db:migrate -w @ias/api
+npm run db:seed -w @ias/api           # SEED_DEMO=true for demo data
+npm run dev:api                       # http://localhost:4000
+npm run dev:team                      # http://localhost:5174
+npm run dev:client                    # http://localhost:5173
+```
+
+## Quality checks
+
+```bash
+npm run typecheck
+npm test
+```
+
+## Documentation
+
+- [docs/ESPECIFICACION.md](docs/ESPECIFICACION.md): the client's specification
+- [docs/POR-CONFIRMAR.md](docs/POR-CONFIRMAR.md): open questions and decisions taken meanwhile
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it fits together
+- [docs/CONVENTIONS.md](docs/CONVENTIONS.md): coding rules
+- [docs/SECURITY.md](docs/SECURITY.md): security model
+- [docs/OPERATIONS.md](docs/OPERATIONS.md): deployment, backups, costs
+- [docs/DESIGN.md](docs/DESIGN.md): design system
