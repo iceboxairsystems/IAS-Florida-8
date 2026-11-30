@@ -2,6 +2,7 @@
  * Test fixtures for the money modules (estimates, invoices, reports).
  * Only imported by *.test.ts files.
  */
+import { vi } from 'vitest';
 import { and, desc, eq, lte } from 'drizzle-orm';
 import type { MembershipPlan, MembershipStatus, PricingMembership } from '@ias/shared';
 import type { DbOrTx } from '../../db/client';
@@ -130,4 +131,25 @@ export function allKeys(value: unknown, out = new Set<string>()): Set<string> {
     }
   }
   return out;
+}
+
+/*
+ * Module mocks for vi.mock factories. They keep every real export of the
+ * module and replace only the cross-module calls these tests control:
+ *   vi.mock('../notifications/service', async (orig) => (await import('./testing')).mockNotifications(await orig<object>()));
+ */
+
+/** notify() becomes a spy, so tests can check what would be sent. */
+export function mockNotifications(actual: object) {
+  return { ...actual, notify: vi.fn(async () => undefined) };
+}
+
+/** onInvoiceIssued() becomes a spy (autopay belongs to the payments module). */
+export function mockPayments(actual: object) {
+  return { ...actual, onInvoiceIssued: vi.fn(async () => undefined) };
+}
+
+/** getPricingMembership() reads the memberships table directly (see testPricingMembership). */
+export function mockMemberships(actual: object) {
+  return { ...actual, getPricingMembership: vi.fn(testPricingMembership) };
 }

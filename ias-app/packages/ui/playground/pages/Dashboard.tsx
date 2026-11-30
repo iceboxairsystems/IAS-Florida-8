@@ -141,7 +141,7 @@ export function DashboardPage() {
         />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="mt-6 grid gap-6 2xl:grid-cols-[minmax(0,1fr)_400px]">
         <section aria-labelledby="today-jobs" className="min-w-0">
           <div className="mb-3 flex items-end justify-between gap-3">
             <h2 id="today-jobs" className="font-display text-heading font-normal">
@@ -161,7 +161,7 @@ export function DashboardPage() {
           />
         </section>
 
-        <aside className="flex flex-col gap-6">
+        <aside className="grid content-start gap-6 lg:grid-cols-2 2xl:grid-cols-1">
           <Card padding="none" variant="glass">
             <div className="p-4 pb-2 sm:p-5 sm:pb-2">
               <CardHeader

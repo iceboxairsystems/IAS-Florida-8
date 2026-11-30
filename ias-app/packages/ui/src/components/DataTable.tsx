@@ -26,6 +26,8 @@ export interface DataTableColumn<T> {
    * · field (label: value grid, default) · hidden.
    */
   mobile?: 'title' | 'subtitle' | 'meta' | 'field' | 'hidden';
+  /** Allow the cell text to wrap (cells don't wrap by default). */
+  wrap?: boolean;
   className?: string;
 }
 
@@ -192,7 +194,12 @@ export function DataTable<T>({
                         {columns.map((column) => (
                           <td
                             key={column.id}
-                            className={cn('px-4 py-3.5 align-middle', alignClass[column.align ?? 'left'], column.className)}
+                            className={cn(
+                              'px-4 py-3 align-middle',
+                              !column.wrap && 'whitespace-nowrap',
+                              alignClass[column.align ?? 'left'],
+                              column.className,
+                            )}
                           >
                             {onRowClick && column === titleColumn ? (
                               <button

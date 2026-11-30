@@ -7,18 +7,14 @@ import { canonicalJson, sha256Hex } from '../../lib/crypto';
 import { seedPriceBook } from '../pricebook/seed';
 import { asSnapshot } from './document';
 import { ESTIMATE_TERMS_VERSION } from './terms';
-import { SIGNATURE_PNG, allKeys, createJob, createMembership, testPricingMembership } from './testing';
+import { SIGNATURE_PNG, allKeys, createJob, createMembership } from './testing';
 
-vi.mock('../notifications/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../notifications/service')>()),
-  notify: vi.fn(async () => undefined),
-}));
-vi.mock('../memberships/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../memberships/service')>()),
-  getPricingMembership: vi.fn(async (...args: Parameters<typeof testPricingMembership>) =>
-    (await import('./testing')).testPricingMembership(...args),
-  ),
-}));
+vi.mock('../notifications/service', async (importOriginal) =>
+  (await import('./testing')).mockNotifications(await importOriginal<object>()),
+);
+vi.mock('../memberships/service', async (importOriginal) =>
+  (await import('./testing')).mockMemberships(await importOriginal<object>()),
+);
 
 let t: TestContext;
 let owner: TestActor;
@@ -43,7 +39,7 @@ beforeEach(async () => {
 });
 afterAll(async () => t.close());
 
-async function call(actor: TestActor, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: unknown) {
+async function call(actor: TestActor, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) {
   return t.app.inject({ method, url, headers: actor.headers, ...(payload !== undefined ? { payload } : {}) });
 }
 

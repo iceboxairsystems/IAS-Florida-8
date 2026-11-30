@@ -353,6 +353,3 @@ export async function cancelQueuedSms(db: DbOrTx, phone: string): Promise<number
     .returning({ id: notifications.id });
   return rows.length;
 }
-
-// Re-exported helpers other modules use to build template variables.
-export { formatWindow, formatLongDate, formatShortDate } from './time';

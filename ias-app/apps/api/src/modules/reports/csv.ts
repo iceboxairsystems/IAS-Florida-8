@@ -175,5 +175,5 @@ export function centsToDollars(cents: number | null | undefined): string | null 
 export function toCsv(header: readonly string[], rows: CsvCell[][], options: CsvFormatOptions): string {
   const lines = [header.map((h) => quote(escapeFormula(h))).join(',')];
   for (const row of rows) lines.push(row.map((cell) => formatCell(cell, options)).join(','));
-  return `﻿${lines.join('\r\n')}\r\n`;
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
 }

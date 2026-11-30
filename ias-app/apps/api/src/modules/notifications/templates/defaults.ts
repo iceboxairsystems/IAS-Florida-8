@@ -138,108 +138,104 @@ Entra con tu número de teléfono o tu correo. Te enviaremos un código de un so
   job_scheduled: {
     sms: {
       en: {
-        body: `{{companyName}}: Hi {{customerName}}, your visit {{jobNumber}} is scheduled for {{windowText}} at {{address}}. Questions? Call {{companyPhone}}. ${STOP_EN}`,
+        body: `{{companyName}}: Hi {{customerName}}, your visit {{jobNumber}} is scheduled for {{date}}, {{window}} at {{address}}. Questions? Call {{companyPhone}}. ${STOP_EN}`,
       },
       es: {
-        body: `{{companyName}}: Hola {{customerName}}, tu visita {{jobNumber}} quedó agendada para el {{windowText}} en {{address}}. ¿Preguntas? Llama al {{companyPhone}}. ${STOP_ES}`,
+        body: `{{companyName}}: Hola {{customerName}}, tu visita {{jobNumber}} quedó agendada para el {{date}}, {{window}}, en {{address}}. ¿Preguntas? Llama al {{companyPhone}}. ${STOP_ES}`,
       },
     },
     email: {
       en: {
-        subject: 'Your visit is scheduled: {{windowText}}',
+        subject: 'Your visit is scheduled for {{date}}',
         body: `Hi {{customerName}},
 
 Your visit is confirmed. Here are the details:
 
-When: {{windowText}}
+Date: {{date}}
+Arrival window: {{window}}
 Where: {{address}}
-Technician: {{technicianName}}
+Service: {{summary}}
 Visit number: {{jobNumber}}
 
-The time shown is your arrival window. Your technician will arrive within it, and we'll text you when they're on the way.
-
-[View your visit]({{link}})
+Your technician will arrive within the arrival window, and we'll text you when they're on the way.
 
 Need a different time? Call us at {{companyPhone}}.`,
       },
       es: {
-        subject: 'Tu visita está agendada: {{windowText}}',
+        subject: 'Tu visita está agendada para el {{date}}',
         body: `Hola {{customerName}}:
 
 Tu visita está confirmada. Estos son los detalles:
 
-Cuándo: {{windowText}}
+Fecha: {{date}}
+Horario de llegada: {{window}}
 Dónde: {{address}}
-Técnico: {{technicianName}}
+Servicio: {{summary}}
 Número de visita: {{jobNumber}}
 
-El horario es tu ventana de llegada. El técnico llegará dentro de ese horario y te avisaremos por mensaje cuando vaya en camino.
-
-[Ver tu visita]({{link}})
+El técnico llegará dentro del horario de llegada y te avisaremos por mensaje cuando vaya en camino.
 
 ¿Necesitas otro horario? Llámanos al {{companyPhone}}.`,
       },
     },
     push: {
-      en: { subject: 'Visit scheduled', body: 'Your visit {{jobNumber}} is scheduled for {{windowText}}.' },
-      es: { subject: 'Visita agendada', body: 'Tu visita {{jobNumber}} quedó agendada para el {{windowText}}.' },
+      en: { subject: 'Visit scheduled', body: 'Your visit {{jobNumber}} is scheduled for {{date}}, {{window}}.' },
+      es: { subject: 'Visita agendada', body: 'Tu visita {{jobNumber}} quedó agendada para el {{date}}, {{window}}.' },
     },
   },
 
   job_rescheduled: {
     sms: {
       en: {
-        body: `{{companyName}}: Hi {{customerName}}, your visit {{jobNumber}} has a new time: {{windowText}}. Need a different time? Call {{companyPhone}}. ${STOP_EN}`,
+        body: `{{companyName}}: Hi {{customerName}}, your visit {{jobNumber}} has a new time: {{date}}, {{window}}. Need a different time? Call {{companyPhone}}. ${STOP_EN}`,
       },
       es: {
-        body: `{{companyName}}: Hola {{customerName}}, tu visita {{jobNumber}} cambió de horario: {{windowText}}. ¿Necesitas otro horario? Llama al {{companyPhone}}. ${STOP_ES}`,
+        body: `{{companyName}}: Hola {{customerName}}, tu visita {{jobNumber}} cambió de horario: {{date}}, {{window}}. ¿Necesitas otro horario? Llama al {{companyPhone}}. ${STOP_ES}`,
       },
     },
     email: {
       en: {
-        subject: 'Your visit has a new time: {{windowText}}',
+        subject: 'Your visit has a new time: {{date}}',
         body: `Hi {{customerName}},
 
 We've updated your visit. Here are the new details:
 
-When: {{windowText}}
+Date: {{date}}
+Arrival window: {{window}}
 Where: {{address}}
-Technician: {{technicianName}}
+Service: {{summary}}
 Visit number: {{jobNumber}}
-
-[View your visit]({{link}})
 
 If this time doesn't work for you, call us at {{companyPhone}} and we'll find a better one.`,
       },
       es: {
-        subject: 'Tu visita tiene un nuevo horario: {{windowText}}',
+        subject: 'Tu visita tiene un nuevo horario: {{date}}',
         body: `Hola {{customerName}}:
 
 Actualizamos tu visita. Estos son los nuevos detalles:
 
-Cuándo: {{windowText}}
+Fecha: {{date}}
+Horario de llegada: {{window}}
 Dónde: {{address}}
-Técnico: {{technicianName}}
+Servicio: {{summary}}
 Número de visita: {{jobNumber}}
-
-[Ver tu visita]({{link}})
 
 Si este horario no te funciona, llámanos al {{companyPhone}} y buscamos otro.`,
       },
     },
     push: {
-      en: { subject: 'Visit rescheduled', body: 'Your visit {{jobNumber}} is now {{windowText}}.' },
-      es: { subject: 'Visita reprogramada', body: 'Tu visita {{jobNumber}} ahora es el {{windowText}}.' },
+      en: { subject: 'Visit rescheduled', body: 'Your visit {{jobNumber}} is now {{date}}, {{window}}.' },
+      es: { subject: 'Visita reprogramada', body: 'Tu visita {{jobNumber}} ahora es el {{date}}, {{window}}.' },
     },
   },
 
   job_canceled: {
     sms: {
       en: {
-        body: `{{companyName}}: Hi {{customerName}}, your visit {{jobNumber}} ({{windowText}}) has been canceled. To book a new time, call {{companyPhone}}. ${STOP_EN}`,
+        body: `{{companyName}}: Hi {{customerName}}, your visit {{jobNumber}} ({{date}}, {{window}}) has been canceled. To book a new time, call {{companyPhone}}. ${STOP_EN}`,
       },
       es: {
-        body: `{{companyName}}: Hola {{customerName}}, tu visita {{jobNumber}} ({{windowText}}) fue cancelada. Para agendar otra fecha, llama al {{companyPhone}}. ${STOP_ES}`,
+        body: `{{companyName}}: Hola {{customerName}}, tu visita {{jobNumber}} ({{date}}, {{window}}) fue cancelada. Para agendar otra fecha, llama al {{companyPhone}}. ${STOP_ES}`,
       },
     },
     email: {
@@ -249,9 +245,10 @@ Si este horario no te funciona, llámanos al {{companyPhone}} y buscamos otro.`,
 
 Your visit has been canceled.
 
-When: {{windowText}}
+Date: {{date}}
+Arrival window: {{window}}
 Where: {{address}}
-Reason: {{reason}}
+Service: {{summary}}
 
 Whenever you're ready to book again, call us at {{companyPhone}} or request a visit in the app. We're here to help.`,
       },
@@ -261,67 +258,68 @@ Whenever you're ready to book again, call us at {{companyPhone}} or request a vi
 
 Tu visita fue cancelada.
 
-Cuándo: {{windowText}}
+Fecha: {{date}}
+Horario de llegada: {{window}}
 Dónde: {{address}}
-Motivo: {{reason}}
+Servicio: {{summary}}
 
 Cuando quieras agendar de nuevo, llámanos al {{companyPhone}} o pide una visita en la app. Estamos para ayudarte.`,
       },
     },
     push: {
-      en: { subject: 'Visit canceled', body: 'Your visit {{jobNumber}} ({{windowText}}) was canceled.' },
-      es: { subject: 'Visita cancelada', body: 'Tu visita {{jobNumber}} ({{windowText}}) fue cancelada.' },
+      en: { subject: 'Visit canceled', body: 'Your visit {{jobNumber}} ({{date}}, {{window}}) was canceled.' },
+      es: { subject: 'Visita cancelada', body: 'Tu visita {{jobNumber}} ({{date}}, {{window}}) fue cancelada.' },
     },
   },
 
   visit_reminder: {
     sms: {
       en: {
-        body: `{{companyName}}: Reminder: your visit {{jobNumber}} is tomorrow, {{windowText}}, at {{address}}. Need to change it? Call {{companyPhone}}. ${STOP_EN}`,
+        body: `{{companyName}}: Reminder: your visit {{jobNumber}} is tomorrow, {{date}}, {{window}}, at {{address}}. Need to change it? Call {{companyPhone}}. ${STOP_EN}`,
       },
       es: {
-        body: `{{companyName}}: Recordatorio: tu visita {{jobNumber}} es mañana, {{windowText}}, en {{address}}. ¿Necesitas cambiarla? Llama al {{companyPhone}}. ${STOP_ES}`,
+        body: `{{companyName}}: Recordatorio: tu visita {{jobNumber}} es mañana, {{date}}, {{window}}, en {{address}}. ¿Necesitas cambiarla? Llama al {{companyPhone}}. ${STOP_ES}`,
       },
     },
     email: {
       en: {
-        subject: 'Reminder: your visit is tomorrow, {{windowText}}',
+        subject: 'Reminder: your visit is tomorrow, {{date}}',
         body: `Hi {{customerName}},
 
 This is a friendly reminder of your visit tomorrow:
 
-When: {{windowText}}
+Date: {{date}}
+Arrival window: {{window}}
 Where: {{address}}
+Service: {{summary}}
 Technician: {{technicianName}}
 Visit number: {{jobNumber}}
 
 To help us work quickly, please make sure we can reach your indoor and outdoor units, and let us know about gate codes or pets.
 
-[View your visit]({{link}})
-
 Need to reschedule? Call us at {{companyPhone}}.`,
       },
       es: {
-        subject: 'Recordatorio: tu visita es mañana, {{windowText}}',
+        subject: 'Recordatorio: tu visita es mañana, {{date}}',
         body: `Hola {{customerName}}:
 
 Te recordamos tu visita de mañana:
 
-Cuándo: {{windowText}}
+Fecha: {{date}}
+Horario de llegada: {{window}}
 Dónde: {{address}}
+Servicio: {{summary}}
 Técnico: {{technicianName}}
 Número de visita: {{jobNumber}}
 
 Para trabajar más rápido, asegúrate de que podamos llegar a los equipos de adentro y de afuera, y avísanos si hay código de entrada o mascotas.
 
-[Ver tu visita]({{link}})
-
 ¿Necesitas cambiarla? Llámanos al {{companyPhone}}.`,
       },
     },
     push: {
-      en: { subject: 'Visit tomorrow', body: 'Reminder: your visit is tomorrow, {{windowText}}.' },
-      es: { subject: 'Visita mañana', body: 'Recordatorio: tu visita es mañana, {{windowText}}.' },
+      en: { subject: 'Visit tomorrow', body: 'Reminder: your visit is tomorrow, {{date}}, {{window}}.' },
+      es: { subject: 'Visita mañana', body: 'Recordatorio: tu visita es mañana, {{date}}, {{window}}.' },
     },
   },
 
@@ -339,9 +337,10 @@ Para trabajar más rápido, asegúrate de que podamos llegar a los equipos de ad
 
 {{technicianName}} is on the way to {{address}} for your visit {{jobNumber}}.
 
-Please make sure someone 18 or older is there and that we can reach your equipment.
+Arrival window: {{window}}
+Service: {{summary}}
 
-[View your visit]({{link}})
+Please make sure someone 18 or older is there and that we can reach your equipment.
 
 Questions? Call us at {{companyPhone}}.`,
       },
@@ -351,9 +350,10 @@ Questions? Call us at {{companyPhone}}.`,
 
 {{technicianName}} va en camino a {{address}} para tu visita {{jobNumber}}.
 
-Por favor asegúrate de que haya una persona mayor de 18 años en el lugar y de que podamos llegar a tus equipos.
+Horario de llegada: {{window}}
+Servicio: {{summary}}
 
-[Ver tu visita]({{link}})
+Por favor asegúrate de que haya una persona mayor de 18 años en el lugar y de que podamos llegar a tus equipos.
 
 ¿Preguntas? Llámanos al {{companyPhone}}.`,
       },
@@ -367,10 +367,10 @@ Por favor asegúrate de que haya una persona mayor de 18 años en el lugar y de 
   job_completed: {
     sms: {
       en: {
-        body: `{{companyName}}: Your visit {{jobNumber}} is complete. Thank you for choosing us! Details and invoice: {{link}} ${STOP_EN}`,
+        body: `{{companyName}}: Your visit {{jobNumber}} is complete. Thank you for choosing us! You'll find the details and your invoice in the {{companyName}} app. ${STOP_EN}`,
       },
       es: {
-        body: `{{companyName}}: Terminamos tu visita {{jobNumber}}. ¡Gracias por elegirnos! Detalles y factura: {{link}} ${STOP_ES}`,
+        body: `{{companyName}}: Terminamos tu visita {{jobNumber}}. ¡Gracias por elegirnos! Encontrarás los detalles y tu factura en la app de {{companyName}}. ${STOP_ES}`,
       },
     },
     email: {
@@ -380,11 +380,10 @@ Por favor asegúrate de que haya una persona mayor de 18 años en el lugar y de 
 
 {{technicianName}} finished your visit {{jobNumber}}. Thank you for choosing {{companyName}}!
 
+Service: {{summary}}
 Work summary: {{workSummary}}
 
-You can see the findings, photos and your invoice in the app.
-
-[View visit details]({{link}})
+You can see the findings, photos and your invoice in the {{companyName}} app.
 
 If anything isn't right, call us at {{companyPhone}} and we'll make it right.`,
       },
@@ -394,11 +393,10 @@ If anything isn't right, call us at {{companyPhone}} and we'll make it right.`,
 
 {{technicianName}} terminó tu visita {{jobNumber}}. ¡Gracias por elegir a {{companyName}}!
 
+Servicio: {{summary}}
 Trabajo realizado: {{workSummary}}
 
-En la app puedes ver los hallazgos, las fotos y tu factura.
-
-[Ver detalles de la visita]({{link}})
+En la app de {{companyName}} puedes ver los hallazgos, las fotos y tu factura.
 
 Si algo no está bien, llámanos al {{companyPhone}} y lo resolvemos.`,
       },
@@ -426,7 +424,7 @@ Si algo no está bien, llámanos al {{companyPhone}} y lo resolvemos.`,
 Your estimate is ready for review.
 
 Estimate: {{estimateNumber}}
-Description: {{estimateTitle}}
+Description: {{title}}
 Amount: {{amount}}
 Valid until: {{validUntil}}
 
@@ -443,7 +441,7 @@ Questions about the work or the price? Call us at {{companyPhone}}. We're happy 
 Tu presupuesto está listo para revisar.
 
 Presupuesto: {{estimateNumber}}
-Descripción: {{estimateTitle}}
+Descripción: {{title}}
 Monto: {{amount}}
 Válido hasta: {{validUntil}}
 

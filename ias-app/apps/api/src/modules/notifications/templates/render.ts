@@ -37,8 +37,8 @@ export interface RenderedMessage {
 const PLACEHOLDER = /\{\{\s*([A-Za-z][A-Za-z0-9_]{0,39})\s*\}\}/g;
 const BUTTON_LINE = /^\[([^\]\n]{1,80})\]\(([^)\s]{1,500})\)$/;
 const LIST_ITEM = /^[-•]\s+(.*)$/;
-/** "When: {{windowText}}" — a label followed only by one placeholder. */
-const LABEL_LINE = /^[^:{}\n]{1,40}:\s*\{\{\s*([A-Za-z][A-Za-z0-9_]{0,39})\s*\}\}\s*$/;
+/** "Date: {{date}}" or "When: {{date}}, {{window}}" — a label followed only by placeholders. */
+const LABEL_PREFIX = /^[^:{}\n]{1,40}:(.*)$/;
 const MAX_VALUE_LENGTH = 1000;
 
 /** Friendly words used when a value is missing, so the sentence still reads well. */
@@ -68,9 +68,18 @@ function valueOf(vars: TemplateVars, name: string): string {
 }
 
 /** Substitutes placeholders in one line. Returns null when the line should disappear (empty "Label: {{x}}"). */
+/** True for a "Label: {{a}}, {{b}}" line whose values are all missing. */
+function isEmptyLabelLine(line: string, vars: TemplateVars): boolean {
+  const match = LABEL_PREFIX.exec(line.trim());
+  if (!match) return false;
+  const rest = match[1]!;
+  const names = placeholdersIn(rest);
+  if (names.length === 0 || rest.replace(PLACEHOLDER, '').replace(/[\s,;·/–—-]/g, '') !== '') return false;
+  return names.every((name) => valueOf(vars, name) === '');
+}
+
 function renderLine(line: string, vars: TemplateVars, language: Language, dropEmptyLabels = true): string | null {
-  const label = dropEmptyLabels ? LABEL_LINE.exec(line.trim()) : null;
-  if (label && valueOf(vars, label[1]!) === '') return null;
+  if (dropEmptyLabels && isEmptyLabelLine(line, vars)) return null;
   const startsWithPlaceholder = /^\s*\{\{/.test(line);
   let usedEmpty = false;
   let out = line.replace(PLACEHOLDER, (_m, name: string) => {
@@ -78,7 +87,11 @@ function renderLine(line: string, vars: TemplateVars, language: Language, dropEm
     if (value === '') usedEmpty = true;
     return value;
   });
-  if (usedEmpty) out = tidy(out);
+  if (usedEmpty) {
+    out = tidy(out);
+    // "Date: Tuesday," when the second value of a label line is missing.
+    if (LABEL_PREFIX.test(line.trim())) out = out.replace(/[\s,;]+$/, '');
+  }
   // A value ending in "." before the template's own period ("8:00 a.m.." -> "8:00 a.m.").
   out = out.replace(/(?<!\.)\.\.(?!\.)/g, '.');
   // "your technician is on the way" at the start of a sentence -> "Your technician..."
@@ -90,7 +103,8 @@ function renderLine(line: string, vars: TemplateVars, language: Language, dropEm
 /** Cleans up punctuation left behind by empty values. */
 function tidy(text: string): string {
   return text
-    .replace(/\(\s*\)/g, '')
+    .replace(/\(\s*[,;–-]?\s*\)/g, '')
+    .replace(/,(\s*,)+/g, ',')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/ +([,.!?;:)])/g, '$1')
     .replace(/,(?=[.!?;:])/g, '')

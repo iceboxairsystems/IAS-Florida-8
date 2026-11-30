@@ -12,7 +12,7 @@ export interface RadioCardOption<V extends string = string> {
   title: ReactNode;
   description?: ReactNode;
   icon?: IconLike;
-  /** Right side of the header, e.g. a price. */
+  /** Prominent line under the description, e.g. a price. */
   aside?: ReactNode;
   /** Small tag above the card, e.g. "Recommended". */
   badge?: ReactNode;
@@ -109,13 +109,11 @@ export function RadioCards<V extends string = string>({
                   </span>
                 ) : null}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex items-start justify-between gap-3">
-                    <span className="text-[0.9375rem] leading-snug font-semibold text-fg">{option.title}</span>
-                    {option.aside ? <span className="shrink-0 text-right">{option.aside}</span> : null}
-                  </span>
+                  <span className="text-[0.9375rem] leading-snug font-semibold text-fg">{option.title}</span>
                   {option.description ? (
                     <span className="text-caption leading-relaxed text-muted">{option.description}</span>
                   ) : null}
+                  {option.aside ? <span className="mt-2 block">{option.aside}</span> : null}
                 </span>
                 <span
                   aria-hidden

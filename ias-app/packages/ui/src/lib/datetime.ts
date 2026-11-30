@@ -8,8 +8,14 @@ export const BUSINESS_TIME_ZONE = 'America/New_York';
 
 export type DateLike = Date | string | number;
 
+/**
+ * Normalizes a date. A bare calendar date ("2019-05-14") is anchored at 12:00 UTC so it
+ * shows as that same day in Miami (new Date("2019-05-14") would be May 13, 7 PM there).
+ */
 export function toDate(value: DateLike): Date {
-  return value instanceof Date ? value : new Date(value);
+  if (value instanceof Date) return value;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return calendarDate(value);
+  return new Date(value);
 }
 
 export interface ZonedParts {

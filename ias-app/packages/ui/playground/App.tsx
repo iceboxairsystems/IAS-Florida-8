@@ -60,10 +60,14 @@ export function App() {
       desktopTopBar={<SearchInput className="max-w-md" size="sm" placeholder={t('search.global')} />}
       actions={
         <>
-          <LanguageToggle className="hidden lg:inline-flex" />
+          <span className="hidden lg:contents">
+            <LanguageToggle />
+          </span>
           <ThemeToggle />
           <IconButton label="Notifications" icon={Bell} badge={2} variant="ghost" tooltip />
-          <Avatar name="Ana Morales" color="sunset" size="sm" className="hidden lg:inline-flex" />
+          <span className="hidden lg:contents">
+            <Avatar name="Ana Morales" color="sunset" size="sm" />
+          </span>
         </>
       }
       sidebarFooter={(collapsed) =>

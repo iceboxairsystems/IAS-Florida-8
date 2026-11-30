@@ -4,6 +4,10 @@
  * everyone else only reads it, without costs.
  */
 import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import type {
+  createPriceBookItemSchema,
+  priceBookListQuerySchema,
+  updatePriceBookItemSchema} from '@ias/shared';
 import {
   PRICE_BOOK_CATEGORIES,
   PRICE_BOOK_CSV_COLUMNS,
@@ -15,10 +19,7 @@ import {
   type PriceBookCategory,
   type PriceBookImportResult,
   type PriceBookImportRowResult,
-  type PriceBookItemDto,
-  createPriceBookItemSchema,
-  priceBookListQuerySchema,
-  updatePriceBookItemSchema,
+  type PriceBookItemDto
 } from '@ias/shared';
 import type { z } from 'zod';
 import type { DbOrTx } from '../../db/client';

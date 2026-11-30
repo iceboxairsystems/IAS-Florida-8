@@ -13,25 +13,19 @@ import {
   completeJob,
   createJob,
   createMembership,
-  testPricingMembership,
   type JobFixture,
 } from '../estimates/testing';
 import { createInvoiceForCompletedJob, recalculateInvoicePaymentStatus } from './service';
 
-vi.mock('../notifications/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../notifications/service')>()),
-  notify: vi.fn(async () => undefined),
-}));
-vi.mock('../payments/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../payments/service')>()),
-  onInvoiceIssued: vi.fn(async () => undefined),
-}));
-vi.mock('../memberships/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../memberships/service')>()),
-  getPricingMembership: vi.fn(async (...args: Parameters<typeof testPricingMembership>) =>
-    (await import('../estimates/testing')).testPricingMembership(...args),
-  ),
-}));
+vi.mock('../notifications/service', async (importOriginal) =>
+  (await import('../estimates/testing')).mockNotifications(await importOriginal<object>()),
+);
+vi.mock('../payments/service', async (importOriginal) =>
+  (await import('../estimates/testing')).mockPayments(await importOriginal<object>()),
+);
+vi.mock('../memberships/service', async (importOriginal) =>
+  (await import('../estimates/testing')).mockMemberships(await importOriginal<object>()),
+);
 
 let t: TestContext;
 let owner: TestActor;
@@ -62,7 +56,7 @@ beforeEach(async () => {
 });
 afterAll(async () => t.close());
 
-async function call(actor: TestActor, method: 'GET' | 'POST', url: string, payload?: unknown) {
+async function call(actor: TestActor, method: 'GET' | 'POST', url: string, payload?: object) {
   return t.app.inject({ method, url, headers: actor.headers, ...(payload !== undefined ? { payload } : {}) });
 }
 

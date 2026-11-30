@@ -9,6 +9,8 @@
  * discount. Lines are frozen by a database trigger once the invoice leaves draft.
  */
 import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import type {
+  invoiceListQuerySchema} from '@ias/shared';
 import {
   formatMoney,
   invoiceNumberLabel,
@@ -22,8 +24,7 @@ import {
   type PricingContext,
   type PricingLineInput,
   type PricingResult,
-  type StaffRole,
-  invoiceListQuerySchema,
+  type StaffRole
 } from '@ias/shared';
 import type { z } from 'zod';
 import type { DbOrTx } from '../../db/client';

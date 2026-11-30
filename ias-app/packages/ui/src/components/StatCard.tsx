@@ -54,32 +54,40 @@ export function StatCard({
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <span className="text-sm font-medium text-muted">{label}</span>
+        <span className="text-sm leading-snug font-medium text-muted">{label}</span>
         {icon ? (
           <span className={cn('grid size-9 shrink-0 place-items-center rounded-[11px] [&_svg]:size-[18px]', tileClass[iconTone])}>
             {renderIcon(icon, { strokeWidth: 2.1 })}
           </span>
         ) : null}
       </div>
-      {loading ? (
-        <Skeleton className="mt-2 h-9 w-32" />
-      ) : (
-        <div className="mt-1 text-[1.875rem] leading-tight font-semibold tracking-[-0.02em] text-fg tabular-nums">{value}</div>
-      )}
-      <div className="mt-3 flex min-h-6 items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          {delta && !loading ? <DeltaChip delta={delta} format={(v) => f.percent(Math.abs(v), 1)} t={t} /> : null}
-          {hint ? <span className="truncate text-caption text-subtle">{hint}</span> : null}
-        </div>
+      <div className="mt-auto flex items-end justify-between gap-3 pt-2">
+        {loading ? (
+          <Skeleton className="h-9 w-32" />
+        ) : (
+          <div className="min-w-0 truncate text-[1.5rem] leading-tight font-semibold tracking-[-0.02em] text-fg tabular-nums @[15rem]:text-[1.875rem]">
+            {value}
+          </div>
+        )}
         {sparkline && sparkline.length > 1 && !loading ? (
-          <Sparkline values={sparkline} label={t('stat.trend', { count: sparkline.length })} />
+          <Sparkline
+            values={sparkline}
+            label={t('stat.trend', { count: sparkline.length })}
+            className="mb-1 hidden @[15rem]:block"
+          />
         ) : null}
       </div>
+      {(delta || hint) && !loading ? (
+        <div className="mt-2 flex min-w-0 flex-col gap-1">
+          {delta ? <DeltaChip delta={delta} format={(v) => f.percent(Math.abs(v), 1)} t={t} /> : null}
+          {hint ? <span className="truncate text-caption text-subtle">{hint}</span> : null}
+        </div>
+      ) : null}
     </>
   );
 
   const classes = cn(
-    'relative flex flex-col overflow-hidden rounded-xl border border-border bg-surface-1 p-4 shadow-card sm:p-5',
+    '@container relative flex flex-col overflow-hidden rounded-xl border border-border bg-surface-1 p-4 shadow-card sm:p-5',
     interactive &&
       'text-left transition-[transform,box-shadow,border-color] duration-300 ease-out-expo hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-glow-ice',
     className,
@@ -115,7 +123,7 @@ function DeltaChip({
   const formatted = format(delta.value);
   const spoken = dir === 'up' ? t('stat.up', { value: formatted }) : dir === 'down' ? t('stat.down', { value: formatted }) : formatted;
   return (
-    <span className="flex items-center gap-1.5 text-caption">
+    <span className="flex min-w-0 items-center gap-1.5 text-caption whitespace-nowrap">
       <span
         className={cn(
           'inline-flex items-center gap-0.5 rounded-pill px-1.5 py-0.5 font-semibold tabular-nums',
@@ -126,7 +134,7 @@ function DeltaChip({
         <span className="visually-hidden">{spoken}</span>
         <span aria-hidden>{formatted}</span>
       </span>
-      {delta.period ? <span className="text-subtle">{t('stat.vs', { period: delta.period })}</span> : null}
+      {delta.period ? <span className="truncate text-subtle">{t('stat.vs', { period: delta.period })}</span> : null}
     </span>
   );
 }

@@ -74,9 +74,9 @@ export interface ScheduleGridProps {
 const blockTone: Record<Tone, string> = {
   neutral: 'bg-[color-mix(in_oklab,var(--ias-neutral)_12%,var(--ias-surface-1))] border-l-neutral',
   primary: 'bg-[color-mix(in_oklab,var(--ias-primary)_15%,var(--ias-surface-1))] border-l-primary',
-  accent: 'bg-[color-mix(in_oklab,var(--ias-accent)_17%,var(--ias-surface-1))] border-l-accent',
-  success: 'bg-[color-mix(in_oklab,var(--ias-success)_14%,var(--ias-surface-1))] border-l-success',
-  warning: 'bg-[color-mix(in_oklab,var(--ias-warning)_14%,var(--ias-surface-1))] border-l-warning',
+  accent: 'bg-[color-mix(in_oklab,var(--ias-accent)_10%,var(--ias-surface-2))] border-l-accent',
+  success: 'bg-[color-mix(in_oklab,var(--ias-success)_11%,var(--ias-surface-1))] border-l-success',
+  warning: 'bg-[color-mix(in_oklab,var(--ias-warning)_9%,var(--ias-surface-2))] border-l-warning',
   danger: 'bg-[color-mix(in_oklab,var(--ias-danger)_14%,var(--ias-surface-1))] border-l-danger',
   info: 'bg-[color-mix(in_oklab,var(--ias-info)_14%,var(--ias-surface-1))] border-l-info',
   violet: 'bg-[color-mix(in_oklab,var(--ias-violet)_16%,var(--ias-surface-1))] border-l-violet',
@@ -303,7 +303,7 @@ function DayView({
                   </>
                 ) : null}
                 {showNow ? (
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-[5]" style={{ top: px(nowParts.minutes) }}>
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-[8]" style={{ top: px(nowParts.minutes) }}>
                     <div className="h-0.5 bg-accent shadow-[0_0_10px_rgb(251_146_60/0.7)]" />
                     {colIndex === 0 ? <div className="absolute -top-[5px] -left-[6px] size-3 rounded-full bg-accent ring-2 ring-surface-1" /> : null}
                   </div>

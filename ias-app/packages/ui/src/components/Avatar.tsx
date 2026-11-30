@@ -112,7 +112,7 @@ export function AvatarGroup({ people, max = 3, size = 'sm', className }: AvatarG
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
   return (
-    <span className={cn('inline-flex items-center -space-x-2', className)}>
+    <span className={cn('inline-flex items-center', size === 'xs' ? '-space-x-1' : '-space-x-2', className)}>
       {shown.map((p) => (
         <Avatar
           key={p.id ?? p.name}

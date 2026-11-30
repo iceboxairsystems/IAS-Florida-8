@@ -180,8 +180,7 @@ describe('PATCH /team/staff/:id', () => {
     await expect(updateStaff(ctx, actor, owner.id, { role: 'technician' })).rejects.toMatchObject({ statusCode: 409 });
     expect(await staffRow(t, owner.id)).toMatchObject({ role: 'owner', active: true });
     // A deactivated owner doesn't count.
-    const inactiveOwner = await t.staff('owner', { active: false });
-    void inactiveOwner;
+    await t.staff('owner', { active: false });
     await expect(updateStaff(ctx, actor, owner.id, { active: false })).rejects.toMatchObject({ statusCode: 409 });
   });
 

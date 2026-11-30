@@ -4,18 +4,14 @@ import type { EstimateDto } from '@ias/shared';
 import { setupTestApp, type TestActor, type TestContext } from '../../../test/helpers';
 import { estimates, priceBookItems } from '../../db/schema';
 import { seedPriceBook } from '../pricebook/seed';
-import { SIGNATURE_PNG, allKeys, createJob, testPricingMembership } from './testing';
+import { SIGNATURE_PNG, allKeys, createJob } from './testing';
 
-vi.mock('../notifications/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../notifications/service')>()),
-  notify: vi.fn(async () => undefined),
-}));
-vi.mock('../memberships/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../memberships/service')>()),
-  getPricingMembership: vi.fn(async (...args: Parameters<typeof testPricingMembership>) =>
-    (await import('./testing')).testPricingMembership(...args),
-  ),
-}));
+vi.mock('../notifications/service', async (importOriginal) =>
+  (await import('./testing')).mockNotifications(await importOriginal<object>()),
+);
+vi.mock('../memberships/service', async (importOriginal) =>
+  (await import('./testing')).mockMemberships(await importOriginal<object>()),
+);
 
 let t: TestContext;
 let owner: TestActor;

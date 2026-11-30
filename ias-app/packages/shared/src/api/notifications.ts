@@ -25,18 +25,20 @@ export const GLOBAL_TEMPLATE_VARS = ['companyName', 'companyPhone', 'companyWebs
  * Placeholders each message may use (besides the global ones). Modules that
  * call notify() pass these values; anything missing renders as empty text and
  * the sentence is tidied up so the message still reads well.
+ * Visits: `date` "Tuesday, December 1", `time` "8:00 AM", `window` "8:00 AM – 10:00 AM",
+ * already in the customer's language and the business time zone.
  */
 export const NOTIFICATION_TEMPLATE_VARS: Record<NotificationKey, readonly string[]> = {
   login_code: ['code', 'minutes'],
   registration_received: ['customerName'],
   registration_approved: ['customerName', 'link'],
-  job_scheduled: ['customerName', 'jobNumber', 'windowText', 'address', 'technicianName', 'link'],
-  job_rescheduled: ['customerName', 'jobNumber', 'windowText', 'address', 'technicianName', 'link'],
-  job_canceled: ['customerName', 'jobNumber', 'windowText', 'address', 'reason'],
-  visit_reminder: ['customerName', 'jobNumber', 'windowText', 'address', 'technicianName', 'link'],
-  tech_en_route: ['customerName', 'jobNumber', 'technicianName', 'address', 'etaText', 'link'],
-  job_completed: ['customerName', 'jobNumber', 'technicianName', 'workSummary', 'link'],
-  estimate_sent: ['customerName', 'estimateNumber', 'estimateTitle', 'amount', 'validUntil', 'link'],
+  job_scheduled: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window'],
+  job_rescheduled: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window'],
+  job_canceled: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window'],
+  visit_reminder: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window', 'technicianName'],
+  tech_en_route: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window', 'technicianName'],
+  job_completed: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window', 'technicianName', 'workSummary'],
+  estimate_sent: ['customerName', 'estimateNumber', 'title', 'amount', 'validUntil', 'link'],
   invoice_sent: ['customerName', 'invoiceNumber', 'amount', 'dueDate', 'link'],
   payment_receipt: ['customerName', 'amount', 'invoiceNumber', 'paymentMethod', 'paidDate', 'link'],
   payment_failed: ['customerName', 'amount', 'invoiceNumber', 'reason', 'link'],

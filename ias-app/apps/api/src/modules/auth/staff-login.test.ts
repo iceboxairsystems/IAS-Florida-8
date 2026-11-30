@@ -332,8 +332,6 @@ describe('sessions', () => {
 
   it('does not let a password-only (two-step pending) session sign everyone out', async () => {
     const owner = await staffWithPassword(t, 'owner');
-    const realOwner = await t.staff('owner', { email: 'other-owner@test.iasflorida.com' });
-    void realOwner;
     const attacker = client(t);
     await attacker.post(LOGIN, { email: owner.email, password: owner.password });
     const res = await attacker.post('/api/v1/auth/logout-all');

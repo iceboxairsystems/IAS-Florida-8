@@ -11,16 +11,15 @@ import { toLocal, type Language } from '@ias/shared';
 import type { DbOrTx } from '../db/client';
 import { customers, jobAssignments, jobs, properties, staffUsers } from '../db/schema';
 import { getSettings } from '../lib/settings';
+import { formatVisitTimes } from '../modules/jobs/time';
 import { queueNotification } from '../modules/notifications/service';
-import { addDaysToDate, formatWindow, localDayRange } from '../modules/notifications/time';
+import { addDaysToDate, localDayRange } from '../modules/notifications/time';
 
 /** Local hours during which reminders are queued (texts outside them would wait for quiet hours anyway). */
 export const REMINDER_HOURS = { from: 9 * 60, until: 20 * 60 } as const;
 
 export interface ReminderOptions {
   now?: Date;
-  /** Client app base URL for the "view your visit" link. */
-  clientAppUrl?: string;
 }
 
 export async function queueVisitReminders(db: DbOrTx, options: ReminderOptions = {}): Promise<number> {
@@ -59,16 +58,20 @@ export async function queueVisitReminders(db: DbOrTx, options: ReminderOptions =
   let queued = 0;
   for (const { job, customer, property } of rows) {
     const language: Language = customer.language;
+    // Same variables (and formatting) the jobs module uses for job_scheduled.
+    const times = formatVisitTimes(job.scheduledStart!, job.scheduledEnd, language, timezone);
     const result = await queueNotification(db, {
       key: 'visit_reminder',
       customerId: customer.id,
       vars: {
         customerName: customer.firstName ?? customer.displayName,
         jobNumber: `J-${job.number}`,
-        windowText: formatWindow(job.scheduledStart!, job.scheduledEnd, language, timezone),
-        address: [property.line1, property.city].filter(Boolean).join(', '),
+        summary: job.summary,
+        address: [property.line1, property.line2, property.city].filter(Boolean).join(', '),
+        date: times.date,
+        time: times.time,
+        window: times.window,
         technicianName: techByJob.get(job.id) ?? '',
-        ...(options.clientAppUrl ? { link: options.clientAppUrl } : {}),
       },
       dedupeKey: `visit_reminder:${job.id}:${tomorrow}`,
       related: { type: 'job', id: job.id },

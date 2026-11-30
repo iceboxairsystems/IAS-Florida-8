@@ -8,17 +8,19 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 const base =
   'group/button relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-pill border font-semibold tracking-[-0.005em] ' +
   'transition-[transform,background-color,background-image,box-shadow,color,border-color,filter] duration-200 ease-out-expo ' +
-  'active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 ' +
+  'active:scale-[0.97] disabled:pointer-events-none aria-disabled:pointer-events-none aria-disabled:opacity-45 ' +
   '[&_svg]:size-[1.15em] [&_svg]:shrink-0';
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    'bg-sunset text-on-sunset border-transparent shadow-glow-sunset hover:[background-image:var(--ias-grad-sunset-hover)] hover:shadow-[0_14px_36px_-8px_rgb(249_115_22/0.6)]',
-  secondary: 'bg-primary/12 text-primary border-primary/25 hover:bg-primary/20 hover:border-primary/40',
-  outline: 'bg-transparent text-fg border-border-strong hover:bg-fg/5 hover:border-primary/70',
-  ghost: 'bg-transparent text-fg border-transparent hover:bg-fg/7',
+    'bg-sunset text-on-sunset border-transparent shadow-glow-sunset hover:[background-image:var(--ias-grad-sunset-hover)] hover:shadow-[0_14px_36px_-8px_rgb(249_115_22/0.6)] ' +
+    'disabled:[background-image:none] disabled:bg-surface-3 disabled:text-subtle disabled:shadow-none',
+  secondary: 'bg-primary/12 text-primary border-primary/25 hover:bg-primary/20 hover:border-primary/40 disabled:opacity-45',
+  outline: 'bg-transparent text-fg border-border-strong hover:bg-fg/5 hover:border-primary/70 disabled:opacity-45',
+  ghost: 'bg-transparent text-fg border-transparent hover:bg-fg/7 disabled:opacity-45',
   danger:
-    'bg-danger-solid text-white border-transparent shadow-[0_8px_24px_-10px_rgb(225_29_72/0.7)] hover:brightness-110',
+    'bg-danger-solid text-white border-transparent shadow-[0_8px_24px_-10px_rgb(225_29_72/0.7)] hover:brightness-110 ' +
+    'disabled:bg-surface-3 disabled:text-subtle disabled:shadow-none',
 };
 
 const sizes: Record<ButtonSize, string> = {

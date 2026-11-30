@@ -64,7 +64,7 @@ export function buildWorkerTasks(deps: WorkerTaskDeps): TaskDefinition[] {
     {
       name: TASK_NAMES.visitReminders,
       schedule: { every: HOUR },
-      run: async ({ now }) => `queued ${await queueVisitReminders(db, { now, clientAppUrl: config.PUBLIC_CLIENT_APP_URL })}`,
+      run: async ({ now }) => `queued ${await queueVisitReminders(db, { now })}`,
     },
     {
       name: TASK_NAMES.expireEstimates,
