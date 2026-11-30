@@ -15,6 +15,8 @@ export class ApiError extends Error {
     message: string,
     readonly fields?: Record<string, string[]>,
     readonly requestId?: string,
+    /** The whole JSON response body, for endpoints that add extra data next to `error` (e.g. schedule `conflicts`). */
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -98,6 +100,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         err?.message ?? 'Something went wrong. Please try again.',
         err?.fields,
         err?.requestId,
+        (data as Record<string, unknown> | null) ?? undefined,
       );
       if (response.status === 401) options.onUnauthorized?.(error);
       throw error;

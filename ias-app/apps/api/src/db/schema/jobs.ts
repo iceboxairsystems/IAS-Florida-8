@@ -79,8 +79,12 @@ export const jobs = pgTable(
     emergency: boolean().notNull().default(false),
     /** Set when the job starts (from the start time) and can be corrected by the office. */
     afterHours: boolean().notNull().default(false),
+    /** True once the office set `afterHours` by hand; starting the job then keeps the office's value. */
+    afterHoursOverridden: boolean().notNull().default(false),
     enRouteAt: ts(),
     startedAt: ts(),
+    /** Set while the technician has paused an in-progress job (status stays in_progress). */
+    pausedAt: ts(),
     completedAt: ts(),
     canceledAt: ts(),
     cancelReason: text(),
@@ -176,6 +180,8 @@ export const attachments = pgTable(
     jobId: uuid().references(() => jobs.id, { onDelete: 'set null' }),
     equipmentId: uuid().references(() => equipment.id, { onDelete: 'set null' }),
     storageKey: text().notNull(),
+    /** Small preview (480px JPEG) for photos; null for other files. */
+    thumbStorageKey: text(),
     contentType: text().notNull(),
     byteSize: integer().notNull(),
     sha256: text().notNull(),
@@ -190,6 +196,7 @@ export const attachments = pgTable(
   (t) => [
     index('attachments_owner_idx').on(t.ownerType, t.ownerId),
     index('attachments_customer_idx').on(t.customerId),
+    index('attachments_job_idx').on(t.jobId),
     uniqueIndex('attachments_storage_key').on(t.storageKey),
   ],
 );
