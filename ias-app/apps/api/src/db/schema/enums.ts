@@ -1,0 +1,60 @@
+/** Postgres enums, generated from the shared domain enums so values never drift. */
+import { pgEnum } from 'drizzle-orm/pg-core';
+import {
+  CUSTOMER_STATUSES,
+  CUSTOMER_TYPES,
+  COUNTIES,
+  EQUIPMENT_STATUSES,
+  EQUIPMENT_TYPES,
+  ESTIMATE_STATUSES,
+  FINDING_RESULTS,
+  INVOICE_STATUSES,
+  JOB_EVENT_TYPES,
+  JOB_STATUSES,
+  JOB_TYPES,
+  LANGUAGES,
+  LINE_KINDS,
+  MEMBERSHIP_PLANS,
+  MEMBERSHIP_STATUSES,
+  NOTIFICATION_CHANNELS,
+  NOTIFICATION_KEYS,
+  NOTIFICATION_STATUSES,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+  PORTAL_USER_STATUSES,
+  PRICE_BOOK_CATEGORIES,
+  ATTACHMENT_OWNER_TYPES,
+  SERVICE_REQUEST_KINDS,
+  SERVICE_REQUEST_STATUSES,
+  STAFF_ROLES,
+} from '@ias/shared';
+
+export const languageEnum = pgEnum('language', LANGUAGES);
+export const staffRoleEnum = pgEnum('staff_role', STAFF_ROLES);
+export const customerTypeEnum = pgEnum('customer_type', CUSTOMER_TYPES);
+export const customerStatusEnum = pgEnum('customer_status', CUSTOMER_STATUSES);
+export const portalUserStatusEnum = pgEnum('portal_user_status', PORTAL_USER_STATUSES);
+export const countyEnum = pgEnum('county', COUNTIES);
+export const equipmentTypeEnum = pgEnum('equipment_type', EQUIPMENT_TYPES);
+export const equipmentStatusEnum = pgEnum('equipment_status', EQUIPMENT_STATUSES);
+export const jobTypeEnum = pgEnum('job_type', JOB_TYPES);
+export const jobStatusEnum = pgEnum('job_status', JOB_STATUSES);
+export const jobEventTypeEnum = pgEnum('job_event_type', JOB_EVENT_TYPES);
+export const serviceRequestKindEnum = pgEnum('service_request_kind', SERVICE_REQUEST_KINDS);
+export const serviceRequestStatusEnum = pgEnum('service_request_status', SERVICE_REQUEST_STATUSES);
+export const findingResultEnum = pgEnum('finding_result', FINDING_RESULTS);
+export const estimateStatusEnum = pgEnum('estimate_status', ESTIMATE_STATUSES);
+export const invoiceStatusEnum = pgEnum('invoice_status', INVOICE_STATUSES);
+export const lineKindEnum = pgEnum('line_kind', LINE_KINDS);
+export const paymentMethodEnum = pgEnum('payment_method', PAYMENT_METHODS);
+export const paymentStatusEnum = pgEnum('payment_status', PAYMENT_STATUSES);
+export const membershipPlanEnum = pgEnum('membership_plan', MEMBERSHIP_PLANS);
+export const membershipStatusEnum = pgEnum('membership_status', MEMBERSHIP_STATUSES);
+export const notificationChannelEnum = pgEnum('notification_channel', NOTIFICATION_CHANNELS);
+export const notificationStatusEnum = pgEnum('notification_status', NOTIFICATION_STATUSES);
+export const notificationKeyEnum = pgEnum('notification_key', NOTIFICATION_KEYS);
+export const attachmentOwnerTypeEnum = pgEnum('attachment_owner_type', ATTACHMENT_OWNER_TYPES);
+export const priceBookCategoryEnum = pgEnum('price_book_category', PRICE_BOOK_CATEGORIES);
+export const actorTypeEnum = pgEnum('actor_type', ['staff', 'customer', 'system', 'stripe']);
+export const sessionSubjectEnum = pgEnum('session_subject', ['staff', 'portal']);
+export const otpPurposeEnum = pgEnum('otp_purpose', ['portal_login', 'portal_signup', 'staff_password_reset']);

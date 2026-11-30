@@ -1,0 +1,14 @@
+# Local PostgreSQL for development (alternative to scripts/dev-db.sh).
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ias
+      POSTGRES_PASSWORD: ias_dev_password
+      POSTGRES_DB: ias
+    ports:
+      - '127.0.0.1:54329:5432'
+    volumes:
+      - ias-pg:/var/lib/postgresql/data
+volumes:
+  ias-pg:

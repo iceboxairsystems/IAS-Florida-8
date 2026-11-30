@@ -1,0 +1,154 @@
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
+import { API_PREFIX, type ApiErrorBody } from '@ias/shared';
+import type { AppConfig } from './config';
+import type { Database } from './db/client';
+import { AppError } from './lib/errors';
+import { createStorage, type Storage } from './lib/storage';
+import authPlugin from './plugins/auth';
+import { modules } from './modules';
+
+export interface BuildAppOptions {
+  config: AppConfig;
+  db: Database;
+  storage?: Storage;
+  logger?: FastifyServerOptions['logger'];
+}
+
+/** Postgres error codes we translate into friendly API errors. */
+const PG_ERRORS: Record<string, { status: number; code: ApiErrorBody['error']['code']; message: string }> = {
+  '23505': { status: 409, code: 'conflict', message: 'This already exists' },
+  '23503': { status: 409, code: 'conflict', message: 'This is still linked to other records' },
+  '23514': { status: 400, code: 'bad_request', message: 'A value is out of range' },
+  '42501': { status: 409, code: 'conflict', message: 'This record is locked and cannot be changed' },
+};
+
+export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
+  const { config, db } = options;
+  const app = Fastify({
+    logger: options.logger ?? {
+      level: config.LOG_LEVEL,
+      redact: {
+        paths: [
+          'req.headers.authorization',
+          'req.headers.cookie',
+          'res.headers["set-cookie"]',
+          '*.password',
+          '*.code',
+          '*.token',
+        ],
+        censor: '[redacted]',
+      },
+    },
+    // Hop count of trusted proxies in front of the API (proxy-addr accepts a number).
+    trustProxy: (config.TRUST_PROXY > 0 ? config.TRUST_PROXY : false) as boolean,
+    bodyLimit: 1024 * 1024,
+    genReqId: () => crypto.randomUUID(),
+    requestIdHeader: false,
+    ajv: { customOptions: { removeAdditional: false } },
+  });
+
+  app.decorate('deps', { config, db, log: app.log, storage: options.storage ?? createStorage(config) });
+
+  await app.register(helmet, {
+    // The API only serves JSON and files; a strict CSP costs nothing.
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: 'same-site' },
+    hsts: config.NODE_ENV === 'production' ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
+  });
+  await app.register(cors, {
+    origin: (origin, cb) => {
+      // Requests without Origin (native apps, curl, server-to-server) are allowed; credentials still apply.
+      if (!origin || config.CORS_ORIGINS.includes(origin)) cb(null, true);
+      else cb(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Client-Platform', 'Idempotency-Key'],
+    maxAge: 600,
+  });
+  await app.register(cookie);
+  await app.register(rateLimit, {
+    global: true,
+    max: 300,
+    timeWindow: '1 minute',
+    // Per signed-in user when possible, else per IP.
+    keyGenerator: (request) =>
+      request.headers.authorization ? `auth:${request.headers.authorization.slice(-16)}` : `ip:${request.ip}`,
+    errorResponseBuilder: (_request, context) => {
+      const body: ApiErrorBody & { statusCode: number } = {
+        statusCode: context.statusCode,
+        error: { code: 'rate_limited', message: 'Too many requests. Please wait a moment and try again.' },
+      };
+      return body;
+    },
+  });
+  await app.register(multipart, {
+    limits: { fileSize: 15 * 1024 * 1024, files: 10, fields: 20, fieldSize: 64 * 1024 },
+  });
+  await app.register(authPlugin);
+
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    const send = (status: number, body: ApiErrorBody) => {
+      body.error.requestId = request.id;
+      return reply.status(status).send(body);
+    };
+    if (error instanceof AppError) {
+      return send(error.statusCode, {
+        error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) },
+      });
+    }
+    const pgCode = (error as { code?: string }).code;
+    if (pgCode && PG_ERRORS[pgCode]) {
+      const mapped = PG_ERRORS[pgCode];
+      request.log.warn({ err: error }, 'database constraint');
+      return send(mapped.status, { error: { code: mapped.code, message: mapped.message } });
+    }
+    const status = (error as { statusCode?: number }).statusCode;
+    if (status === 429) {
+      return send(429, { error: { code: 'rate_limited', message: 'Too many requests. Please wait a moment and try again.' } });
+    }
+    if (error.validation) {
+      return send(400, { error: { code: 'validation_failed', message: 'Some fields are not valid' } });
+    }
+    if (status && status >= 400 && status < 500) {
+      // Fastify client errors (bad JSON, payload too large, unsupported media type...).
+      return send(status, { error: { code: 'bad_request', message: error.message } });
+    }
+    request.log.error({ err: error }, 'unhandled error');
+    return send(500, { error: { code: 'internal', message: 'Something went wrong on our side. Please try again.' } });
+  });
+
+  app.setNotFoundHandler((request, reply) =>
+    reply.status(404).send({ error: { code: 'not_found', message: 'Not found', requestId: request.id } }),
+  );
+
+  app.get('/health', async () => ({ ok: true }));
+
+  await app.register(
+    async (api) => {
+      for (const mod of modules) {
+        if (mod.public) await api.register(mod.public);
+      }
+      await api.register(
+        async (team) => {
+          for (const mod of modules) if (mod.team) await team.register(mod.team);
+        },
+        { prefix: '/team' },
+      );
+      await api.register(
+        async (portal) => {
+          for (const mod of modules) if (mod.portal) await portal.register(mod.portal);
+        },
+        { prefix: '/portal' },
+      );
+    },
+    { prefix: API_PREFIX },
+  );
+
+  return app;
+}
