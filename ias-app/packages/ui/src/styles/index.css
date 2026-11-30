@@ -1,0 +1,33 @@
+/* ═══════════════════════════════════════════════════════════════
+   @ias/ui stylesheet. Apps import it right after Tailwind:
+
+     @import 'tailwindcss';
+     @import '@ias/ui/styles.css';
+     @source '../../../packages/ui/src';   (path from the app's CSS file)
+
+   It brings the self-hosted fonts, the design tokens for both themes,
+   the Tailwind theme mapping, base styles and custom utilities.
+   ═══════════════════════════════════════════════════════════════ */
+
+@import '@fontsource-variable/manrope/wght.css';
+@import '@fontsource-variable/fraunces/opsz.css';
+@import '@fontsource-variable/fraunces/opsz-italic.css';
+@import './tokens.css';
+@import './theme.css';
+@import './base.css';
+@import './utilities.css';
+
+/* Lets Tailwind see the classes used inside @ias/ui components even when
+   the app forgets its own @source line (path relative to this file). */
+@source '../';
+
+/* Tab bar spacing: when AppShell's mobile tab bar is on screen, toasts and
+   floating buttons sit above it. */
+:root:has([data-ias-tabbar]) {
+  --ias-bottom-offset: calc(var(--ias-tabbar-h) + var(--ias-safe-bottom));
+}
+@media (min-width: 1024px) {
+  :root:has([data-ias-tabbar]) {
+    --ias-bottom-offset: 0px;
+  }
+}

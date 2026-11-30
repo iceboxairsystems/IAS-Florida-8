@@ -46,11 +46,51 @@ declare module 'fastify' {
   }
 }
 
-/** Idle timeouts by subject. Absolute expiry is stored on the session row. */
-export const IDLE_TIMEOUT_MS = {
-  staff: 12 * 60 * 60 * 1000,
-  portal: 30 * 24 * 60 * 60 * 1000,
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+/**
+ * Session lifetimes (see docs/SECURITY.md). `absoluteMs` is fixed when the
+ * session is created (sessions.expiresAt); `idleMs` ends a session that hasn't
+ * been used for that long. Native = the iPhone/Android apps (token kept in the
+ * device's secure storage); web = HttpOnly cookie in a browser.
+ */
+export const SESSION_LIFETIMES = {
+  staff: {
+    web: { absoluteMs: 7 * DAY, idleMs: 12 * HOUR },
+    native: { absoluteMs: 30 * DAY, idleMs: 7 * DAY },
+  },
+  portal: {
+    web: { absoluteMs: 30 * DAY, idleMs: 14 * DAY },
+    native: { absoluteMs: 180 * DAY, idleMs: 60 * DAY },
+  },
 } as const;
+
+/** A staff session waiting for two-step verification lives this long (absolute and idle). */
+export const MFA_PENDING_SESSION_MS = 15 * 60 * 1000;
+
+/** Idle timeouts of web sessions by subject (kept for compatibility; see SESSION_LIFETIMES). */
+export const IDLE_TIMEOUT_MS = {
+  staff: SESSION_LIFETIMES.staff.web.idleMs,
+  portal: SESSION_LIFETIMES.portal.web.idleMs,
+} as const;
+
+export function isNativePlatform(platform: string | null | undefined): boolean {
+  return platform === 'ios' || platform === 'android';
+}
+
+/** Lifetime rules for a session of this subject created from this platform. */
+export function sessionLifetime(
+  subjectType: 'staff' | 'portal',
+  platform: string | null | undefined,
+): { absoluteMs: number; idleMs: number } {
+  return SESSION_LIFETIMES[subjectType][isNativePlatform(platform) ? 'native' : 'web'];
+}
+
+function idleTimeoutOf(session: { subjectType: 'staff' | 'portal'; platform: string | null; mfaPending: boolean }): number {
+  if (session.mfaPending) return MFA_PENDING_SESSION_MS;
+  return sessionLifetime(session.subjectType, session.platform).idleMs;
+}
 
 function readToken(request: FastifyRequest): { token: string; via: 'cookie' | 'bearer' } | null {
   const header = request.headers.authorization;
@@ -94,7 +134,7 @@ export default fp(
         )
         .limit(1);
       if (!session) return;
-      if (now.getTime() - session.lastSeenAt.getTime() > IDLE_TIMEOUT_MS[session.subjectType]) return;
+      if (now.getTime() - session.lastSeenAt.getTime() > idleTimeoutOf(session)) return;
 
       if (session.subjectType === 'staff') {
         const [staff] = await db.select().from(staffUsers).where(eq(staffUsers.id, session.subjectId)).limit(1);

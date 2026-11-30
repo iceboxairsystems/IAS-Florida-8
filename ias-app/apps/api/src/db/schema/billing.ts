@@ -48,6 +48,8 @@ export const invoices = pgTable(
     pricingContext: jsonb(),
     customerNote: text(),
     internalNotes: text(),
+    /** Last time the invoice was sent to the customer (invoice_sent). */
+    lastSentAt: ts(),
     voidedAt: ts(),
     voidReason: text(),
     createdById: uuid().references(() => staffUsers.id, { onDelete: 'set null' }),
@@ -107,6 +109,8 @@ export const savedPaymentMethods = pgTable(
     autopayEnabled: boolean().notNull().default(false),
     autopayAuthorizedAt: ts(),
     autopayAuthorizedByPortalUserId: uuid().references(() => portalUsers.id, { onDelete: 'set null' }),
+    /** Version of the authorization text the customer accepted (AUTOPAY_TERMS_VERSION in @ias/shared). */
+    autopayTermsVersion: text(),
     detachedAt: ts(),
     ...timestamps(),
   },
@@ -126,6 +130,11 @@ export const payments = pgTable(
       .references(() => customers.id, { onDelete: 'restrict' }),
     membershipId: uuid(),
     method: paymentMethodEnum().notNull(),
+    /** Where the payment came from: portal | team | autopay | offline | membership (PAYMENT_CHANNELS in @ias/shared). */
+    channel: text().notNull().default('offline'),
+    /** Card brand ("visa") or bank name, and last 4 digits, for receipts. Never the full number. */
+    methodBrand: text(),
+    methodLast4: text(),
     status: paymentStatusEnum().notNull().default('pending'),
     amountCents: integer().notNull(),
     refundedCents: integer().notNull().default(0),
@@ -175,6 +184,18 @@ export const memberships = pgTable(
     lastMaintenanceAt: ts(),
     /** Glacier: written agreement terms, units covered, response times. */
     agreementNotes: text(),
+    /** Saved card/bank the Deep Freeze subscription charges. */
+    savedPaymentMethodId: uuid().references(() => savedPaymentMethods.id, { onDelete: 'set null' }),
+    /** Deep Freeze: when the first monthly charge runs (after the three-business-day cancellation period). */
+    firstChargeAt: ts(),
+    /** Membership agreement accepted at sign-up (version, when, by which portal user; null when signed up by staff). */
+    termsVersion: text(),
+    termsAcceptedAt: ts(),
+    termsAcceptedByPortalUserId: uuid().references(() => portalUsers.id, { onDelete: 'set null' }),
+    /** When the customer or office asked to cancel (the end may come later, at period end). */
+    cancelRequestedAt: ts(),
+    /** `created` time of the newest Stripe event applied to the status, so late events can't undo newer ones. */
+    stripeSyncedAt: ts(),
     createdById: uuid().references(() => staffUsers.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
@@ -199,6 +220,10 @@ export const membershipVisits = pgTable(
     reminderSentAt: ts(),
     ...timestamps(),
   },
-  (t) => [index('membership_visits_membership_idx').on(t.membershipId), index('membership_visits_due_idx').on(t.dueDate)],
+  (t) => [
+    index('membership_visits_membership_idx').on(t.membershipId),
+    index('membership_visits_due_idx').on(t.dueDate),
+    uniqueIndex('membership_visits_due_key').on(t.membershipId, t.dueDate),
+  ],
 );
 

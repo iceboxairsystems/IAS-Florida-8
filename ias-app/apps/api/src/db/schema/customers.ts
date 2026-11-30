@@ -68,6 +68,8 @@ export const customerContacts = pgTable(
     isPrimary: boolean().notNull().default(false),
     smsConsent: boolean().notNull().default(false),
     smsConsentAt: ts(),
+    /** Where the latest consent decision was captured (same values as customers.smsConsentSource). */
+    smsConsentSource: text(),
     ...timestamps(),
   },
   (t) => [index('customer_contacts_customer_idx').on(t.customerId)],
@@ -92,6 +94,8 @@ export const portalUsers = pgTable(
     signupDetails: text(),
     smsConsent: boolean().notNull().default(false),
     smsConsentAt: ts(),
+    /** Where the latest consent decision was captured ("client_app" when the person changed it in the app). */
+    smsConsentSource: text(),
     canApprove: boolean().notNull().default(true),
     approvedById: uuid().references(() => staffUsers.id, { onDelete: 'set null' }),
     approvedAt: ts(),

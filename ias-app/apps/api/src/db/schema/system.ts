@@ -73,7 +73,10 @@ export const notifications = pgTable(
     /** E.164 phone, email or push token. */
     destination: text().notNull(),
     subject: text(),
+    /** Plain text: the SMS, the push body or the email's text version. */
     body: text().notNull(),
+    /** Email only: the branded HTML version, rendered when queued. */
+    htmlBody: text(),
     status: notificationStatusEnum().notNull().default('queued'),
     /** Why it was skipped: no consent, template off, missing destination... */
     skipReason: text(),
@@ -114,6 +117,8 @@ export const backupRuns = pgTable('backup_runs', {
   byteSize: bigint({ mode: 'number' }),
   sha256: text(),
   error: text(),
+  /** "schedule" (worker), "manual" (owner pressed "Back up now") or "cli" (scripts/backup.ts). */
+  trigger: text().notNull().default('schedule'),
 });
 
 /** Lightweight leader lock / last-run bookkeeping for scheduled jobs. */
@@ -123,4 +128,8 @@ export const scheduledTaskRuns = pgTable('scheduled_task_runs', {
   lastFinishedAt: ts(),
   lastOk: boolean(),
   lastError: text(),
+  /** Short summary of the last run, e.g. "sent 3, failed 0". */
+  lastResult: text(),
+  /** Set by the API to ask the worker to run this task now (e.g. "Back up now"). */
+  requestedAt: ts(),
 });

@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import '@ias/ui/styles.css';
+
+/* The app's own files + the design system's components. */
+@source './';
+@source '../src';

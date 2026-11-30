@@ -34,6 +34,8 @@ export const estimates = pgTable(
     approvedOptionId: uuid(),
     declinedAt: ts(),
     declineReason: text(),
+    voidedAt: ts(),
+    voidReason: text(),
     // Signature
     signedAt: ts(),
     signedByName: text(),

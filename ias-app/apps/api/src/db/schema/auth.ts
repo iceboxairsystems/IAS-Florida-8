@@ -60,7 +60,10 @@ export const actionTokens = pgTable(
     consumedAt: ts(),
     createdAt: ts().notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('action_tokens_hash_key').on(t.tokenHash)],
+  (t) => [
+    uniqueIndex('action_tokens_hash_key').on(t.tokenHash),
+    index('action_tokens_staff_idx').on(t.staffUserId, t.purpose, t.createdAt),
+  ],
 );
 
 /** Phones registered for push notifications (APNs / FCM). */

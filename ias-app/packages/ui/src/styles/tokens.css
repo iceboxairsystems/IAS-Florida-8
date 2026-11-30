@@ -1,0 +1,201 @@
+/* ═══════════════════════════════════════════════════════════════
+   @ias/ui — design tokens (raw CSS custom properties)
+   Every value an app or component needs lives here, once per theme.
+   Components never hard-code colors: they read these through the
+   Tailwind theme (theme.css) or directly via var(--ias-*).
+
+   Themes
+   - dark (default): :root and [data-theme="dark"]. The website look.
+   - sol:            [data-theme="sol"]. Light, high-contrast mode for
+                     phones outdoors in Miami sunlight. All text pairs are
+                     WCAG AA+ (most are AAA); input borders are ≥ 3:1.
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Brand constants (identical in every theme) ── */
+  --ias-ice-50: #f0f9ff;
+  --ias-ice-100: #e0f2fe;
+  --ias-ice-200: #bae6fd;
+  --ias-ice-300: #7dd3fc;
+  --ias-ice-500: #0ea5e9;
+  --ias-ice-700: #0369a1;
+  --ias-ice-900: #0c4a6e;
+  --ias-navy-950: #050b14;
+  --ias-navy-900: #0a1929;
+  --ias-navy-800: #0f2236;
+  --ias-sunset-300: #fdba74;
+  --ias-sunset-400: #fb923c;
+  --ias-sunset-500: #f97316;
+  --ias-sunset-600: #ea580c;
+  --ias-gold-300: #fcd34d;
+  --ias-gold-400: #fbbf24;
+
+  --ias-grad-sunset: linear-gradient(135deg, #fdba74 0%, #fb923c 42%, #f97316 100%);
+  --ias-grad-sunset-hover: linear-gradient(135deg, #fed7aa 0%, #fdba74 30%, #fb923c 100%);
+  --ias-on-sunset: #1c0900;
+  --ias-grad-ice: linear-gradient(135deg, #bae6fd 0%, #7dd3fc 45%, #38bdf8 100%);
+  --ias-on-ice: #03121f;
+  --ias-grad-gold: linear-gradient(100deg, #fde68a, #fbbf24 45%, #f59e0b);
+
+  /* Signature pad is always a light "paper", even in dark mode. */
+  --ias-paper: #fdfdfb;
+  --ias-paper-ink: #0a1929;
+  --ias-paper-line: #94a3b8;
+
+  /* ── Typography ── */
+  --ias-font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ias-font-display: 'Fraunces Variable', 'Fraunces', ui-serif, Georgia, 'Times New Roman', serif;
+  --ias-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* ── Radii ── */
+  --ias-radius-xs: 6px;
+  --ias-radius-sm: 10px;
+  --ias-radius-md: 14px;
+  --ias-radius-lg: 18px;
+  --ias-radius-xl: 24px;
+  --ias-radius-2xl: 28px;
+  --ias-radius-pill: 999px;
+
+  /* ── Motion ── */
+  --ias-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ias-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ias-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ias-dur-fast: 120ms;
+  --ias-dur-base: 200ms;
+  --ias-dur-slow: 360ms;
+
+  /* ── Layout ── */
+  --ias-sidebar-w: 272px;
+  --ias-sidebar-w-collapsed: 84px;
+  --ias-topbar-h: 60px;
+  --ias-tabbar-h: 64px;
+  --ias-content-max: 1360px;
+  --ias-safe-top: env(safe-area-inset-top, 0px);
+  --ias-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ias-safe-left: env(safe-area-inset-left, 0px);
+  --ias-safe-right: env(safe-area-inset-right, 0px);
+  /* Space reserved at the bottom of the viewport (mobile tab bar). AppShell sets it. */
+  --ias-bottom-offset: 0px;
+}
+
+/* ─────────────── Dark (default) ─────────────── */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ias-bg: #050b14;
+  --ias-surface-1: #0a1929;
+  --ias-surface-2: #0f2236;
+  --ias-surface-3: #16304a;
+  --ias-overlay: rgb(2 6 12 / 0.7);
+
+  --ias-border: rgb(148 186 226 / 0.12);
+  --ias-border-strong: #506a87;
+
+  --ias-text: #f3f7fc;
+  --ias-muted: #a3b3c6;
+  --ias-subtle: #8a9bb1;
+
+  --ias-primary: #7dd3fc;
+  --ias-primary-strong: #0ea5e9;
+  --ias-primary-fg: #03121f;
+
+  --ias-accent: #fb923c;
+  --ias-accent-strong: #f97316;
+  --ias-accent-fg: #1c0900;
+
+  --ias-success: #34d399;
+  --ias-warning: #fbbf24;
+  --ias-danger: #fb7185;
+  --ias-danger-solid: #e11d48;
+  --ias-info: #a5b4fc;
+  --ias-violet: #c4b5fd;
+  --ias-neutral: #a3b3c6;
+
+  --ias-focus: #7dd3fc;
+  --ias-focus-width: 2px;
+
+  --ias-glass-bg: rgb(255 255 255 / 0.035);
+  --ias-glass-strong: rgb(10 25 41 / 0.78);
+  --ias-glass-border: rgb(255 255 255 / 0.08);
+  --ias-gradient-border: linear-gradient(
+    135deg,
+    rgb(125 211 252 / 0.45),
+    rgb(125 211 252 / 0) 48%,
+    rgb(251 146 60 / 0.35)
+  );
+
+  --ias-shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 10px 30px -14px rgb(0 0 0 / 0.7);
+  --ias-shadow-pop: 0 28px 70px -18px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(148 186 226 / 0.12);
+  --ias-shadow-glow-ice: 0 0 0 1px rgb(125 211 252 / 0.25), 0 8px 32px -6px rgb(14 165 233 / 0.4);
+  --ias-shadow-glow-sunset: 0 10px 30px -8px rgb(249 115 22 / 0.55);
+
+  --ias-aurora: radial-gradient(ellipse 60% 50% at 15% 10%, rgb(125 211 252 / 0.11), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 90% 5%, rgb(251 146 60 / 0.09), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 50% 100%, rgb(14 165 233 / 0.07), transparent 65%);
+  --ias-grid-line: rgb(125 211 252 / 0.035);
+  --ias-schedule-line: rgb(148 186 226 / 0.1);
+  --ias-schedule-line-faint: rgb(148 186 226 / 0.05);
+  --ias-skeleton: rgb(148 186 226 / 0.08);
+  --ias-skeleton-shine: rgb(148 186 226 / 0.14);
+  --ias-scrollbar: rgb(148 186 226 / 0.18);
+  --ias-meta-theme: #050b14;
+}
+
+/* ─────────────── Sol (light, outdoor high contrast) ─────────────── */
+[data-theme='sol'] {
+  color-scheme: light;
+
+  --ias-bg: #f3f6fa;
+  --ias-surface-1: #ffffff;
+  --ias-surface-2: #eef2f7;
+  --ias-surface-3: #e2e8f0;
+  --ias-overlay: rgb(4 10 18 / 0.55);
+
+  --ias-border: #c5d0dc;
+  --ias-border-strong: #7b8ca2;
+
+  --ias-text: #040a12;
+  --ias-muted: #2b3a4c;
+  --ias-subtle: #475569;
+
+  --ias-primary: #0369a1;
+  --ias-primary-strong: #075985;
+  --ias-primary-fg: #ffffff;
+
+  --ias-accent: #9a3412;
+  --ias-accent-strong: #7c2d12;
+  --ias-accent-fg: #ffffff;
+
+  --ias-success: #065f46;
+  --ias-warning: #854d0e;
+  --ias-danger: #be123c;
+  --ias-danger-solid: #be123c;
+  --ias-info: #4338ca;
+  --ias-violet: #6d28d9;
+  --ias-neutral: #334155;
+
+  --ias-focus: #0b5cad;
+  --ias-focus-width: 3px;
+
+  --ias-glass-bg: rgb(255 255 255 / 0.92);
+  --ias-glass-strong: rgb(255 255 255 / 0.94);
+  --ias-glass-border: #c5d0dc;
+  --ias-gradient-border: linear-gradient(135deg, #7dd3fc, #c5d0dc 48%, #fdba74);
+
+  --ias-shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 6px 18px -10px rgb(15 23 42 / 0.18);
+  --ias-shadow-pop: 0 24px 60px -16px rgb(15 23 42 / 0.32), 0 0 0 1px #c5d0dc;
+  --ias-shadow-glow-ice: 0 0 0 1px rgb(3 105 161 / 0.35), 0 6px 20px -8px rgb(3 105 161 / 0.35);
+  --ias-shadow-glow-sunset: 0 8px 22px -8px rgb(234 88 12 / 0.45);
+
+  --ias-aurora: radial-gradient(ellipse 60% 40% at 10% 0%, rgb(125 211 252 / 0.16), transparent 70%),
+    radial-gradient(ellipse 45% 30% at 95% 0%, rgb(253 186 116 / 0.14), transparent 70%);
+  --ias-grid-line: rgb(15 23 42 / 0.04);
+  --ias-schedule-line: #d5dde7;
+  --ias-schedule-line-faint: #e7ecf2;
+  --ias-skeleton: #e2e8f0;
+  --ias-skeleton-shine: #f1f5f9;
+  --ias-scrollbar: #b6c2d0;
+  --ias-meta-theme: #f3f6fa;
+}

@@ -18,7 +18,12 @@ export const staffUsers = pgTable(
     /** TOTP secret, AES-256-GCM encrypted with APP_ENCRYPTION_KEY. */
     totpSecretEnc: text(),
     totpEnabled: boolean().notNull().default(false),
-    /** Hashed one-time recovery codes (JSON array of sha256 hex). */
+    /** Secret being set up (not active until confirmed with a code), encrypted like totpSecretEnc. */
+    totpPendingSecretEnc: text(),
+    /** Last TOTP time step accepted: a code can't be used twice (replay protection). */
+    totpLastUsedStep: integer(),
+    totpEnabledAt: ts(),
+    /** Unused one-time recovery codes, each stored as HMAC-SHA256 hex (APP_HMAC_KEY). */
     recoveryCodeHashes: text().array(),
     /** Calendar color for the schedule, e.g. "#0EA5E9". */
     color: text().notNull().default('#0EA5E9'),
@@ -27,6 +32,8 @@ export const staffUsers = pgTable(
     lockedUntil: ts(),
     lastLoginAt: ts(),
     passwordChangedAt: ts(),
+    /** When the latest invite email was sent (invite pending while passwordHash is null). */
+    invitedAt: ts(),
     ...timestamps(),
   },
   (t) => [uniqueIndex('staff_users_email_key').on(t.email)],

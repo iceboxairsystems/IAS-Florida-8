@@ -73,7 +73,36 @@ const schema = z.object({
   /** Seed the first owner account on an empty database. */
   BOOTSTRAP_OWNER_EMAIL: z.string().email().optional(),
   BOOTSTRAP_OWNER_NAME: z.string().optional(),
+
+  // --- Messages, push and operations (all optional; see docs/OPERATIONS.md). Empty values count as unset. ---
+  /** Public base URL of this API as Twilio calls it, e.g. https://api.iasflorida.com. Required to verify Twilio webhook signatures. */
+  PUBLIC_API_URL: optionalEnv(z.string().url()),
+  /** Push notifications: "off" (default), "console" (log only, development) or "native" (APNs + Firebase with the keys below). */
+  PUSH_PROVIDER: optionalEnv(z.enum(['off', 'console', 'native'])),
+  /** Apple Push token auth: Key ID and Team ID from developer.apple.com and the .p8 key (PEM text or base64 of it). */
+  APNS_KEY_ID: optionalEnv(z.string()),
+  APNS_TEAM_ID: optionalEnv(z.string()),
+  APNS_PRIVATE_KEY: optionalEnv(z.string()),
+  /** Bundle ids of the two iPhone apps (the APNs "topic"). */
+  APNS_CLIENT_BUNDLE_ID: optionalEnv(z.string()),
+  APNS_TEAM_BUNDLE_ID: optionalEnv(z.string()),
+  /** "true" only for development builds installed from Xcode (APNs sandbox). */
+  APNS_SANDBOX: optionalEnv(bool),
+  /** Firebase Cloud Messaging (Android): service-account JSON, or base64 of it. */
+  FCM_SERVICE_ACCOUNT_JSON: optionalEnv(z.string()),
+  /** Keys limited to the backup bucket; fall back to S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY. */
+  BACKUP_S3_ACCESS_KEY_ID: optionalEnv(z.string()),
+  BACKUP_S3_SECRET_ACCESS_KEY: optionalEnv(z.string()),
+  /** Monitoring URL pinged after each successful backup (Healthchecks.io style); "/fail" is appended on failure. */
+  BACKUP_HEARTBEAT_URL: optionalEnv(z.string().url()),
+  /** Folder with pg_dump/pg_restore (same major version as the database, or newer). Default: from PATH. */
+  PG_BIN_DIR: optionalEnv(z.string()),
 });
+
+/** Optional variable where an empty value (VAR=) means "not set". */
+function optionalEnv<T extends z.ZodType>(inner: T) {
+  return z.preprocess((value) => (value === '' ? undefined : value), inner.optional());
+}
 
 export type AppConfig = z.infer<typeof schema> & { COOKIE_SECURE: boolean };
 

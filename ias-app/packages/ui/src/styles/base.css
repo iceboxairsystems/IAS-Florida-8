@@ -1,0 +1,97 @@
+/* ═══════════════════════════════════════════════════════════════
+   Base element styles (inside Tailwind's base layer).
+   ═══════════════════════════════════════════════════════════════ */
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--ias-border);
+  }
+
+  html {
+    background: var(--ias-bg);
+    color: var(--ias-text);
+    font-family: var(--ias-font-sans);
+    font-size: 100%;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    font-feature-settings: 'ss01' on, 'cv11' on;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--ias-bg);
+    color: var(--ias-text);
+    overscroll-behavior-y: none;
+  }
+
+  /* Headings default to the display face; components override as needed. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--ias-font-display);
+    font-optical-sizing: auto;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: var(--ias-focus-width) solid var(--ias-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--ias-primary) 32%, transparent);
+  }
+
+  button,
+  [role='button'],
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  /* iOS zooms into inputs below 16px: keep form text at 16px on touch. */
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator {
+    opacity: 0.7;
+    cursor: pointer;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ias-scrollbar) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
