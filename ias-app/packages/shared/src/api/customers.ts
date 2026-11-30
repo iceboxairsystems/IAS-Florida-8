@@ -309,11 +309,11 @@ const equipmentFields = {
   brand: optionalText(80),
   model: optionalText(80),
   serial: optionalText(80),
-  /** Nominal tons, 0.5 to 999.99 (residential 1.5–5, commercial up to chillers). */
+  /** Nominal tons, 0.5 to 9,999.99 (residential 1.5–5, commercial chillers up to thousands of tons). */
   tonnage: z
     .number()
     .min(0.5, 'Tonnage must be at least 0.5')
-    .max(999.99, 'Tonnage must be at most 999.99')
+    .max(9999.99, 'Tonnage must be at most 9,999.99')
     .refine((v) => decimals(v, 2), 'Use at most 2 decimals')
     .nullable()
     .optional(),

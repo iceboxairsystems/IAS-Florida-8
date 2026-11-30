@@ -153,7 +153,7 @@ export const equipment = pgTable(
     brand: text(),
     model: text(),
     serial: text(),
-    tonnage: numeric({ precision: 5, scale: 2, mode: 'number' }),
+    tonnage: numeric({ precision: 7, scale: 2, mode: 'number' }),
     seer: numeric({ precision: 5, scale: 1, mode: 'number' }),
     refrigerant: text(),
     filterSize: text(),
