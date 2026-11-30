@@ -153,6 +153,8 @@ export const NOTIFICATION_KEYS = [
   'membership_started',
   'membership_canceled',
   'maintenance_due',
+  'staff_invite',
+  'staff_password_reset',
 ] as const;
 export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
 
