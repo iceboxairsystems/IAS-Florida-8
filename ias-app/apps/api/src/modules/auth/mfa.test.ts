@@ -1,3 +1,4 @@
+import type * as NotificationsServiceModule from '../notifications/service';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotifyInput } from '../notifications/service';
@@ -15,7 +16,7 @@ import {
 
 const outbox = vi.hoisted(() => [] as NotifyInput[]);
 vi.mock('../notifications/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../notifications/service')>()),
+  ...(await importOriginal<typeof NotificationsServiceModule>()),
   notify: vi.fn(async (_db: unknown, input: NotifyInput) => {
     outbox.push(input);
   }),

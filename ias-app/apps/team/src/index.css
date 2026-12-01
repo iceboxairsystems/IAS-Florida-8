@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+@import '@ias/ui/styles.css';
+/* Path from this CSS file to the design system, so Tailwind sees the classes used inside @ias/ui. */
+@source '../../../packages/ui/src';
+
+/* Printable pages (recovery codes) hide the app chrome. */
+@media print {
+  [data-ias-tabbar],
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+}

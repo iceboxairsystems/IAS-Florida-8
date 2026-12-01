@@ -3,16 +3,38 @@
  * (triggers and checks) from src/db/sql/guards.sql.
  * Usage: npm run db:migrate
  */
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import type { Pool } from 'pg';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { createDb } from './client';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export async function applyGuards(pool: import('pg').Pool): Promise<void> {
-  const sql = await readFile(path.join(here, 'sql', 'guards.sql'), 'utf8');
+/**
+ * Finds a file or folder whether this runs from source (src/db) or from the
+ * bundle (dist/). MIGRATIONS_DIR / GUARDS_SQL override both.
+ */
+function locate(override: string | undefined, candidates: string[]): string {
+  if (override) return override;
+  const found = candidates.find((candidate) => existsSync(candidate));
+  if (!found) throw new Error(`Not found, looked in: ${candidates.join(', ')}`);
+  return found;
+}
+
+const guardsPath = () =>
+  locate(process.env.GUARDS_SQL, [
+    path.join(here, 'sql', 'guards.sql'),
+    path.resolve(here, '..', '..', 'src', 'db', 'sql', 'guards.sql'),
+  ]);
+
+const migrationsFolder = () =>
+  locate(process.env.MIGRATIONS_DIR, [path.resolve(here, '..', '..', 'drizzle'), path.resolve(here, '..', 'drizzle')]);
+
+export async function applyGuards(pool: Pool): Promise<void> {
+  const sql = await readFile(guardsPath(), 'utf8');
   const client = await pool.connect();
   try {
     await client.query('SET client_min_messages = warning');
@@ -25,7 +47,7 @@ export async function applyGuards(pool: import('pg').Pool): Promise<void> {
 export async function runMigrations(url: string): Promise<void> {
   const handle = createDb(url, { max: 1 });
   try {
-    await migrate(handle.db, { migrationsFolder: path.join(here, '..', '..', 'drizzle') });
+    await migrate(handle.db, { migrationsFolder: migrationsFolder() });
     await applyGuards(handle.pool);
   } finally {
     await handle.close();

@@ -1,3 +1,4 @@
+import type * as NotificationsServiceModule from '../modules/notifications/service';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotifyInput } from '../modules/notifications/service';
@@ -7,7 +8,7 @@ import { client, STRONG_PASSWORD } from '../modules/auth/test-support';
 import { CliError, createFirstOwner, recoverOwner } from './create-owner';
 
 vi.mock('../modules/notifications/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../modules/notifications/service')>()),
+  ...(await importOriginal<typeof NotificationsServiceModule>()),
   notify: vi.fn(async (_db: unknown, _input: NotifyInput) => undefined),
 }));
 

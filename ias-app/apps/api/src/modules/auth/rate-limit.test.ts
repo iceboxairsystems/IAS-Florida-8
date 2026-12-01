@@ -1,3 +1,4 @@
+import type * as NotificationsServiceModule from '../notifications/service';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotifyInput } from '../notifications/service';
 import { setupTestApp, type TestContext } from '../../../test/helpers';
@@ -10,7 +11,7 @@ import {
 import { client, nextIp, staffWithPassword } from './test-support';
 
 vi.mock('../notifications/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../notifications/service')>()),
+  ...(await importOriginal<typeof NotificationsServiceModule>()),
   notify: vi.fn(async (_db: unknown, _input: NotifyInput) => undefined),
 }));
 

@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+@import '@ias/ui/styles.css';
+/* Path from this file to the design system, so Tailwind sees the classes used inside @ias/ui. */
+@source '../../../packages/ui/src';
+
+/* App-level touches (tokens come from @ias/ui). */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Native app: no rubber-band overscroll behind the top bar. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+/* Big, calm one-time-code boxes. */
+.code-input-caret {
+  animation: code-caret 1.1s steps(1) infinite;
+}
+@keyframes code-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-input-caret {
+    animation: none;
+  }
+}

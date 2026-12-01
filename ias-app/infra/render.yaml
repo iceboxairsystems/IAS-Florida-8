@@ -1,0 +1,96 @@
+# Render Blueprint (https://render.com/docs/blueprint-spec) for IAS Florida.
+# Copy to the repository root as render.yaml (Render reads it from there) or
+# create the services by hand with the same settings. See docs/OPERATIONS.md.
+#
+# Two small services from one Docker image, in Virginia (closest to Miami;
+# put the database in the same region, e.g. Neon us-east-1):
+#   ias-api     web service, health check /api/v1/health, migrations before each deploy
+#   ias-worker  background worker: messages, reminders, autopay, backups
+# Cheaper variant (one service, ~$7/month less): delete ias-worker and set
+# dockerCommand of ias-api to `infra/start.sh` (runs API + worker together).
+services:
+  - type: web
+    name: ias-api
+    runtime: docker
+    rootDir: ias-app
+    dockerfilePath: ./infra/Dockerfile
+    dockerContext: .
+    region: virginia
+    plan: starter
+    healthCheckPath: /api/v1/health
+    preDeployCommand: node apps/api/dist/db/migrate.js
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - fromGroup: ias-config
+      - fromGroup: ias-secrets
+
+  - type: worker
+    name: ias-worker
+    runtime: docker
+    rootDir: ias-app
+    dockerfilePath: ./infra/Dockerfile
+    dockerContext: .
+    dockerCommand: node apps/api/dist/worker.js
+    region: virginia
+    plan: starter
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - fromGroup: ias-config
+      - fromGroup: ias-secrets
+
+envVarGroups:
+  - name: ias-config
+    envVars:
+      - key: LOG_LEVEL
+        value: info
+      - key: CORS_ORIGINS
+        value: https://app.iasflorida.com,https://team.iasflorida.com,capacitor://localhost,https://localhost
+      - key: PUBLIC_CLIENT_APP_URL
+        value: https://app.iasflorida.com
+      - key: PUBLIC_TEAM_APP_URL
+        value: https://team.iasflorida.com
+      - key: PUBLIC_API_URL
+        value: https://api.iasflorida.com
+      - key: SMS_PROVIDER
+        value: twilio
+      - key: EMAIL_PROVIDER
+        value: smtp
+      - key: EMAIL_FROM
+        value: IAS Florida <no-reply@iasflorida.com>
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_REGION
+        value: auto
+      - key: BACKUP_RETENTION_DAYS
+        value: "35"
+      - key: PUSH_PROVIDER
+        value: "off"
+  # Values entered in the Render dashboard (sync: false = never stored in git).
+  - name: ias-secrets
+    envVars:
+      - { key: DATABASE_URL, sync: false }
+      - { key: APP_ENCRYPTION_KEY, sync: false }
+      - { key: APP_HMAC_KEY, sync: false }
+      - { key: STRIPE_SECRET_KEY, sync: false }
+      - { key: STRIPE_WEBHOOK_SECRET, sync: false }
+      - { key: STRIPE_PUBLISHABLE_KEY, sync: false }
+      - { key: STRIPE_PRICE_DEEP_FREEZE, sync: false }
+      - { key: TWILIO_ACCOUNT_SID, sync: false }
+      - { key: TWILIO_AUTH_TOKEN, sync: false }
+      - { key: TWILIO_MESSAGING_SERVICE_SID, sync: false }
+      - { key: SMTP_URL, sync: false }
+      - { key: S3_ENDPOINT, sync: false }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: BACKUP_S3_BUCKET, sync: false }
+      - { key: BACKUP_S3_ACCESS_KEY_ID, sync: false }
+      - { key: BACKUP_S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: BACKUP_ENCRYPTION_KEY, sync: false }
+      - { key: BACKUP_HEARTBEAT_URL, sync: false }

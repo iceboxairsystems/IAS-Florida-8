@@ -1,3 +1,4 @@
+import type * as NotificationsServiceModule from '../notifications/service';
 import { and, eq } from 'drizzle-orm';
 import { hash } from '@node-rs/argon2';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +17,7 @@ import {
 
 const outbox = vi.hoisted(() => [] as NotifyInput[]);
 vi.mock('../notifications/service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../notifications/service')>()),
+  ...(await importOriginal<typeof NotificationsServiceModule>()),
   notify: vi.fn(async (_db: unknown, input: NotifyInput) => {
     outbox.push(input);
   }),

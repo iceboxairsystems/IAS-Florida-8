@@ -1,4 +1,9 @@
-import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyRequest,
+  type FastifyServerOptions,
+} from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
@@ -26,6 +31,14 @@ const PG_ERRORS: Record<string, { status: number; code: ApiErrorBody['error']['c
   '23514': { status: 400, code: 'bad_request', message: 'A value is out of range' },
   '42501': { status: 409, code: 'conflict', message: 'This record is locked and cannot be changed' },
 };
+
+/**
+ * Rate-limit bucket of a request: the signed-in session, else the client IP.
+ * Route-level limits (`routeRateLimit`) use the same key.
+ */
+export function rateLimitKey(request: FastifyRequest): string {
+  return request.auth ? `${request.auth.kind}:${request.auth.sessionId}` : `ip:${request.ip}`;
+}
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const { config, db } = options;
@@ -76,9 +89,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     global: true,
     max: 300,
     timeWindow: '1 minute',
-    // Per signed-in user when possible, else per IP.
-    keyGenerator: (request) =>
-      request.headers.authorization ? `auth:${request.headers.authorization.slice(-16)}` : `ip:${request.ip}`,
+    // Per signed-in session when the credential is valid, else per IP. The auth plugin's root
+    // onRequest hook runs before this route-level hook, so `request.auth` is already resolved.
+    // (Keying on the raw Authorization header let anyone dodge the limit with made-up tokens.)
+    keyGenerator: (request) => rateLimitKey(request),
     errorResponseBuilder: (_request, context) => {
       const body: ApiErrorBody & { statusCode: number } = {
         statusCode: context.statusCode,
@@ -116,8 +130,14 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       return send(400, { error: { code: 'validation_failed', message: 'Some fields are not valid' } });
     }
     if (status && status >= 400 && status < 500) {
-      // Fastify client errors (bad JSON, payload too large, unsupported media type...).
-      return send(status, { error: { code: 'bad_request', message: error.message } });
+      // Fastify's own client errors (bad JSON, payload too large, unsupported media type...) have
+      // messages written for API callers. Other libraries' errors with a 4xx status (e.g. a Stripe
+      // SDK error) may carry internal details: answer with a generic message and log them.
+      const fastifyCode = typeof error.code === 'string' && error.code.startsWith('FST_');
+      if (!fastifyCode) request.log.warn({ err: error }, 'client error from a dependency');
+      return send(status, {
+        error: { code: 'bad_request', message: fastifyCode ? error.message : 'The request could not be processed' },
+      });
     }
     request.log.error({ err: error }, 'unhandled error');
     return send(500, { error: { code: 'internal', message: 'Something went wrong on our side. Please try again.' } });

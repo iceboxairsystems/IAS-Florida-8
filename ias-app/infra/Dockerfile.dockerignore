@@ -1,0 +1,15 @@
+# Used by BuildKit for infra/Dockerfile (context: ias-app/).
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+.local
+**/.local
+**/*.log
+**/coverage
+**/playwright-report
+**/test-results
+apps/*/ios
+apps/*/android
+.git

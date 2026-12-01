@@ -137,14 +137,22 @@ export async function updateStaff(
 
     const changes: Partial<typeof staffUsers.$inferInsert> = {};
     const changed: string[] = [];
-    if (input.name !== undefined && input.name !== target.name)
-      ((changes.name = input.name), changed.push('name'));
-    if (input.phone !== undefined && input.phone !== target.phone)
-      ((changes.phone = input.phone), changed.push('phone'));
-    if (input.color !== undefined && input.color !== target.color)
-      ((changes.color = input.color), changed.push('color'));
-    if (input.language !== undefined && input.language !== target.language)
-      ((changes.language = input.language), changed.push('language'));
+    if (input.name !== undefined && input.name !== target.name) {
+      changes.name = input.name;
+      changed.push('name');
+    }
+    if (input.phone !== undefined && input.phone !== target.phone) {
+      changes.phone = input.phone;
+      changed.push('phone');
+    }
+    if (input.color !== undefined && input.color !== target.color) {
+      changes.color = input.color;
+      changed.push('color');
+    }
+    if (input.language !== undefined && input.language !== target.language) {
+      changes.language = input.language;
+      changed.push('language');
+    }
     if (roleChanges) changes.role = input.role;
     if (deactivates || reactivates) changes.active = input.active;
     if (!changed.length && !roleChanges && !deactivates && !reactivates) return target;
