@@ -10,7 +10,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '@ias/ui';
 import type { AuthSessionResponse, MeResponse, StaffWho } from '@ias/shared';
 import { ApiError, UNAUTHORIZED_EVENT, api } from '../lib/api';
-import { setSessionToken } from '../lib/session';
+import { getSessionToken, setSessionToken } from '../lib/session';
+import { isNative } from '../lib/platform';
 import { SIGNED_OUT, snapshotFrom, type AuthPhase, type AuthSnapshot } from './logic';
 
 export interface AuthContextValue {
@@ -29,6 +30,28 @@ export interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+/**
+ * Non-secret hint that this browser holds a session cookie (the cookie itself is
+ * HttpOnly). Without it we skip GET /auth/me on start: no pointless 401.
+ */
+const SESSION_HINT = 'ias.session';
+function setSessionHint(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(SESSION_HINT, '1');
+    else localStorage.removeItem(SESSION_HINT);
+  } catch {
+    /* storage blocked: we'll just ask the API */
+  }
+}
+async function mightHaveSession(): Promise<boolean> {
+  if (isNative()) return Boolean(await getSessionToken());
+  try {
+    return localStorage.getItem(SESSION_HINT) === '1';
+  } catch {
+    return true;
+  }
+}
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
@@ -56,6 +79,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   locationRef.current = location;
 
   const load = useCallback(async (): Promise<AuthSnapshot> => {
+    if (!(await mightHaveSession())) {
+      setState(SIGNED_OUT);
+      return SIGNED_OUT;
+    }
     try {
       const me = await api.get<MeResponse>('/auth/me');
       const next = snapshotFrom(me);
@@ -67,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return next;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
+        setSessionHint(false);
         setState(SIGNED_OUT);
         return SIGNED_OUT;
       }
@@ -90,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       if (phaseRef.current === 'signed_in') {
         setNotice('session_ended');
+        setSessionHint(false);
         setState(SIGNED_OUT);
         queryClient.clear();
         void setSessionToken(null);
@@ -104,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applySession = useCallback(async (response: AuthSessionResponse): Promise<AuthSnapshot> => {
     if (response.token) await setSessionToken(response.token);
     const next = snapshotFrom(response);
+    setSessionHint(response.who.kind === 'staff');
     if (response.who.kind !== 'staff') {
       setNotice('wrong_app');
       await api.post('/auth/logout').catch(() => undefined);
@@ -127,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const finishSignOut = useCallback(async () => {
+    setSessionHint(false);
     await setSessionToken(null);
     queryClient.clear();
     setNotice(null);

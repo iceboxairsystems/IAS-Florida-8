@@ -1,0 +1,45 @@
+import { ErrorState, Skeleton, cn, useFormatters } from '@ias/ui';
+import { ApiError } from '../lib/api';
+import { COMPANY } from '../lib/config';
+import { useAppT } from '../i18n';
+
+/** Turns any error into a sentence that is safe and useful to show. */
+export function useErrorMessage() {
+  const t = useAppT();
+  const f = useFormatters();
+  return (error: unknown): string => {
+    if (error instanceof ApiError) {
+      if (error.status === 0) return t('common.error.offline');
+      if (error.status === 404) return t('common.error.notFound');
+      if (error.status >= 500) return t('common.error.generic', { phone: f.phone(COMPANY.phone) });
+      return error.message;
+    }
+    return t('common.error.generic', { phone: f.phone(COMPANY.phone) });
+  };
+}
+
+/** Full-width error with a retry button. */
+export function LoadError({ error, onRetry, retrying, className }: { error: unknown; onRetry?: () => void; retrying?: boolean; className?: string }) {
+  const t = useAppT();
+  const message = useErrorMessage();
+  return (
+    <ErrorState
+      className={className}
+      title={t('common.error.title')}
+      description={message(error)}
+      onRetry={onRetry}
+      retrying={retrying}
+    />
+  );
+}
+
+/** Placeholder cards while a list loads. */
+export function CardSkeletons({ count = 3, className, itemClassName = 'h-28' }: { count?: number; className?: string; itemClassName?: string }) {
+  return (
+    <div className={cn('flex flex-col gap-3', className)} aria-busy="true" aria-live="polite">
+      {Array.from({ length: count }, (_, i) => (
+        <Skeleton key={i} className={cn('w-full rounded-xl', itemClassName)} />
+      ))}
+    </div>
+  );
+}

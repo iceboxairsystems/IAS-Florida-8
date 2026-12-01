@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <!-- Content Security Policy. %IAS_API_ORIGIN% and %IAS_DEV_*% are filled in by vite.config.ts. -->
+    <!-- Content Security Policy (placeholders are filled in by vite.config.ts: API origin; dev-only script/websocket allowances). -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' https://js.stripe.com%IAS_DEV_SCRIPT%; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.stripe.com%IAS_API_ORIGIN%; font-src 'self' data:; connect-src 'self' https://api.stripe.com%IAS_API_ORIGIN%%IAS_DEV_CONNECT%; frame-src https://js.stripe.com https://hooks.stripe.com; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"

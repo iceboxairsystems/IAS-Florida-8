@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { boolean, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { id, timestamps, ts } from './columns';
 import {
@@ -60,6 +61,10 @@ export const invoices = pgTable(
     index('invoices_customer_idx').on(t.customerId),
     index('invoices_status_idx').on(t.status),
     index('invoices_job_idx').on(t.jobId),
+    // One live invoice per job (a voided one can be replaced). The invoices module also locks the job row.
+    uniqueIndex('invoices_job_live_key')
+      .on(t.jobId)
+      .where(sql`${t.jobId} is not null and ${t.status} <> 'void'`),
   ],
 );
 

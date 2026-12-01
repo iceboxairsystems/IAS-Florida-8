@@ -11,6 +11,7 @@ import {
 } from '@ias/shared';
 import { audit } from '../../lib/audit';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { canSeeCosts, requireStaff, staffOf } from '../../plugins/auth';
 import { sendPdf } from '../../lib/pdf';
 import {
@@ -48,7 +49,7 @@ export const invoicesTeamRoutes: FastifyPluginAsync = async (app) => {
     return getInvoiceDto(db, id, scopeOf(request));
   });
 
-  app.get('/invoices/:id/pdf', { preHandler: read }, async (request, reply) => {
+  app.get('/invoices/:id/pdf', { preHandler: read, config: routeRateLimit('pdf') }, async (request, reply) => {
     const { id } = parse(idParams, request.params);
     const { lang } = parse(invoicePdfQuerySchema, request.query);
     const { pdf, filename } = await renderInvoicePdfFor(db, id, scopeOf(request), lang);

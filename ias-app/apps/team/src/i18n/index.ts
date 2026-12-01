@@ -38,6 +38,16 @@ export const officeDictionaries = mergeDictionaries(...PARTS);
 
 export const useAppT = () => useT<AppKey>();
 
+/** Base keys that have ".one" and ".other" forms. */
+export type PluralKey = { [K in AppKey]: K extends `${infer B}.one` ? B : never }[AppKey];
+
+/** Picks "<key>.one" or "<key>.other" for a count and fills {count}. */
+export function usePlural() {
+  const t = useAppT();
+  return (key: PluralKey, count: number, vars: Record<string, string | number> = {}) =>
+    t(`${key}.${count === 1 ? 'one' : 'other'}` as AppKey, { count, ...vars });
+}
+
 /** Picks the right language from a { en, es } pair (labels that come from @ias/shared). */
 export function useLocalized() {
   const { language } = useI18n();

@@ -9,8 +9,29 @@
  * - `fieldDictionaries`: { en, es } strings, keys prefixed "field.".
  */
 import type { RouteObject } from 'react-router';
+import { FileSignature, Sun } from 'lucide-react';
 import type { NavItem } from '@ias/ui';
+import { RequirePermission } from '../../shell/guards';
+import { estimateDictionaries } from '../estimates/i18n';
+import { fieldDictionaries } from './i18n';
+import { liveLabel } from './navLabel';
 
-export const fieldRoutes: RouteObject[] = [];
-export const fieldNav: NavItem[] = [];
-export const fieldDictionaries: { en: Record<string, string>; es: Record<string, string> } = { en: {}, es: {} };
+export { fieldDictionaries };
+
+const page = (load: () => Promise<{ Component: React.ComponentType }>): Pick<RouteObject, 'lazy'> => ({ lazy: load });
+
+export const fieldRoutes: RouteObject[] = [
+  {
+    element: <RequirePermission permission="jobs.work" />,
+    children: [
+      { path: '/field', ...page(async () => ({ Component: (await import('./pages/MyDayPage')).MyDayPage })) },
+      { path: '/field/jobs/:id', ...page(async () => ({ Component: (await import('./pages/JobPage')).JobPage })) },
+      { path: '/field/jobs/:id/inspect', ...page(async () => ({ Component: (await import('./pages/InspectionPage')).InspectionPage })) },
+    ],
+  },
+];
+
+export const fieldNav: NavItem[] = [
+  liveLabel({ id: 'field', href: '/field', icon: Sun, tab: true }, 'field.nav.myDay', fieldDictionaries),
+  liveLabel({ id: 'estimates', href: '/estimates', icon: FileSignature, tab: true }, 'estimates.nav', estimateDictionaries),
+];

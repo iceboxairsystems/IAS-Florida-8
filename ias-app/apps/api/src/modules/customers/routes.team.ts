@@ -28,6 +28,7 @@ import {
 } from '@ias/shared';
 import { requireStaff, staffOf } from '../../plugins/auth';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { toContactDto, toEquipmentDto, toPortalUserAdminDto, toPropertyDto } from './dto';
 import { getCustomerHistory } from './history.service';
 import { importCustomers } from './import.service';
@@ -107,6 +108,7 @@ export const customersTeamRoutes: FastifyPluginAsync = async (app) => {
         await importGuard.call(app, request, reply);
       },
       bodyLimit: IMPORT_BODY_LIMIT,
+      config: routeRateLimit('import'),
     },
     async (request) => {
       const input = parse(customerImportSchema, request.body);

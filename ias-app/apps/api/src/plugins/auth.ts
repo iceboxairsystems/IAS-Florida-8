@@ -211,6 +211,17 @@ export function portalOf(request: FastifyRequest): PortalAuth['portalUser'] & { 
   return auth.portalUser as PortalAuth['portalUser'] & { customerId: string };
 }
 
+/**
+ * Only people authorized to approve work for the customer (`canApprove`) may
+ * sign or commit the account: estimates, membership agreements, autopay
+ * authorization. Use after requirePortal.
+ */
+export function assertPortalApprover(request: FastifyRequest): void {
+  if (!portalOf(request).canApprove) {
+    throw forbidden('Only people authorized to approve work for this account can do this');
+  }
+}
+
 /** True when the staff member may see costs and margins (owner only). */
 export function canSeeCosts(request: FastifyRequest): boolean {
   return request.auth?.kind === 'staff' && can(request.auth.staff.role, 'costs.view');

@@ -124,6 +124,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (config.EMAIL_PROVIDER === 'console') missing.push('EMAIL_PROVIDER=smtp');
     if (config.STORAGE_DRIVER === 'local') missing.push('STORAGE_DRIVER=s3');
     if (config.APP_ENCRYPTION_KEY === config.APP_HMAC_KEY) missing.push('APP_HMAC_KEY (must differ from APP_ENCRYPTION_KEY)');
+    // Session cookies and CSRF checks rely on HTTPS origins; the development defaults are http://localhost.
+    if (config.COOKIE_SECURE === false) missing.push('COOKIE_SECURE (cannot be false in production)');
+    const insecureOrigins = config.CORS_ORIGINS.filter((o) => o !== 'capacitor://localhost' && !o.startsWith('https://'));
+    if (insecureOrigins.length) {
+      missing.push(`CORS_ORIGINS (only https:// origins and capacitor://localhost; not ${insecureOrigins.join(', ')})`);
+    }
+    for (const key of ['PUBLIC_CLIENT_APP_URL', 'PUBLIC_TEAM_APP_URL'] as const) {
+      if (!config[key].startsWith('https://')) missing.push(`${key} (must be an https:// URL)`);
+    }
     if (missing.length) throw new Error(`Production configuration incomplete: ${missing.join(', ')}`);
   }
   return { ...config, COOKIE_SECURE: config.COOKIE_SECURE ?? production };

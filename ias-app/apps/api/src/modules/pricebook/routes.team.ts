@@ -10,6 +10,7 @@ import {
 import { audit } from '../../lib/audit';
 import { getSettings } from '../../lib/settings';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { canSeeCosts, requireStaff } from '../../plugins/auth';
 import { localToday } from '../reports/dates';
 import { toPriceBookItemDto } from './dto';
@@ -33,7 +34,7 @@ export const pricebookTeamRoutes: FastifyPluginAsync = async (app) => {
 
   app.get(
     '/pricebook/export.csv',
-    { preHandler: requireStaff('pricebook.read', 'exports.run') },
+    { preHandler: requireStaff('pricebook.read', 'exports.run'), config: routeRateLimit('export') },
     async (request, reply) => {
       const query = parse(priceBookExportQuerySchema, request.query);
       const settings = await getSettings(db);
@@ -106,7 +107,7 @@ export const pricebookTeamRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/pricebook/import',
-    { preHandler: requireStaff('pricebook.write') },
+    { preHandler: requireStaff('pricebook.write'), config: routeRateLimit('import') },
     async (request) => {
       const input = parse(priceBookImportSchema, request.body);
       const result = await importPriceBook(db, input.csv, input.dryRun);

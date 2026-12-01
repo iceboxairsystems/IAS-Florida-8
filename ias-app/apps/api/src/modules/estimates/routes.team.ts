@@ -19,6 +19,7 @@ import {
 import { audit } from '../../lib/audit';
 import { sendPdf } from '../../lib/pdf';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { canSeeCosts, requireStaff, staffOf } from '../../plugins/auth';
 import {
   addLine,
@@ -258,7 +259,7 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
     return getEstimateDto(db, id, scope);
   });
 
-  app.get('/estimates/:id/pdf', { preHandler: write }, async (request, reply) => {
+  app.get('/estimates/:id/pdf', { preHandler: write, config: routeRateLimit('pdf') }, async (request, reply) => {
     const { id } = parse(idParams, request.params);
     const { lang } = parse(estimatePdfQuerySchema, request.query);
     const { pdf, filename } = await renderEstimatePdfFor(db, storage, id, scopeOf(request), lang);

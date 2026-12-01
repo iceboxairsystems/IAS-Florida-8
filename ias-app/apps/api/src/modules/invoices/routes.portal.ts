@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { idParams, invoiceListQuerySchema, invoicePdfQuerySchema } from '@ias/shared';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { portalOf, requirePortal } from '../../plugins/auth';
 import { sendPdf } from '../../lib/pdf';
 import { getInvoiceDto, listInvoices, renderInvoicePdfFor, type InvoiceScope } from './service';
@@ -24,7 +25,7 @@ export const invoicesPortalRoutes: FastifyPluginAsync = async (app) => {
     return getInvoiceDto(db, id, scopeOf(request));
   });
 
-  app.get('/invoices/:id/pdf', { preHandler: guard }, async (request, reply) => {
+  app.get('/invoices/:id/pdf', { preHandler: guard, config: routeRateLimit('pdf') }, async (request, reply) => {
     const { id } = parse(idParams, request.params);
     const { lang } = parse(invoicePdfQuerySchema, request.query);
     const { pdf, filename } = await renderInvoicePdfFor(db, id, scopeOf(request), lang);

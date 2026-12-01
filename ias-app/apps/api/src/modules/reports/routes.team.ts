@@ -9,6 +9,7 @@ import {
 import { audit } from '../../lib/audit';
 import { getSettings } from '../../lib/settings';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { canSeeCosts, requireStaff } from '../../plugins/auth';
 import { localToday } from './dates';
 import { exportDataset, reportSummary } from './service';
@@ -31,7 +32,7 @@ export const reportsTeamRoutes: FastifyPluginAsync = async (app) => {
 
   app.get(
     '/reports/export/:file',
-    { preHandler: requireStaff('exports.run') },
+    { preHandler: requireStaff('exports.run'), config: routeRateLimit('export') },
     async (request, reply) => {
       const { file } = parse(exportParams, request.params);
       const dataset: ReportExportDataset = file;

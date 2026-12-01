@@ -232,6 +232,20 @@ describe('push devices', () => {
     expect(await t.db.select().from(pushDevices)).toHaveLength(0);
   });
 
+  it('never moves a device token between the staff app and the client app', async () => {
+    const tech = await t.staff('technician');
+    const token = 'b2'.repeat(32);
+    const staffRes = await t.app.inject({ method: 'POST', url: '/api/v1/team/push-devices', headers: tech.headers, payload: { platform: 'ios', token } });
+    expect(staffRes.statusCode).toBe(201);
+    const c = await t.customer();
+    const pu = await t.portalUser(c.id);
+    const hijack = await t.app.inject({ method: 'POST', url: '/api/v1/portal/push-devices', headers: pu.headers, payload: { platform: 'ios', token } });
+    expect(hijack.statusCode).toBe(409);
+    const rows = await t.db.select().from(pushDevices);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ subjectType: 'staff', subjectId: tech.id });
+  });
+
   it('registers portal devices for approved customers only', async () => {
     const c = await t.customer();
     const pu = await t.portalUser(c.id);

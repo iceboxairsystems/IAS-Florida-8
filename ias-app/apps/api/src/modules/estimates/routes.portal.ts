@@ -9,6 +9,7 @@ import {
 import { audit } from '../../lib/audit';
 import { forbidden } from '../../lib/errors';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { portalOf, requirePortal } from '../../plugins/auth';
 import { sendPdf } from '../../lib/pdf';
 import {
@@ -87,7 +88,7 @@ export const estimatesPortalRoutes: FastifyPluginAsync = async (app) => {
     return getEstimateDto(db, id, scope);
   });
 
-  app.get('/estimates/:id/pdf', { preHandler: guard }, async (request, reply) => {
+  app.get('/estimates/:id/pdf', { preHandler: guard, config: routeRateLimit('pdf') }, async (request, reply) => {
     const { id } = parse(idParams, request.params);
     const { lang } = parse(estimatePdfQuerySchema, request.query);
     const { pdf, filename } = await renderEstimatePdfFor(db, storage, id, scopeOf(request), lang);

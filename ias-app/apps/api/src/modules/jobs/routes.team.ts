@@ -42,6 +42,7 @@ import {
 import { AppError, badRequest } from '../../lib/errors';
 import { InvalidImageError, processImage, type ProcessedImage } from '../../lib/images';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { requireStaff, staffOf } from '../../plugins/auth';
 import {
   toAttachmentDto,
@@ -361,7 +362,7 @@ export const jobsTeamRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/jobs/:id/photos',
-    { preHandler: requireStaff('jobs.work') },
+    { preHandler: requireStaff('jobs.work'), config: routeRateLimit('photoUpload') },
     async (request, reply) => {
       const { id } = parse(idParams, request.params);
       const actor = actorOf(request);

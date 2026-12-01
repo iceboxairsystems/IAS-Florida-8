@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
+import sharp from 'sharp';
 import { SIGNATURE_MAX_BYTES, type SignEstimateInput } from '@ias/shared';
 import type { DbOrTx } from '../../db/client';
 import { attachments, estimates } from '../../db/schema';
@@ -63,6 +64,20 @@ export function decodeSignaturePng(dataUrl: string): SignatureImage {
   return { png, sha256: sha256Hex(png), width, height };
 }
 
+/**
+ * Re-encodes the signature through sharp so only clean pixels are stored:
+ * no metadata, text chunks or trailing bytes from the client survive.
+ */
+export async function reencodeSignaturePng(image: SignatureImage): Promise<SignatureImage> {
+  let png: Buffer;
+  try {
+    png = await sharp(image.png, { limitInputPixels: 5000 * 5000 }).png({ compressionLevel: 9 }).toBuffer();
+  } catch {
+    invalidSignature('The signature image is damaged');
+  }
+  return { png, sha256: sha256Hex(png), width: image.width, height: image.height };
+}
+
 export interface SignActor {
   signedVia: 'technician_device' | 'client_app';
   staffUserId: string | null;
@@ -81,7 +96,7 @@ export async function signEstimate(
   actor: SignActor,
   now = new Date(),
 ): Promise<{ snapshotSha256: string }> {
-  const image = decodeSignaturePng(input.signaturePng);
+  const image = await reencodeSignaturePng(decodeSignaturePng(input.signaturePng));
   const storageKey = `signatures/${estimateId}/${randomUUID()}.png`;
   let stored = false;
   try {

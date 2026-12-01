@@ -1,0 +1,352 @@
+import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { ArrowLeft, Mail, MessageSquareText, RotateCw } from 'lucide-react';
+import type { AuthSessionResponse } from '@ias/shared';
+import { Button, Input, SegmentedControl, useNow } from '@ias/ui';
+import { AuthCard, AuthLayout } from '../../components/AuthLayout';
+import { CodeInput } from '../../components/CodeInput';
+import { Rich } from '../../components/Rich';
+import { ApiError, api } from '../../lib/api';
+import { useSession } from '../../lib/auth';
+import {
+  contactLabel,
+  formatCountdown,
+  initialSignInState,
+  parseContact,
+  secondsUntilResend,
+  signInReducer,
+  type ContactMethod,
+  type ContactPayload,
+  type SendErrorKind,
+  type SignInState,
+  type VerifyErrorKind,
+} from '../../lib/signin';
+import { useAppT } from '../../i18n';
+
+/** Router state other screens pass to /sign-in. */
+export interface SignInLocationState {
+  /** Where to go after signing in (a deep link). */
+  from?: string;
+  /** Just registered: skip to the code step. */
+  registered?: { contact: ContactPayload; method: ContactMethod; value: string };
+}
+
+function sendErrorKind(error: unknown): SendErrorKind {
+  if (error instanceof ApiError) {
+    if (error.status === 429) return 'rate_limited';
+    if (error.status === 0) return 'network';
+    if (error.status === 400) return 'invalid';
+  }
+  return 'other';
+}
+
+function verifyErrorKind(error: unknown): VerifyErrorKind {
+  if (error instanceof ApiError) {
+    if (error.status === 429) return 'rate_limited';
+    if (error.status === 0) return 'network';
+    if (error.status === 400 || error.status === 401) return 'wrong_code';
+  }
+  return 'other';
+}
+
+export function SignInScreen() {
+  const t = useAppT();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const session = useSession();
+  const routeState = (location.state ?? {}) as SignInLocationState;
+
+  const [state, dispatch] = useReducer(signInReducer, routeState, (init): SignInState => {
+    const base = initialSignInState();
+    if (!init.registered) return base;
+    return signInReducer(base, {
+      type: 'sent',
+      contact: init.registered.contact,
+      method: init.registered.method,
+      value: init.registered.value,
+      origin: 'register',
+      at: Date.now(),
+    });
+  });
+
+  // After a successful code: store the session and go where the person was heading.
+  const finish = async (response: AuthSessionResponse) => {
+    await session.signedIn(response);
+    if (response.next === 'awaiting_approval') navigate('/pending', { replace: true });
+    else navigate(routeState.from && routeState.from.startsWith('/') ? routeState.from : '/', { replace: true });
+  };
+
+  const requestCode = async (contact: ContactPayload) => api.post('/auth/portal/request-code', contact);
+
+  const onSubmitContact = async (event: FormEvent) => {
+    event.preventDefault();
+    if (state.step !== 'contact' || state.sending) return;
+    const parsed = parseContact(state.method, state.value);
+    dispatch({ type: 'submit' });
+    if (!parsed.ok) return;
+    try {
+      await requestCode(parsed.contact);
+      dispatch({ type: 'sent', contact: parsed.contact, at: Date.now() });
+    } catch (error) {
+      dispatch({ type: 'sendFailed', kind: sendErrorKind(error), message: error instanceof Error ? error.message : '' });
+    }
+  };
+
+  const verify = async (code: string) => {
+    if (state.step !== 'code' || state.status !== 'idle' || code.length !== 6) return;
+    dispatch({ type: 'verify' });
+    try {
+      const response = await api.post<AuthSessionResponse>('/auth/portal/verify-code', { ...state.contact, code });
+      dispatch({ type: 'verified', next: response.next });
+      await finish(response);
+    } catch (error) {
+      dispatch({ type: 'verifyFailed', kind: verifyErrorKind(error), message: error instanceof Error ? error.message : '' });
+    }
+  };
+
+  const resend = async () => {
+    if (state.step !== 'code') return;
+    dispatch({ type: 'resend' });
+    try {
+      await requestCode(state.contact);
+      dispatch({ type: 'resent', at: Date.now() });
+    } catch (error) {
+      dispatch({ type: 'resendFailed', kind: sendErrorKind(error), message: error instanceof Error ? error.message : '' });
+    }
+  };
+
+  return (
+    <AuthLayout>
+      <div className="flex flex-1 flex-col justify-center py-4 sm:py-8">
+        {state.step === 'contact' ? (
+          <ContactStep state={state} dispatch={dispatch} onSubmit={onSubmitContact} />
+        ) : state.step === 'code' ? (
+          <CodeStep
+            state={state}
+            onCode={(value) => dispatch({ type: 'code', value })}
+            onVerify={verify}
+            onResend={resend}
+            onBack={() => dispatch({ type: 'back' })}
+          />
+        ) : (
+          <AuthCard>
+            <p role="status" className="text-center text-muted">
+              {t('code.verifying')}
+            </p>
+          </AuthCard>
+        )}
+        {state.step === 'contact' ? (
+          <p className="mt-6 text-center text-sm text-muted">
+            {t('signin.newHere')}{' '}
+            <Link to="/register" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
+              {t('signin.createAccount')}
+            </Link>
+          </p>
+        ) : null}
+      </div>
+    </AuthLayout>
+  );
+}
+
+function ContactStep({
+  state,
+  dispatch,
+  onSubmit,
+}: {
+  state: Extract<SignInState, { step: 'contact' }>;
+  dispatch: (event: Parameters<typeof signInReducer>[1]) => void;
+  onSubmit: (event: FormEvent) => void;
+}) {
+  const t = useAppT();
+  const navigate = useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const phone = state.method === 'phone';
+
+  useEffect(() => {
+    if (state.error || state.sendError) inputRef.current?.focus();
+  }, [state.error, state.sendError]);
+
+  const fieldError = state.error
+    ? state.error === 'empty'
+      ? t(phone ? 'signin.error.empty.phone' : 'signin.error.empty.email')
+      : t(`signin.error.${state.error}`)
+    : state.sendError
+      ? state.sendError.kind === 'rate_limited'
+        ? t('signin.error.rate_limited')
+        : state.sendError.message || t('common.error.body')
+      : undefined;
+
+  return (
+    <AuthCard>
+      <button
+        type="button"
+        onClick={() => navigate('/welcome')}
+        className="-mt-1 -ml-2 mb-3 inline-flex h-11 items-center gap-1.5 rounded-pill pr-3 pl-2 text-sm font-semibold text-muted hover:text-fg"
+      >
+        <ArrowLeft aria-hidden className="size-4.5" />
+        {t('signin.backToWelcome')}
+      </button>
+      <h1 className="font-display text-title font-normal text-fg">{t('signin.title')}</h1>
+      <p className="mt-1.5 text-[0.9375rem] text-muted">{t('signin.subtitle')}</p>
+
+      <form className="mt-6 flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold text-fg">
+            {t('signin.method')}
+          </span>
+          <SegmentedControl<ContactMethod>
+            aria-label={t('signin.method')}
+            fullWidth
+            value={state.method}
+            onChange={(method) => {
+              dispatch({ type: 'method', method });
+              requestAnimationFrame(() => inputRef.current?.focus());
+            }}
+            options={[
+              { value: 'phone', label: t('signin.byPhone'), icon: MessageSquareText },
+              { value: 'email', label: t('signin.byEmail'), icon: Mail },
+            ]}
+          />
+        </div>
+
+        <Input
+          ref={inputRef}
+          key={state.method}
+          label={phone ? t('signin.phoneLabel') : t('signin.emailLabel')}
+          type={phone ? 'tel' : 'email'}
+          inputMode={phone ? 'tel' : 'email'}
+          autoComplete={phone ? 'tel-national' : 'email'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder={phone ? t('signin.phonePlaceholder') : t('signin.emailPlaceholder')}
+          value={state.value}
+          onChange={(e) => dispatch({ type: 'input', value: e.target.value })}
+          error={fieldError}
+          autoFocus
+          enterKeyHint="send"
+        />
+
+        <Button type="submit" size="lg" fullWidth loading={state.sending}>
+          {state.sending ? t('signin.sending') : t('signin.send')}
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}
+
+function CodeStep({
+  state,
+  onCode,
+  onVerify,
+  onResend,
+  onBack,
+}: {
+  state: Extract<SignInState, { step: 'code' }>;
+  onCode: (value: string) => void;
+  onVerify: (code: string) => void;
+  onResend: () => void;
+  onBack: () => void;
+}) {
+  const t = useAppT();
+  const now = useNow(undefined, 1000);
+  const [showHelp, setShowHelp] = useState(false);
+  const wait = secondsUntilResend(state, now.getTime());
+  const verifying = state.status === 'verifying';
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (state.error?.kind === 'wrong_code' || state.resent) codeRef.current?.focus();
+  }, [state.error, state.resent]);
+
+  const error = state.error
+    ? state.error.kind === 'wrong_code'
+      ? t('code.wrong')
+      : state.error.kind === 'rate_limited'
+        ? state.error.message || t('signin.error.rate_limited')
+        : state.error.kind === 'network'
+          ? t('common.error.offline')
+          : state.error.message || t('common.error.body')
+    : null;
+
+  return (
+    <AuthCard>
+      <button
+        type="button"
+        onClick={onBack}
+        disabled={verifying}
+        className="-mt-1 -ml-2 mb-3 inline-flex h-11 items-center gap-1.5 rounded-pill pr-3 pl-2 text-sm font-semibold text-muted hover:text-fg disabled:opacity-50"
+      >
+        <ArrowLeft aria-hidden className="size-4.5" />
+        {t('code.changeContact')}
+      </button>
+      <h1 className="font-display text-title font-normal text-fg">{t('code.title')}</h1>
+      <p className="mt-1.5 text-[0.9375rem] text-muted">
+        <Rich
+          text={t('code.sentTo')}
+          values={{ destination: <strong className="font-semibold text-fg tabular-nums">{contactLabel(state.contact)}</strong> }}
+        />{' '}
+        {t('code.expires')}
+      </p>
+      {state.origin === 'register' ? <p className="mt-2 text-sm text-muted">{t('code.registerNote')}</p> : null}
+
+      <form
+        className="mt-6 flex flex-col gap-5"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          onVerify(state.code);
+        }}
+      >
+        <CodeInput
+          ref={codeRef}
+          label={t('code.label')}
+          value={state.code}
+          onChange={onCode}
+          onComplete={onVerify}
+          error={error}
+          disabled={verifying}
+          autoFocus
+        />
+
+        {state.resent ? (
+          <p role="status" className="-mt-2 text-sm font-medium text-success">
+            {t('code.resent')}
+          </p>
+        ) : null}
+
+        <Button type="submit" size="lg" fullWidth loading={verifying} disabled={state.code.length !== 6}>
+          {verifying ? t('code.verifying') : t('code.verify')}
+        </Button>
+      </form>
+
+      <div className="mt-5 flex flex-col items-center gap-1 border-t border-border pt-4 text-center">
+        {wait > 0 ? (
+          <p className="flex min-h-11 items-center text-sm text-subtle tabular-nums" aria-live="off">
+            {t('code.resendIn', { time: formatCountdown(wait) })}
+          </p>
+        ) : (
+          <Button variant="ghost" onClick={onResend} loading={state.status === 'resending'} iconLeft={<RotateCw aria-hidden />}>
+            {state.status === 'resending' ? t('code.resending') : t('code.resend')}
+          </Button>
+        )}
+        <button
+          type="button"
+          onClick={() => setShowHelp((v) => !v)}
+          aria-expanded={showHelp}
+          className="min-h-11 text-sm font-semibold text-primary hover:underline"
+        >
+          {t('code.notArriving')}
+        </button>
+        {showHelp ? (
+          <p className="max-w-sm text-sm text-muted">
+            {t('code.notArrivingBody')}{' '}
+            <Link to="/register" className="font-semibold text-primary hover:underline">
+              {t('signin.createAccount')}
+            </Link>
+          </p>
+        ) : null}
+      </div>
+    </AuthCard>
+  );
+}

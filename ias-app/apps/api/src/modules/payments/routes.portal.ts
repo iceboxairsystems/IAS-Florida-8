@@ -10,8 +10,9 @@ import {
   pageQuerySchema,
   portalPaymentIntentSchema,
 } from '@ias/shared';
-import { portalOf, requirePortal } from '../../plugins/auth';
+import { assertPortalApprover, portalOf, requirePortal } from '../../plugins/auth';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { loadInvoiceForPortal } from './core';
 import { createInvoicePaymentIntent, listPortalPayments } from './intents';
 import {
@@ -26,7 +27,7 @@ export const paymentsPortalRoutes: FastifyPluginAsync = async (app) => {
   const guard = { preHandler: requirePortal() };
 
   /** Pay an invoice: a PaymentIntent for the current balance (card or bank account). */
-  app.post('/invoices/:id/payment-intent', guard, async (request) => {
+  app.post('/invoices/:id/payment-intent', { ...guard, config: routeRateLimit('paymentIntent') }, async (request) => {
     const { id } = parse(idParams, request.params);
     const body = parse(portalPaymentIntentSchema, request.body ?? {});
     const me = portalOf(request);
@@ -48,7 +49,7 @@ export const paymentsPortalRoutes: FastifyPluginAsync = async (app) => {
     return { items: await listSavedMethods(app.deps.db, portalOf(request).customerId) };
   });
 
-  app.post('/payment-methods/setup-intent', guard, async (request) => {
+  app.post('/payment-methods/setup-intent', { ...guard, config: routeRateLimit('setupIntent') }, async (request) => {
     const me = portalOf(request);
     return createSetupIntent(app.deps, me.customerId, me.id);
   });
@@ -67,6 +68,8 @@ export const paymentsPortalRoutes: FastifyPluginAsync = async (app) => {
   /** Turn autopay on (card-on-file authorization) or off. */
   app.post('/autopay', guard, async (request) => {
     const body = parse(autopaySchema, request.body ?? {});
+    // Turning autopay on is a card-on-file authorization; anyone on the account may turn it off.
+    if (body.enabled) assertPortalApprover(request);
     const me = portalOf(request);
     return { items: await setAutopay(app.deps.db, request, me.customerId, body, me.id) };
   });

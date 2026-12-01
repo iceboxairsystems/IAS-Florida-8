@@ -3,8 +3,7 @@
  * Status taps (en route, start, pause, resume, complete) update the screen at
  * once and roll back if the server says no.
  */
-import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   AttachmentDto,
   CompleteJobResultDto,
@@ -57,14 +56,22 @@ export function useJob(id: string | undefined) {
   });
 }
 
-/** Loads the day's open jobs in the background so they open instantly (and survive a lost signal). */
-export function usePrefetchJobs(jobs: readonly JobSummaryDto[] | undefined) {
-  const qc = useQueryClient();
-  useEffect(() => {
-    jobs
-      ?.filter((j) => j.status !== 'canceled')
-      .forEach((j) => void qc.prefetchQuery({ queryKey: fieldKeys.job(j.id), queryFn: () => fetchJob(j.id), staleTime: 60_000 }));
-  }, [jobs, qc]);
+/**
+ * Loads the details of the day's jobs in the background so they open
+ * instantly (and are still there if the signal drops at the customer's house).
+ * Returns what is loaded so far, by job id.
+ */
+export function useJobDetails(jobs: readonly JobSummaryDto[] | undefined): Map<string, JobDetailDto> {
+  const results = useQueries({
+    queries: (jobs ?? [])
+      .filter((j) => j.status !== 'canceled')
+      .map((j) => ({ queryKey: fieldKeys.job(j.id), queryFn: () => fetchJob(j.id), staleTime: 60_000 })),
+  });
+  const map = new Map<string, JobDetailDto>();
+  results.forEach((r) => {
+    if (r.data) map.set(r.data.id, r.data);
+  });
+  return map;
 }
 
 export function useJobTimeline(id: string, enabled = true) {

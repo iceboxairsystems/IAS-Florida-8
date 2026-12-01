@@ -7,6 +7,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { idParams, portalMeUpdateSchema, portalPropertyCreateSchema } from '@ias/shared';
 import { portalOf, requirePortal } from '../../plugins/auth';
 import { parse } from '../../lib/validate';
+import { routeRateLimit } from '../../lib/rate-limit';
 import { getPortalHome, getPortalMe, updatePortalMe } from './portal.service';
 import {
   createPortalProperty,
@@ -35,7 +36,7 @@ export const customersPortalRoutes: FastifyPluginAsync = async (app) => {
     items: await listPortalProperties(db, portalOf(request).customerId),
   }));
 
-  app.post('/properties', guard, async (request, reply) => {
+  app.post('/properties', { ...guard, config: routeRateLimit('portalPropertyCreate') }, async (request, reply) => {
     const { customerId } = portalOf(request);
     const input = parse(portalPropertyCreateSchema, request.body);
     const property = await db.transaction((tx) =>

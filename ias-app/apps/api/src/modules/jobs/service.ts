@@ -384,6 +384,23 @@ export function busyUntil(start: Date, end: Date, estimatedMinutes: number): Dat
 
 const busyEndSql = sql`greatest(${jobs.scheduledEnd}, ${jobs.scheduledStart} + ${jobs.estimatedMinutes} * interval '1 minute')`;
 
+/**
+ * Serializes bookings per technician until the transaction ends, so two
+ * people booking the same technician at the same moment can't both pass the
+ * overlap check (each would otherwise miss the other's uncommitted job).
+ * Ids are locked in a fixed order, so concurrent bookings can't deadlock.
+ */
+export async function lockTechnicianSchedules(tx: DbOrTx, technicianIds: string[]): Promise<void> {
+  for (const id of [...new Set(technicianIds)].sort()) {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`tech_schedule:${id}`}, 0))`);
+  }
+}
+
+/**
+ * Jobs that overlap the window for any of the technicians. Takes the
+ * technicians' schedule locks first (see lockTechnicianSchedules): call it
+ * inside the transaction that books the window.
+ */
 export async function findConflicts(
   db: DbOrTx,
   input: {
@@ -395,6 +412,7 @@ export async function findConflicts(
   },
 ): Promise<ScheduleConflict[]> {
   if (!input.technicianIds.length) return [];
+  await lockTechnicianSchedules(db, input.technicianIds);
   const until = busyUntil(input.start, input.end, input.estimatedMinutes);
   return db
     .select({

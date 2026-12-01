@@ -1,0 +1,153 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { MapPin } from 'lucide-react';
+import type { County } from '@ias/shared';
+import { Button, Card, Input, Select, useToast } from '@ias/ui';
+import { useCreateProperty } from '../../api/portal';
+import { Page } from '../../components/Page';
+import { useErrorMessage } from '../../components/QueryState';
+import { ApiError } from '../../lib/api';
+import { useAppT } from '../../i18n';
+
+interface FormState {
+  label: string;
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  zip: string;
+  county: County | '';
+}
+
+type Field = keyof FormState;
+
+export function AddPropertyScreen() {
+  const t = useAppT();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
+  const create = useCreateProperty();
+  const returnTo = params.get('return') ?? '/my-home';
+  const [form, setForm] = useState<FormState>({ label: '', line1: '', line2: '', city: '', state: 'FL', zip: '', county: '' });
+  const [errors, setErrors] = useState<Partial<Record<Field | 'form', string>>>({});
+
+  const set = (key: Field, value: string) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setErrors((e) => ({ ...e, [key]: undefined, form: undefined }));
+  };
+
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const next: typeof errors = {};
+    if (!form.line1.trim()) next.line1 = t('address.required');
+    if (!form.city.trim()) next.city = t('address.required');
+    if (!/^\d{5}(-\d{4})?$/.test(form.zip.trim())) next.zip = t('address.zipInvalid');
+    if (!/^[A-Za-z]{2}$/.test(form.state.trim())) next.state = t('address.required');
+    setErrors(next);
+    if (Object.keys(next).length) return;
+    try {
+      await create.mutateAsync({
+        label: form.label.trim() || undefined,
+        line1: form.line1.trim(),
+        line2: form.line2.trim() || undefined,
+        city: form.city.trim(),
+        state: form.state.trim().toUpperCase(),
+        zip: form.zip.trim(),
+        county: form.county || undefined,
+      });
+      toast.success(t('address.saved'));
+      navigate(returnTo.startsWith('/') ? returnTo : '/my-home', { replace: true });
+    } catch (error) {
+      if (error instanceof ApiError && error.fields) {
+        setErrors(Object.fromEntries(Object.entries(error.fields).map(([k, v]) => [k, v[0]])));
+      } else setErrors({ form: errorMessage(error) });
+    }
+  };
+
+  return (
+    <Page backTo={returnTo} title={t('address.title')} subtitle={t('address.subtitle')} width="narrow">
+      <Card padding="lg">
+        <form className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+          <Input
+            label={t('address.label')}
+            hint={t('address.labelHint')}
+            placeholder={t('address.labelPlaceholder')}
+            value={form.label}
+            onChange={(e) => set('label', e.target.value)}
+            error={errors.label}
+            maxLength={60}
+            optional
+          />
+          <Input
+            label={t('address.line1')}
+            autoComplete="address-line1"
+            placeholder={t('address.line1Placeholder')}
+            value={form.line1}
+            onChange={(e) => set('line1', e.target.value)}
+            error={errors.line1}
+            leading={<MapPin aria-hidden className="size-4.5" />}
+            maxLength={200}
+          />
+          <Input
+            label={t('address.line2')}
+            autoComplete="address-line2"
+            value={form.line2}
+            onChange={(e) => set('line2', e.target.value)}
+            error={errors.line2}
+            maxLength={100}
+            optional
+          />
+          <Input
+            label={t('address.city')}
+            autoComplete="address-level2"
+            placeholder={t('address.cityPlaceholder')}
+            value={form.city}
+            onChange={(e) => set('city', e.target.value)}
+            error={errors.city}
+            maxLength={100}
+          />
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4">
+            <Input
+              label={t('address.state')}
+              autoComplete="address-level1"
+              value={form.state}
+              onChange={(e) => set('state', e.target.value.toUpperCase().slice(0, 2))}
+              error={errors.state}
+            />
+            <Input
+              label={t('address.zip')}
+              autoComplete="postal-code"
+              inputMode="numeric"
+              placeholder="33134"
+              value={form.zip}
+              onChange={(e) => set('zip', e.target.value.replace(/[^\d-]/g, '').slice(0, 10))}
+              error={errors.zip}
+            />
+          </div>
+          <Select
+            label={t('address.county')}
+            value={form.county}
+            onChange={(e) => set('county', e.target.value)}
+            placeholder="—"
+            options={[
+              { value: 'miami_dade', label: t('address.county.miami_dade') },
+              { value: 'broward', label: t('address.county.broward') },
+              { value: 'other', label: t('address.county.other') },
+            ]}
+            hint={t('address.serviceArea')}
+            optional
+          />
+          {errors.form ? (
+            <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
+              {errors.form}
+            </p>
+          ) : null}
+          <Button type="submit" size="lg" fullWidth loading={create.isPending}>
+            {t('address.save')}
+          </Button>
+        </form>
+      </Card>
+    </Page>
+  );
+}

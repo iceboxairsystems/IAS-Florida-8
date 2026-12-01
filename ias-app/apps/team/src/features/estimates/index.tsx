@@ -8,8 +8,23 @@
  * - `estimateDictionaries`: { en, es } strings, keys prefixed "estimates.".
  */
 import type { RouteObject } from 'react-router';
+import { FileSignature } from 'lucide-react';
 import type { NavItem } from '@ias/ui';
+import { RequirePermission } from '../../shell/guards';
+import { liveLabel } from '../field/navLabel';
+import { estimateDictionaries } from './i18n';
 
-export const estimateRoutes: RouteObject[] = [];
-export const estimateNav: NavItem[] = [];
-export const estimateDictionaries: { en: Record<string, string>; es: Record<string, string> } = { en: {}, es: {} };
+export { estimateDictionaries };
+
+export const estimateRoutes: RouteObject[] = [
+  {
+    element: <RequirePermission permission="estimates.write" />,
+    children: [
+      { path: '/estimates', lazy: async () => ({ Component: (await import('./pages/EstimatesListPage')).EstimatesListPage }) },
+      { path: '/estimates/:id', lazy: async () => ({ Component: (await import('./pages/EstimateBuilderPage')).EstimateBuilderPage }) },
+      { path: '/estimates/:id/sign', lazy: async () => ({ Component: (await import('./pages/SignEstimatePage')).SignEstimatePage }) },
+    ],
+  },
+];
+
+export const estimateNav: NavItem[] = [liveLabel({ id: 'estimates', href: '/estimates', icon: FileSignature }, 'estimates.nav', estimateDictionaries)];

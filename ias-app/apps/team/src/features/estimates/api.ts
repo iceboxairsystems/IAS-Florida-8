@@ -11,15 +11,14 @@ import type {
   EstimateDto,
   EstimateStatus,
   EstimateSummaryDto,
-  MeResponse,
   Page,
   PriceBookItemDto,
   PropertyDto,
   SignEstimateInput,
-  StaffWho,
   UpdateEstimateInput,
   UpdateEstimateLineInput,
 } from '@ias/shared';
+import { useAuth } from '../../auth/AuthProvider';
 import { api } from '../../lib/api';
 
 export const estimateKeys = {
@@ -41,18 +40,13 @@ export interface EstimateFilters {
 // Signed-in person
 // ---------------------------------------------------------------------------
 
-/** The signed-in staff member (role decides whether costs and margins are shown). */
-export function useStaffMe() {
-  return useQuery({
-    queryKey: ['auth', 'me'],
-    queryFn: () => api.get<MeResponse>('/auth/me'),
-    staleTime: 5 * 60_000,
-    select: (me): StaffWho | null => (me.who.kind === 'staff' ? me.who : null),
-  });
+/** Costs and margins are shown only to the owner (the API leaves them out for everyone else anyway). */
+export function useIsOwner(): boolean {
+  return useAuth().who?.role === 'owner';
 }
 
-export function useIsOwner(): boolean {
-  return useStaffMe().data?.role === 'owner';
+export function useIsTechnician(): boolean {
+  return useAuth().who?.role === 'technician';
 }
 
 // ---------------------------------------------------------------------------

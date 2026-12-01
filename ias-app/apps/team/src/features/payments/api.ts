@@ -16,8 +16,8 @@ export function useInvoice(id: string | null | undefined, enabled = true) {
 }
 
 /** The server decides the amount (the current balance); the app never sends what to charge. */
-export function createPaymentIntent(invoiceId: string, idempotencyKey: string): Promise<PaymentIntentResponse> {
-  return api.post<PaymentIntentResponse>(`/team/invoices/${invoiceId}/payment-intent`, {}, { idempotencyKey });
+export function createPaymentIntent(invoiceId: string): Promise<PaymentIntentResponse> {
+  return api.post<PaymentIntentResponse>(`/team/invoices/${invoiceId}/payment-intent`, {});
 }
 
 /** Refreshes everything that shows this invoice's balance (office lists, the job's invoice tab). */
@@ -33,7 +33,6 @@ export function useRefreshAfterPayment() {
 
 export function useRecordOfflinePayment(invoiceId: string) {
   return useMutation({
-    mutationFn: ({ input, idempotencyKey }: { input: OfflinePaymentInput; idempotencyKey: string }) =>
-      api.post<TeamPaymentDto>(`/team/invoices/${invoiceId}/payments/offline`, input, { idempotencyKey }),
+    mutationFn: (input: OfflinePaymentInput) => api.post<TeamPaymentDto>(`/team/invoices/${invoiceId}/payments/offline`, input),
   });
 }

@@ -11,7 +11,7 @@ import {
 } from '@ias/shared';
 import { conflict } from '../../lib/errors';
 import { parse } from '../../lib/validate';
-import { portalOf, requirePortal } from '../../plugins/auth';
+import { assertPortalApprover, portalOf, requirePortal } from '../../plugins/auth';
 import {
   cancelMembership,
   cancelReasonText,
@@ -36,6 +36,8 @@ export const membershipsPortalRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/memberships/deep-freeze', guard, async (request, reply) => {
+    // Signing the membership agreement commits the account to monthly charges.
+    assertPortalApprover(request);
     const body = parse(portalDeepFreezeSignupSchema, request.body ?? {});
     const me = portalOf(request);
     const row = await signUpDeepFreeze(app.deps, request, {
@@ -50,6 +52,7 @@ export const membershipsPortalRoutes: FastifyPluginAsync = async (app) => {
 
   /** One tap: ends at the end of the paid period (at once while the first charge hasn't run). */
   app.post('/memberships/:id/cancel', guard, async (request) => {
+    assertPortalApprover(request);
     const { id } = parse(idParams, request.params);
     const body = parse(portalCancelMembershipSchema, request.body ?? {});
     const row = await getCustomerMembership(app.deps.db, portalOf(request).customerId, id);
@@ -69,6 +72,7 @@ export const membershipsPortalRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.put('/memberships/:id/payment-method', guard, async (request) => {
+    assertPortalApprover(request);
     const { id } = parse(idParams, request.params);
     const body = parse(membershipPaymentMethodSchema, request.body ?? {});
     const row = await getCustomerMembership(app.deps.db, portalOf(request).customerId, id);

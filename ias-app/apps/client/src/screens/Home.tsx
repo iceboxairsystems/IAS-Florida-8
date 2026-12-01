@@ -1,0 +1,394 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import { motion } from 'motion/react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Building2,
+  CalendarPlus,
+  Check,
+  ClipboardSignature,
+  CreditCard,
+  House,
+  Inbox,
+  Receipt,
+  Snowflake,
+} from 'lucide-react';
+import type { MembershipDto } from '@ias/shared';
+import { Card, MembershipCard, Skeleton, buttonClasses, cn, useFormatters, useNow, type TileTone } from '@ias/ui';
+import { useEstimates } from '../api/estimates';
+import { useInvoices } from '../api/billing';
+import { useMemberships } from '../api/memberships';
+import { useHome, usePortalMe } from '../api/portal';
+import { useVisit } from '../api/visits';
+import { EmergencyCallButton } from '../components/Emergency';
+import { IconTile } from '../components/IconTile';
+import { LoadError } from '../components/QueryState';
+import { Section } from '../components/Page';
+import { VisitCard } from '../components/VisitCard';
+import { estimateAwaitsDecision, isPayable, sortBills, totalOwedCents } from '../lib/billing';
+import { BUSINESS } from '../lib/config';
+import { dayPart, firstName, isLiveStatus } from '../lib/visits';
+import { useAppT } from '../i18n';
+
+const fadeUp = {
+  initial: { opacity: 0, y: 10 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const },
+};
+
+export function HomeScreen() {
+  const t = useAppT();
+  const f = useFormatters();
+  const now = useNow();
+  const me = usePortalMe();
+  const home = useHome();
+  const data = home.data;
+  const nextVisit = useVisit(data?.nextVisit?.jobId);
+  const estimates = useEstimates({ status: 'sent,viewed' });
+  const invoices = useInvoices();
+  const memberships = useMemberships();
+
+  const name = firstName(me.data?.user.name);
+  const commercial = me.data?.customer.type === 'commercial';
+  const waitingEstimates = estimates.items.filter((e) => estimateAwaitsDecision(e, now));
+  const unpaid = sortBills(invoices.items.filter(isPayable));
+  const owed = totalOwedCents(unpaid);
+  const membership = pickMembership(memberships.data);
+  const pastDue = membership && (membership.status === 'past_due' || membership.status === 'paused');
+
+  const live = nextVisit.data ? isLiveStatus(nextVisit.data.status) : false;
+  const needsAction = unpaid.length > 0 || waitingEstimates.length > 0 || Boolean(pastDue);
+  const summary = live
+    ? t('home.summary.live')
+    : needsAction
+      ? t('home.summary.action')
+      : nextVisit.data?.window
+        ? t('home.summary.next', { date: f.date(nextVisit.data.window.start, 'day') })
+        : t('home.summary.calm');
+
+  if (home.isError && !data) {
+    return <LoadError error={home.error} onRetry={() => void home.refetch()} retrying={home.isFetching} />;
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-7">
+      {/* Greeting */}
+      <motion.header {...fadeUp} className="flex flex-col gap-1.5">
+        <div className="eyebrow flex items-center gap-2.5 text-accent">
+          <span aria-hidden className="h-px w-8 bg-[linear-gradient(90deg,var(--ias-primary),transparent)]" />
+          {f.date(now, 'day')}
+        </div>
+        <h1 className="font-display text-[2rem] leading-tight font-normal text-fg sm:text-[2.5rem]">
+          {name ? t(`home.greeting.${dayPart(now)}`, { name }) : t('home.greeting.noName')}
+        </h1>
+        {data ? <p className="text-[1.0625rem] text-muted">{summary}</p> : <Skeleton className="h-5 w-56" />}
+      </motion.header>
+
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-7">
+          {/* Needs attention */}
+          {needsAction ? (
+            <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.05 }}>
+              <Section title={t('home.alerts')} id="alerts">
+                <ul className="flex flex-col gap-2.5">
+                  {pastDue && membership ? (
+                    <Alert
+                      tone="rose"
+                      icon={<AlertTriangle aria-hidden />}
+                      title={t('home.alert.membership.title')}
+                      body={t('home.alert.membership.body')}
+                      to={`/memberships/${membership.id}`}
+                      action={t('home.alert.membership.action')}
+                    />
+                  ) : null}
+                  {unpaid.length ? (
+                    <Alert
+                      tone="sunset"
+                      icon={<Receipt aria-hidden />}
+                      title={unpaid.length === 1 ? t('home.alert.bill.one') : t('home.alert.bill.many', { count: unpaid.length })}
+                      body={
+                        unpaid.some((b) => b.overdue)
+                          ? t('home.alert.bill.overdue', { amount: f.money(owed) })
+                          : t('home.alert.bill.body', { amount: f.money(owed) })
+                      }
+                      to={unpaid.length === 1 ? `/invoices/${unpaid[0]!.id}/pay` : '/billing?tab=bills'}
+                      action={unpaid.length === 1 ? t('home.alert.bill.action') : t('home.alert.bills.action')}
+                      primary
+                    />
+                  ) : null}
+                  {waitingEstimates.length ? (
+                    <Alert
+                      tone="violet"
+                      icon={<ClipboardSignature aria-hidden />}
+                      title={
+                        waitingEstimates.length === 1
+                          ? t('home.alert.estimate.title')
+                          : t('home.alert.estimate.many', { count: waitingEstimates.length })
+                      }
+                      body={waitingEstimates.length === 1 ? `${waitingEstimates[0]!.numberLabel} · ${waitingEstimates[0]!.title}` : undefined}
+                      to={waitingEstimates.length === 1 ? `/estimates/${waitingEstimates[0]!.id}` : '/billing?tab=estimates'}
+                      action={t('home.alert.estimate.action')}
+                    />
+                  ) : null}
+                </ul>
+              </Section>
+            </motion.div>
+          ) : null}
+
+          {/* Next visit */}
+          <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.08 }}>
+            <Section
+              title={t('home.nextVisit')}
+              id="next-visit"
+              action={
+                <Link to="/visits" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">
+                  {t('common.viewAll')}
+                </Link>
+              }
+            >
+              {home.isPending || (data?.nextVisit && nextVisit.isPending) ? (
+                <Skeleton className="h-64 w-full rounded-xl" />
+              ) : nextVisit.data ? (
+                <VisitCard visit={nextVisit.data} emphasis />
+              ) : (
+                <Card variant="glass" padding="lg" className="overflow-hidden">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                    <IconTile tone="ice" size="lg">
+                      <CalendarPlus aria-hidden />
+                    </IconTile>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-display text-[1.375rem] font-normal text-fg">{t('home.noVisit.title')}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-muted">
+                        {data && data.openRequestsCount > 0 ? t('home.noVisit.requestOpen') : t('home.noVisit.body')}
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+              )}
+            </Section>
+          </motion.div>
+
+          {/* Quick actions */}
+          <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.11 }} className="grid gap-3 sm:grid-cols-2">
+            <Link to="/request" className={buttonClasses({ size: 'lg', fullWidth: true, className: 'min-h-14' })}>
+              <CalendarPlus aria-hidden />
+              {t('home.requestVisit')}
+            </Link>
+            <EmergencyCallButton />
+          </motion.div>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-7">
+          {/* Membership */}
+          {!commercial || membership ? (
+            <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.14 }}>
+              {memberships.isPending ? (
+                <Skeleton className="aspect-[1.586] w-full max-w-[420px] rounded-[22px]" />
+              ) : membership ? (
+                <Section title={t('home.membership')} id="membership">
+                  <MembershipCard
+                    plan={membership.plan}
+                    status={membership.status}
+                    memberName={me.data?.customer.displayName ?? me.data?.user.name ?? ''}
+                    propertyName={membership.property?.label ?? undefined}
+                    memberSince={membership.startedAt ?? membership.createdAt}
+                    priceCents={membership.priceCents}
+                    interval={membership.billingInterval === 'quarter' ? 'quarter' : 'month'}
+                    nextVisit={membership.nextMaintenanceDue ?? undefined}
+                    visits={{
+                      used: membership.visits.filter((v) => v.completedAt).length,
+                      total: Math.max(membership.visitsPerYear, membership.visits.length),
+                    }}
+                    footer={
+                      <Link
+                        to={`/memberships/${membership.id}`}
+                        className={buttonClasses({ variant: 'outline', fullWidth: true })}
+                      >
+                        <Snowflake aria-hidden />
+                        {membership.cancelAtPeriodEnd && membership.currentPeriodEnd
+                          ? t('home.membership.ends', { date: f.date(membership.currentPeriodEnd, 'medium') })
+                          : t('home.membership.manage')}
+                      </Link>
+                    }
+                  />
+                </Section>
+              ) : (
+                <JoinInvite />
+              )}
+            </motion.div>
+          ) : null}
+
+          {/* Shortcuts */}
+          <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.17 }}>
+            <Section title={t('home.shortcuts')} id="shortcuts">
+              <div className="grid grid-cols-2 gap-3">
+                <Shortcut
+                  to="/my-home"
+                  tone="mint"
+                  icon={commercial ? <Building2 aria-hidden /> : <House aria-hidden />}
+                  title={commercial ? t('home.shortcut.myBuildings') : t('home.shortcut.myHome')}
+                  body={
+                    data
+                      ? data.propertiesCount === 1
+                        ? t('home.shortcut.place')
+                        : t('home.shortcut.places', { count: data.propertiesCount })
+                      : undefined
+                  }
+                />
+                <Shortcut
+                  to="/billing"
+                  tone="sunset"
+                  icon={<Receipt aria-hidden />}
+                  title={t('home.shortcut.billing')}
+                  body={
+                    data ? (
+                      data.unpaidInvoices.totalCents > 0 ? (
+                        t('home.shortcut.owed', { amount: f.money(data.unpaidInvoices.totalCents) })
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-success">
+                          <Check aria-hidden className="size-3.5" strokeWidth={3} />
+                          {t('home.shortcut.allPaid')}
+                        </span>
+                      )
+                    ) : undefined
+                  }
+                />
+                <Shortcut
+                  to="/visits?tab=requests"
+                  tone="indigo"
+                  icon={<Inbox aria-hidden />}
+                  title={t('home.shortcut.requests')}
+                  body={
+                    data
+                      ? data.openRequestsCount > 0
+                        ? t('home.shortcut.requestsOpen', { count: data.openRequestsCount })
+                        : t('home.shortcut.requestsNone')
+                      : undefined
+                  }
+                />
+                <Shortcut
+                  to="/payment-methods"
+                  tone="violet"
+                  icon={<CreditCard aria-hidden />}
+                  title={t('home.shortcut.payment')}
+                  body={t('home.shortcut.paymentBody')}
+                />
+              </div>
+            </Section>
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The membership to feature: active or troubled first, never a canceled one. */
+function pickMembership(items: MembershipDto[] | undefined): MembershipDto | null {
+  if (!items?.length) return null;
+  const order = { past_due: 0, paused: 1, active: 2, pending: 3, canceled: 9 } as const;
+  const live = items.filter((m) => m.status !== 'canceled');
+  return live.sort((a, b) => order[a.status] - order[b.status])[0] ?? null;
+}
+
+function Alert({
+  tone,
+  icon,
+  title,
+  body,
+  to,
+  action,
+  primary,
+}: {
+  tone: TileTone;
+  icon: ReactNode;
+  title: string;
+  body?: string;
+  to: string;
+  action: string;
+  primary?: boolean;
+}) {
+  return (
+    <li>
+      <Link
+        to={to}
+        className="group flex items-center gap-3.5 rounded-xl border border-border bg-surface-1 p-3.5 shadow-card transition-colors hover:border-primary/40 sm:p-4"
+      >
+        <IconTile tone={tone}>{icon}</IconTile>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.9375rem] leading-snug font-semibold text-fg">{title}</span>
+          {body ? <span className="mt-0.5 block truncate text-sm text-muted tabular-nums">{body}</span> : null}
+        </span>
+        <span
+          className={cn(
+            buttonClasses({ size: 'sm', variant: primary ? 'primary' : 'secondary' }),
+            'pointer-events-none shrink-0',
+          )}
+        >
+          {action}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function Shortcut({ to, tone, icon, title, body }: { to: string; tone: TileTone; icon: ReactNode; title: string; body?: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="group flex min-h-32 flex-col justify-between gap-3 rounded-xl border border-border bg-surface-1 p-4 shadow-card transition-[transform,border-color] duration-300 ease-out-expo hover:-translate-y-0.5 hover:border-primary/40"
+    >
+      <span className="flex items-start justify-between">
+        <IconTile tone={tone} size="sm">
+          {icon}
+        </IconTile>
+        <ArrowRight aria-hidden className="size-4 text-subtle transition-transform group-hover:translate-x-0.5" />
+      </span>
+      <span>
+        <span className="block text-[0.9375rem] leading-snug font-bold text-fg">{title}</span>
+        {body ? <span className="mt-0.5 block text-caption text-muted">{body}</span> : <Skeleton className="mt-1 h-3.5 w-20" />}
+      </span>
+    </Link>
+  );
+}
+
+function JoinInvite() {
+  const t = useAppT();
+  const f = useFormatters();
+  const price = f.money(BUSINESS.deepFreezeMonthlyCents).replace(/\.00$/, '');
+  return (
+    <Card variant="featured" padding="lg" className="overflow-hidden">
+      <span aria-hidden className="pointer-events-none absolute -top-24 -right-20 size-64 rounded-full bg-primary/16 blur-3xl" />
+      <div className="relative flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="eyebrow mb-1.5 text-accent">{t('home.invite.eyebrow')}</div>
+            <h2 className="font-display text-[1.5rem] leading-tight font-normal text-fg">{t('home.invite.title')}</h2>
+          </div>
+          <IconTile tone="ice">
+            <Snowflake aria-hidden />
+          </IconTile>
+        </div>
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          {(['home.invite.perk1', 'home.invite.perk2', 'home.invite.perk3', 'home.invite.perk4'] as const).map((key) => (
+            <li key={key} className="flex items-center gap-2.5 text-sm text-fg">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
+                <Check aria-hidden className="size-3" strokeWidth={3.2} />
+              </span>
+              {t(key)}
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <span className="font-display text-[1.75rem] font-light text-fg tabular-nums">
+            {t('home.invite.price', { price })}
+          </span>
+          <Link to="/membership" className={buttonClasses({ variant: 'secondary' })}>
+            {t('home.invite.cta')}
+            <ArrowRight aria-hidden />
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
