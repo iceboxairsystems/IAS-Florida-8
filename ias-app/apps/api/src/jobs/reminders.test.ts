@@ -83,26 +83,29 @@ describe('visit reminders', () => {
 });
 
 describe('cleanup', () => {
-  it('removes expired sign-in records and keeps live ones', async () => {
+  it('purges expired sign-in records (security module rules) and stale push devices', async () => {
     const now = new Date('2026-12-01T09:00:00Z');
     const day = 24 * 3600_000;
     const ago = (days: number) => new Date(now.getTime() - days * day);
-    const staff = await t.staff('owner'); // creates one live session
+    const staff = await t.staff('owner'); // one live session
     await t.db.insert(sessions).values([
-      { tokenHash: 'expired', subjectType: 'staff', subjectId: staff.id, expiresAt: ago(8) },
-      { tokenHash: 'revoked-old', subjectType: 'staff', subjectId: staff.id, expiresAt: new Date(now.getTime() + day), revokedAt: ago(31) },
-      { tokenHash: 'revoked-new', subjectType: 'staff', subjectId: staff.id, expiresAt: new Date(now.getTime() + day), revokedAt: ago(1) },
+      { tokenHash: 'expired-long-ago', subjectType: 'staff', subjectId: staff.id, expiresAt: ago(31), lastSeenAt: ago(31) },
+      { tokenHash: 'revoked-yesterday', subjectType: 'staff', subjectId: staff.id, expiresAt: new Date(now.getTime() + day), revokedAt: ago(1) },
     ]);
     await t.db.insert(otpCodes).values([
-      { purpose: 'portal_login', destination: '+13055550100', codeHash: 'a', expiresAt: ago(2) },
-      { purpose: 'portal_login', destination: '+13055550100', codeHash: 'b', expiresAt: new Date(now.getTime() + 600_000) },
+      { purpose: 'portal_login', destination: '+13055550100', codeHash: 'old', expiresAt: ago(2), createdAt: ago(2) },
+      { purpose: 'portal_login', destination: '+13055550100', codeHash: 'new', expiresAt: new Date(now.getTime() + 600_000), createdAt: now },
     ]);
     await t.db.insert(actionTokens).values({ tokenHash: 'x', purpose: 'staff_invite', staffUserId: staff.id, expiresAt: ago(40) });
-    await t.db.insert(pushDevices).values({ subjectType: 'staff', subjectId: staff.id, platform: 'ios', token: 'e'.repeat(64), lastSeenAt: ago(300) });
+    await t.db.insert(pushDevices).values([
+      { subjectType: 'staff', subjectId: staff.id, platform: 'ios', token: 'e'.repeat(64), lastSeenAt: ago(300) },
+      { subjectType: 'staff', subjectId: staff.id, platform: 'ios', token: 'f'.repeat(64), lastSeenAt: ago(3) },
+    ]);
 
-    expect(await cleanupExpired(t.db, now)).toEqual({ sessions: 2, otpCodes: 1, actionTokens: 1, pushDevices: 1 });
-    expect((await t.db.select().from(sessions)).map((s) => s.tokenHash).sort()).toEqual(expect.arrayContaining(['revoked-new']));
+    expect(await cleanupExpired(t.db, now)).toEqual({ sessions: 1, otpCodes: 1, actionTokens: 1, pushDevices: 1 });
+    expect((await t.db.select().from(sessions)).map((s) => s.tokenHash)).toContain('revoked-yesterday');
     expect(await t.db.select().from(sessions)).toHaveLength(2);
-    expect(await t.db.select().from(otpCodes)).toHaveLength(1);
+    expect((await t.db.select().from(otpCodes)).map((o) => o.codeHash)).toEqual(['new']);
+    expect((await t.db.select().from(pushDevices)).map((d) => d.token)).toEqual(['f'.repeat(64)]);
   });
 });
