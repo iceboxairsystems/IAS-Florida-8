@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import type { EstimateDto } from '@ias/shared';
@@ -127,8 +128,13 @@ describe('signing on the technician’s phone', () => {
       contentType: 'image/png',
       customerId: customer.id,
     });
+    // Stored re-encoded (clean pixels only): same picture size, hash recorded for the stored bytes.
     const stored = await t.app.deps.storage.get(file!.storageKey);
-    expect(stored.equals(Buffer.from(SIGNATURE_PNG.split(',')[1]!, 'base64'))).toBe(true);
+    const original = await sharp(Buffer.from(SIGNATURE_PNG.split(',')[1]!, 'base64')).metadata();
+    const meta = await sharp(stored).metadata();
+    expect(meta.format).toBe('png');
+    expect([meta.width, meta.height]).toEqual([original.width, original.height]);
+    expect(file!.sha256).toBe(sha256Hex(stored));
 
     const audits = await t.db
       .select()
