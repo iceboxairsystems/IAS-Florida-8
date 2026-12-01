@@ -39,6 +39,7 @@ traces and the message log (texts and emails "sent" during the run) are in `e2e/
 
 ## Documentation
 
+- [docs/ESTADO.md](docs/ESTADO.md): **start here** — what is built, what is missing (Spanish)
 - [docs/ESPECIFICACION.md](docs/ESPECIFICACION.md): the client's specification
 - [docs/POR-CONFIRMAR.md](docs/POR-CONFIRMAR.md): open questions and decisions taken meanwhile
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it fits together
@@ -46,3 +47,4 @@ traces and the message log (texts and emails "sent" during the run) are in `e2e/
 - [docs/SECURITY.md](docs/SECURITY.md): security model
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): deployment, backups, costs
 - [docs/DESIGN.md](docs/DESIGN.md): design system
+- [docs/MOBILE.md](docs/MOBILE.md): building and publishing the iPhone and Android apps
