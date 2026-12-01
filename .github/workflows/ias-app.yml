@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Pinned: Ubuntu 24.04 ships postgresql-client-16, matching the Postgres 16 service below.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: ias-app
