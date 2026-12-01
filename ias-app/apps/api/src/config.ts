@@ -107,7 +107,9 @@ function optionalEnv<T extends z.ZodType>(inner: T) {
 export type AppConfig = z.infer<typeof schema> & { COOKIE_SECURE: boolean };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const parsed = schema.safeParse(env);
+  // Treat empty values (e.g. "STRIPE_SECRET_KEY=" copied from .env.example) as not set.
+  const cleaned = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined && value.trim() !== ''));
+  const parsed = schema.safeParse(cleaned);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment configuration:\n${issues}`);
