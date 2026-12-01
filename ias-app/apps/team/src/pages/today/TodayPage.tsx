@@ -83,7 +83,6 @@ function TodayEyebrow({ data }: { data: OfficeDashboardDto | null }) {
 }
 
 function TodaySummary({ data }: { data: OfficeDashboardDto }) {
-  const t = useAppT();
   const p = usePlural();
   const inProgress =
     (data.today.groups.find((g) => g.status === 'in_progress')?.jobs.length ?? 0) +
@@ -260,7 +259,7 @@ function TodayJobs({ data }: { data: OfficeDashboardDto | null }) {
               </div>
               <div className="divide-y divide-border">
                 {group!.jobs.map((job) => (
-                  <JobRow key={job.id} job={job} />
+                  <JobRow key={job.id} job={job} hideStatus />
                 ))}
               </div>
             </Card>

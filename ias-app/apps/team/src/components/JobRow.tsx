@@ -6,7 +6,18 @@ import { useAppT } from '../i18n';
 import { techColor } from '../lib/colors';
 
 /** One job in a list: time, number, summary, customer, place, technicians, status. */
-export function JobRow({ job, showDate = false, className }: { job: JobSummaryDto; showDate?: boolean; className?: string }) {
+export function JobRow({
+  job,
+  showDate = false,
+  hideStatus = false,
+  className,
+}: {
+  job: JobSummaryDto;
+  showDate?: boolean;
+  /** Inside a list already grouped by status. */
+  hideStatus?: boolean;
+  className?: string;
+}) {
   const t = useAppT();
   const f = useFormatters();
   return (
@@ -58,9 +69,11 @@ export function JobRow({ job, showDate = false, className }: { job: JobSummaryDt
           </Badge>
         )}
       </div>
-      <div className="shrink-0">
-        <StatusPill kind="job" status={job.status} size="sm" />
-      </div>
+      {hideStatus ? null : (
+        <div className="shrink-0">
+          <StatusPill kind="job" status={job.status} size="sm" />
+        </div>
+      )}
       <ChevronRight aria-hidden className="hidden size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5 sm:block" />
     </Link>
   );

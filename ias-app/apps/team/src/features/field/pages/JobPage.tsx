@@ -72,7 +72,7 @@ function JobScreen({ job }: { job: JobDetailDto }) {
   const f = useFormatters();
   const desktop = useIsDesktop();
   const [params, setParams] = useSearchParams();
-  const uploads = usePhotoUploads(job.id, t('field.photos.failed'));
+  const uploads = usePhotoUploads(job.id, t('field.photos.failed'), t('field.photos.offline'));
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const requested = params.get('tab') as TabId | null;
   const tab: TabId =

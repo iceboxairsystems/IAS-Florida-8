@@ -165,7 +165,8 @@ export function NewJobPage() {
     }
     setErrors({});
     try {
-      finish(await booking.run((force) => create.mutateAsync({ ...parsed.data, ...(force ? { force: true } : {}) })));
+      const known = parsed.data.window && parsed.data.technicianIds?.length ? (check.data?.conflicts ?? []) : [];
+      finish(await booking.run((force) => create.mutateAsync({ ...parsed.data, ...(force ? { force: true } : {}) }), known));
     } catch (err) {
       setErrors(apiFieldErrors(err));
       setFormError(errorMessage(err, t('common.errorRetry')));

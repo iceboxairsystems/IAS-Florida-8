@@ -17,7 +17,7 @@ import {
   useFormatters,
   type DataTableColumn,
 } from '@ias/ui';
-import type { CustomerListItemDto, CustomerType } from '@ias/shared';
+import type { CustomerListItemDto } from '@ias/shared';
 import { useCustomerList } from '../../api/customers';
 import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';

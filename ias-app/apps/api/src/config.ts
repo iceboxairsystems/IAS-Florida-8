@@ -32,7 +32,7 @@ const schema = z.object({
   /** Allowed browser origins, comma-separated. Capacitor apps use capacitor://localhost and https://localhost. */
   CORS_ORIGINS: z
     .string()
-    .default('http://localhost:5173,http://localhost:5174')
+    .default('http://localhost:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175')
     .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
   PUBLIC_CLIENT_APP_URL: z.string().url().default('http://localhost:5173'),
   PUBLIC_TEAM_APP_URL: z.string().url().default('http://localhost:5174'),

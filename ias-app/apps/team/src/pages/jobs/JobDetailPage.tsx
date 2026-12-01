@@ -59,7 +59,6 @@ import { useCancelJob, useJob, useJobTimeline, useUpdateJob } from '../../api/jo
 import { useCreateEstimate, useInvoiceFromJob, useJobInvoice } from '../../api/invoices';
 import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';
-import { LinkButton } from '../../components/LinkButton';
 import { LinkListItem } from '../../components/LinkListItem';
 import { PhotoGrid } from '../../components/PhotoGrid';
 import { ScheduleDialog } from '../../components/ScheduleDialog';

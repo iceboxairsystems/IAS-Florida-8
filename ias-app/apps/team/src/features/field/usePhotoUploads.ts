@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { usePhotoItems, type PhotoItem } from '@ias/ui';
+import { ApiError } from '../../lib/api';
 import { errorMessage } from '../../lib/errors';
 import { useAddPhotosToCache } from './api';
 import { shrinkPhoto, uploadJobPhotos, type PhotoUploadFields } from './upload';
@@ -12,7 +13,7 @@ const PARALLEL = 2;
  * keep their file so "Retry" sends them again. Finished photos move into the
  * job's photo list (cache) and leave the queue.
  */
-export function usePhotoUploads(jobId: string, failedMessage: string) {
+export function usePhotoUploads(jobId: string, failedMessage: string, offlineMessage: string) {
   const { photos, addFiles, remove, update } = usePhotoItems();
   const addToCache = useAddPhotosToCache(jobId);
   const fieldsById = useRef(new Map<string, PhotoUploadFields>());
@@ -41,14 +42,18 @@ export function usePhotoUploads(jobId: string, failedMessage: string) {
         } catch (error) {
           // The tile only has room for a short label; the reason goes in the status line.
           update(item.id, { status: 'error', error: failedMessage });
-          setLastError(errorMessage(error, failedMessage));
+          setLastError(
+            error instanceof ApiError && error.status === 0
+              ? offlineMessage
+              : errorMessage(error, failedMessage),
+          );
         } finally {
           active.current -= 1;
           pump();
         }
       })();
     }
-  }, [jobId, update, remove, addToCache, failedMessage]);
+  }, [jobId, update, remove, addToCache, failedMessage, offlineMessage]);
 
   const add = useCallback(
     (files: File[], fields: PhotoUploadFields) => {

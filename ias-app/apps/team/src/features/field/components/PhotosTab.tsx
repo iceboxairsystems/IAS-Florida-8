@@ -124,7 +124,12 @@ export function PhotosTab({ job, uploads }: { job: JobDetailDto; uploads: PhotoU
           <CloudOff aria-hidden className="mt-0.5 size-4.5 shrink-0 text-danger" />
           <span>
             <span className="font-bold">
-              {t('field.photos.failedCount', { count: uploads.failedCount })}
+              {t(
+                uploads.failedCount === 1 ? 'field.photos.failedOne' : 'field.photos.failedCount',
+                {
+                  count: uploads.failedCount,
+                },
+              )}
             </span>
             {uploads.lastError ? <span className="text-muted"> {uploads.lastError}</span> : null}
           </span>

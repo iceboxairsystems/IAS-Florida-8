@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Building2, CalendarClock, CalendarPlus, ClipboardList, Snowflake, Sparkles } from 'lucide-react';
 import {
@@ -329,7 +329,7 @@ function DeepFreezeDialog({ initialCustomerId, onClose }: { initialCustomerId: s
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const properties = (customer.data?.properties ?? []).filter((p) => !p.archivedAt);
-  const cards = methods.data?.items ?? [];
+  const cards = useMemo(() => methods.data?.items ?? [], [methods.data]);
   useEffect(() => {
     if (properties.length && !properties.some((p) => p.id === propertyId)) setPropertyId(properties[0]!.id);
   }, [properties, propertyId]);

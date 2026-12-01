@@ -54,6 +54,8 @@ export function ScheduleDialog({
   const start = window && date ? zonedToUtc(date, window.start) : null;
   const end = window && date ? zonedToUtc(date, window.end) : null;
   const check = useConflictCheck({ start, end, technicianIds: techIds, jobId: job.id });
+  const conflicts = check.data?.conflicts ?? [];
+  const warnings = check.data?.warnings ?? [];
 
   const finish = (result: ScheduleResultDto | null) => {
     if (!result) return;
@@ -69,17 +71,15 @@ export function ScheduleDialog({
     setError(null);
     try {
       finish(
-        await booking.run((force) =>
-          schedule.mutateAsync({ start, end, technicianIds: techIds, ...(force ? { force: true } : {}) }),
+        await booking.run(
+          (force) => schedule.mutateAsync({ start, end, technicianIds: techIds, ...(force ? { force: true } : {}) }),
+          techIds.length ? conflicts : [],
         ),
       );
     } catch (err) {
       setError(errorMessage(err, t('common.errorRetry')));
     }
   };
-
-  const conflicts = check.data?.conflicts ?? [];
-  const warnings = check.data?.warnings ?? [];
 
   return (
     <>

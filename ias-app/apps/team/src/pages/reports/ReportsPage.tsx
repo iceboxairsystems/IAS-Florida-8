@@ -19,12 +19,10 @@ import { REPORT_EXPORT_DATASETS, type ReportExportDataset, type ReportSummaryDto
 import { BarList, Donut, type ChartTone } from '../../components/Charts';
 import { api } from '../../lib/api';
 import { downloadApiFile } from '../../lib/files';
-import { presetRange, type RangePreset } from '../../lib/ranges';
+import { presetRange } from '../../lib/ranges';
 import { todayLocal } from '../../lib/time';
 import { usePageTitle } from '../../lib/title';
 import { useAppT, usePlural } from '../../i18n';
-
-type Preset = RangePreset | 'custom';
 
 const METHOD_TONE: Record<string, ChartTone> = { card: 'primary', us_bank_account: 'info', cash: 'success', check: 'violet', other: 'neutral' };
 

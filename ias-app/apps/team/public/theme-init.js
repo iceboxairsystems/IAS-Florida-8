@@ -9,7 +9,7 @@
     }
     var lang = localStorage.getItem('ias.language');
     if (lang === 'es' || lang === 'en') document.documentElement.setAttribute('lang', lang);
-  } catch (e) {
+  } catch {
     /* storage blocked: keep the defaults */
   }
 })();

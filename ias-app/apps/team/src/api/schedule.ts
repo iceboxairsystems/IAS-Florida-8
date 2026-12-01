@@ -55,7 +55,18 @@ export function conflictsOf(error: unknown): ScheduleConflictDto[] {
  */
 export function useForceableBooking() {
   const [pending, setPending] = useState<{ conflicts: ScheduleConflictDto[]; retry: () => Promise<ScheduleResultDto> } | null>(null);
-  const run = async (attempt: (force: boolean) => Promise<ScheduleResultDto>): Promise<ScheduleResultDto | null> => {
+  /**
+   * Books once; when `known` overlaps were already found by the live check, asks
+   * first (no request) and books with force only after "Schedule anyway".
+   */
+  const run = async (
+    attempt: (force: boolean) => Promise<ScheduleResultDto>,
+    known: ScheduleConflictDto[] = [],
+  ): Promise<ScheduleResultDto | null> => {
+    if (known.length) {
+      setPending({ conflicts: known, retry: () => attempt(true) });
+      return null;
+    }
     try {
       return await attempt(false);
     } catch (error) {

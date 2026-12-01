@@ -172,6 +172,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.photos.uploadingCount': 'Uploading {count}…',
     'field.photos.failedCount': "{count} didn't upload. Tap Retry on each one.",
     'field.photos.failed': 'Upload failed',
+    'field.photos.failedOne': "1 photo didn't upload. Tap Retry on it.",
+    'field.photos.offline': 'No signal right now. The photo stays on this phone until you retry.',
     'field.photos.photoN': 'Photo {n}',
     'field.photos.viewer': 'Photo {n} of {total}',
     'field.photos.previous': 'Previous photo',
@@ -401,6 +403,9 @@ export const fieldDictionaries = defineDictionaries({
     'field.photos.uploadingCount': 'Subiendo {count}…',
     'field.photos.failedCount': '{count} no se subieron. Toca Reintentar en cada una.',
     'field.photos.failed': 'No se pudo subir',
+    'field.photos.failedOne': '1 foto no se subió. Toca Reintentar en ella.',
+    'field.photos.offline':
+      'Ahora no hay señal. La foto queda en este teléfono hasta que reintentes.',
     'field.photos.photoN': 'Foto {n}',
     'field.photos.viewer': 'Foto {n} de {total}',
     'field.photos.previous': 'Foto anterior',
