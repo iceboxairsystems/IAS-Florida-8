@@ -46,6 +46,7 @@ const shutdown = async (signal: string) => {
   stopping = true;
   log.info({ signal }, 'worker stopping');
   await scheduler.stop(30_000);
+  providers.push.close?.();
   await handle.close();
   log.info('worker stopped');
   process.exit(0);

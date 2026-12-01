@@ -64,6 +64,8 @@ export interface EmailProvider {
 export interface PushProvider {
   readonly name: string;
   send(message: PushMessage): Promise<SendResult>;
+  /** Closes open connections (APNs keeps one HTTP/2 connection). */
+  close?(): void;
 }
 
 export interface Providers {

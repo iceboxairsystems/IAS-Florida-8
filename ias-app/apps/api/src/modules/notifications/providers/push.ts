@@ -71,6 +71,10 @@ export function createApnsSender(options: ApnsOptions): PushProvider {
 
   return {
     name: 'apns',
+    close() {
+      session?.close();
+      session = null;
+    },
     send(message: PushMessage): Promise<SendResult> {
       const topic = message.app === 'team' ? options.topics.team : options.topics.client;
       if (!topic) {
@@ -235,6 +239,10 @@ export function createFcmSender(options: { serviceAccount: ServiceAccount; fetch
 export function createNativePush(senders: { ios: PushProvider | null; android: PushProvider | null }): PushProvider {
   return {
     name: 'native',
+    close() {
+      senders.ios?.close?.();
+      senders.android?.close?.();
+    },
     async send(message) {
       const sender = message.platform === 'ios' ? senders.ios : senders.android;
       if (!sender) {

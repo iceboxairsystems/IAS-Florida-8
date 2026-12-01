@@ -135,7 +135,10 @@ describe('Firebase (Android) push', () => {
 
 describe('Apple (APNs) push', () => {
   let server: http2.Http2Server | null = null;
+  const sessions = new Set<http2.ServerHttp2Session>();
   afterEach(async () => {
+    for (const s of sessions) s.destroy();
+    sessions.clear();
     await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
     server = null;
   });
@@ -144,6 +147,7 @@ describe('Apple (APNs) push', () => {
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
     const seen: { headers: http2.IncomingHttpHeaders; body: string }[] = [];
     server = http2.createServer();
+    server.on('session', (s) => sessions.add(s));
     server.on('stream', (stream, headers) => {
       let body = '';
       stream.on('data', (c: Buffer) => (body += c.toString()));
@@ -178,6 +182,7 @@ describe('Apple (APNs) push', () => {
     const dead = await apns.send({ token: 'dead', platform: 'ios', app: 'client', title: 'a', body: 'b', data: {} }).catch((e: unknown) => e);
     expect(dead).toMatchObject({ invalidToken: true, permanent: true });
     expect(seen[1]!.headers['apns-topic']).toBe('com.iasflorida.client');
+    apns.close?.();
   });
 
   it('skips an app without a bundle id', async () => {
