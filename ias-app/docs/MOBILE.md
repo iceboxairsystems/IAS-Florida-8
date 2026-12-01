@@ -218,6 +218,7 @@ Generated from `icon-512.png` (client) and `apps/team/public/icon.svg` (team) in
 
 ### Known limits
 
-- The status bar text is white (the apps are dark by default). With the light "Sol" theme it is hard to read on iPhone; adding `@capacitor/status-bar` would let the app switch it with the theme.
-- Links from emails/texts (e.g. "View your bill") open the website, not the installed app. Opening the app from links would need universal links / app links (an `apple-app-site-association` and `assetlinks.json` on the website) and the `@capacitor/app` plugin.
+- Status bar text follows the theme (`src/lib/native-shell.ts`, `@capacitor/status-bar`): light text on the dark theme, dark text on "Sol". The Android back button walks back through the app (`@capacitor/app`).
+- The session token is stored in the iOS Keychain / Android Keystore (`@aparajita/capacitor-secure-storage`, not synced to iCloud); tokens saved by earlier test builds in Preferences are moved there on first launch.
+- Links from emails/texts (e.g. "View your bill") open the website, not the installed app. Opening the app from links would need universal links / app links (an `apple-app-site-association` and `assetlinks.json` on the website) plus an `appUrlOpen` listener (`@capacitor/app` is already installed).
 - CSV exports in IAS Team are meant for a computer; on a phone the download may do nothing.
