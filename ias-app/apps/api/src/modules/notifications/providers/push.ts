@@ -10,6 +10,8 @@
  *
  * Capacitor's push plugin hands the iPhone app an APNs token and the Android
  * app an FCM token; the platform sent at registration picks the sender.
+ * Every payload carries `data.path` when the message is about a record with a
+ * screen in the app (deepLinkPath): the apps open it when the person taps.
  */
 import { createSign, sign as cryptoSign } from 'node:crypto';
 import http2 from 'node:http2';
@@ -233,6 +235,57 @@ export function createFcmSender(options: { serviceAccount: ServiceAccount; fetch
   };
 }
 
+// ---------------------------------------------------------------- Deep links
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Screen of each app for the record a message is about (`related` in notify()). */
+const SCREENS: Record<PushMessage['app'], Record<string, (id: string) => string>> = {
+  client: {
+    job: (id) => `/visits/${id}`,
+    estimate: (id) => `/estimates/${id}`,
+    invoice: (id) => `/invoices/${id}`,
+    payment: () => '/payments',
+    membership: (id) => `/memberships/${id}`,
+    portal_user: () => '/',
+  },
+  team: {
+    // Technicians open /field/jobs/:id instead (the team app rewrites it for them).
+    job: (id) => `/jobs/${id}`,
+    estimate: (id) => `/estimates/${id}`,
+    invoice: (id) => `/invoices/${id}`,
+    membership: (id) => `/memberships/${id}`,
+    customer: (id) => `/customers/${id}`,
+    service_request: (id) => `/requests/${id}`,
+    portal_user: () => '/registrations',
+  },
+};
+
+/** Messages about no particular record that still have a natural screen. */
+const KEY_SCREENS: Partial<Record<PushMessage['app'], Record<string, string>>> = {
+  client: { maintenance_due: '/membership', membership_started: '/membership', membership_canceled: '/membership' },
+};
+
+/**
+ * In-app path to open when the notification is tapped (`data.path`), e.g.
+ * "/invoices/<id>", or null. Always an app-relative path, never a URL.
+ */
+export function deepLinkPath(app: PushMessage['app'], data: Record<string, string>): string | null {
+  const { relatedType, relatedId, key } = data;
+  if (relatedType && relatedId && UUID.test(relatedId)) {
+    const screen = SCREENS[app][relatedType];
+    if (screen) return screen(relatedId.toLowerCase());
+  }
+  return (key && KEY_SCREENS[app]?.[key]) ?? null;
+}
+
+/** Adds `path` to the payload (both APNs and Firebase carry `data` to the app). */
+export function withDeepLink(message: PushMessage): PushMessage {
+  if (message.data.path) return message;
+  const path = deepLinkPath(message.app, message.data);
+  return path ? { ...message, data: { ...message.data, path } } : message;
+}
+
 // ---------------------------------------------------------------- Dispatcher
 
 /** Routes each message to the sender of its platform; a missing sender means "not configured" (skipped). */
@@ -251,7 +304,7 @@ export function createNativePush(senders: { ios: PushProvider | null; android: P
           { notConfigured: true },
         );
       }
-      return sender.send(message);
+      return sender.send(withDeepLink(message));
     },
   };
 }

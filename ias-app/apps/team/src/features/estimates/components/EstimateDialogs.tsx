@@ -5,7 +5,7 @@ import type { EstimateDto } from '@ias/shared';
 import { Button, Dialog, Sheet, Textarea, cn, useToast } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
 import {
-  estimatePdfUrl,
+  openEstimatePdf,
   useDeclineEstimate,
   useDuplicateEstimate,
   useSendEstimate,
@@ -120,6 +120,12 @@ export function MoreSheet({
 
   const row =
     'flex h-14 w-full items-center gap-3 rounded-lg px-3 text-left text-[0.9375rem] font-semibold transition-colors hover:bg-fg/6 [&_svg]:size-5';
+  const openPdf = (lang: 'en' | 'es') => {
+    onClose();
+    openEstimatePdf(estimate.id, lang).catch((e: unknown) =>
+      toast.error(t('estimates.more.failed'), errorMessage(e, t('estimates.error.generic'))),
+    );
+  };
 
   return (
     <>
@@ -131,24 +137,16 @@ export function MoreSheet({
         side="bottom"
       >
         <div className="flex flex-col pb-2">
-          <a
-            className={row}
-            href={estimatePdfUrl(estimate.id, estimate.customer.language)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onClose}
-          >
+          <button type="button" className={row} onClick={() => openPdf(estimate.customer.language)}>
             <FileDown aria-hidden className="text-primary" />
             {t('estimates.more.pdf', {
               language: t(`estimates.language.${estimate.customer.language}`),
             })}
-          </a>
-          <a
+          </button>
+          <button
+            type="button"
             className={row}
-            href={estimatePdfUrl(estimate.id, estimate.customer.language === 'es' ? 'en' : 'es')}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onClose}
+            onClick={() => openPdf(estimate.customer.language === 'es' ? 'en' : 'es')}
           >
             <FileDown aria-hidden className="text-subtle" />
             {t('estimates.more.pdf', {
@@ -156,7 +154,7 @@ export function MoreSheet({
                 `estimates.language.${estimate.customer.language === 'es' ? 'en' : 'es'}`,
               ),
             })}
-          </a>
+          </button>
           <button
             type="button"
             className={row}

@@ -20,3 +20,4 @@ export * from './api/portal';
 export * from './api/dashboard';
 export * from './api/reports';
 export * from './http';
+export * from './api/files';

@@ -24,6 +24,7 @@ import { api } from '../lib/api';
 import { useAppT } from '../i18n';
 import { activeNavId, buildFieldNav, buildOfficeNav, buildTabs, isOfficeRole } from './nav';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { PushSetup } from '../push/PushSetup';
 
 function renderLink({ item, ...props }: NavLinkRenderProps) {
   if (item.href) return <Link to={item.href} {...props} />;
@@ -129,6 +130,7 @@ export function Shell() {
       sidebarFooter={userCard}
     >
       <OfflineBanner />
+      <PushSetup />
       <Outlet />
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('nav.menu')} side="bottom">
         <nav aria-label={t('nav.menu')} className="grid gap-5 pb-2">

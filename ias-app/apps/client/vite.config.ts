@@ -24,7 +24,8 @@ export function contentSecurityPolicy(apiUrl: string | undefined): string {
     'default-src': ["'self'"],
     'script-src': ["'self'", 'https://js.stripe.com'],
     'style-src': ["'self'", "'unsafe-inline'"],
-    'img-src': ["'self'", 'data:', 'blob:', ...(api ? [api] : []), 'https://*.stripe.com'],
+    // Photos: the API (/api/v1/files/<token> links) and Cloudflare R2 presigned links (docs/MOBILE.md).
+    'img-src': ["'self'", 'data:', 'blob:', ...(api ? [api] : []), 'https://*.r2.cloudflarestorage.com', 'https://*.stripe.com'],
     'font-src': ["'self'", 'data:'],
     'connect-src': ["'self'", ...(api ? [api] : []), 'https://api.stripe.com', 'https://js.stripe.com'],
     'frame-src': ['https://js.stripe.com', 'https://hooks.stripe.com'],
@@ -66,11 +67,11 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       strictPort: true,
       // In development the API is proxied so the session cookie is same-origin.
-      proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false } },
+      proxy: { '/api': { target: process.env.IAS_API_PROXY ?? 'http://127.0.0.1:4000', changeOrigin: false } },
     },
     preview: {
       port: 5173,
-      proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false } },
+      proxy: { '/api': { target: process.env.IAS_API_PROXY ?? 'http://127.0.0.1:4000', changeOrigin: false } },
     },
     build: {
       target: 'es2022',

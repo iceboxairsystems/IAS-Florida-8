@@ -1,22 +1,13 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, EyeOff, ImageOff } from 'lucide-react';
-import { Dialog, IconButton, Skeleton, cn, useFormatters } from '@ias/ui';
+import { ChevronLeft, ChevronRight, EyeOff } from 'lucide-react';
+import { Dialog, IconButton, useFormatters } from '@ias/ui';
 import type { AttachmentDto } from '@ias/shared';
-import { attachmentUrl, useAuthedSrc } from '../lib/files';
+import { SecureImage } from '../lib/SecureImage';
 import { useAppT } from '../i18n';
 
-/** <img> for a team attachment (adds the session on native). */
-export function AuthedImage({ path, size, alt, className }: { path: string; size: 'thumb' | 'full'; alt: string; className?: string }) {
-  const src = useAuthedSrc(attachmentUrl(path, size));
-  const [failed, setFailed] = useState(false);
-  if (failed)
-    return (
-      <span className={cn('grid place-items-center bg-surface-2 text-subtle', className)}>
-        <ImageOff aria-hidden className="size-6" />
-      </span>
-    );
-  if (!src) return <Skeleton className={className} />;
-  return <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} className={className} />;
+/** <img> for a team attachment, through a short-lived signed link (web and native). */
+export function AuthedImage({ id, size, alt, className }: { id: string; size: 'thumb' | 'full'; alt: string; className?: string }) {
+  return <SecureImage id={id} size={size} alt={alt} className={className} />;
 }
 
 /** Thumbnail grid with a full-size viewer. */
@@ -36,7 +27,7 @@ export function PhotoGrid({ photos }: { photos: AttachmentDto[] }) {
               className="group relative block aspect-square w-full overflow-hidden rounded-lg border border-border bg-surface-2"
             >
               <AuthedImage
-                path={photo.thumbUrl}
+                id={photo.id}
                 size="thumb"
                 alt={photo.caption ?? t('job.photoOf', { n: i + 1 })}
                 className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -66,7 +57,7 @@ export function PhotoGrid({ photos }: { photos: AttachmentDto[] }) {
         {current ? (
           <div className="grid gap-3">
             <div className="overflow-hidden rounded-lg bg-black">
-              <AuthedImage path={current.url} size="full" alt={current.caption ?? ''} className="mx-auto max-h-[70dvh] w-auto object-contain" />
+              <AuthedImage key={current.id} id={current.id} size="full" alt={current.caption ?? ''} className="mx-auto max-h-[70dvh] w-auto object-contain" />
             </div>
             {photos.length > 1 ? (
               <div className="flex items-center justify-between">

@@ -66,7 +66,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
       title={t('bill.number', { number: invoice.numberLabel })}
       meta={<StatusPill kind="invoice" status={invoice.status} />}
       subtitle={invoice.property ? addressToString(invoice.property) : undefined}
-      actions={<PdfButton path={`/portal/invoices/${invoice.id}/pdf`} />}
+      actions={<PdfButton kind="invoice" id={invoice.id} />}
       width="medium"
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start">

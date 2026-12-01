@@ -6,6 +6,7 @@ import { useHome, usePortalMe } from '../api/portal';
 import { useSession } from '../lib/auth';
 import { COMPANY, telHref } from '../lib/config';
 import { useAppT } from '../i18n';
+import { PushSetup } from '../push/PushSetup';
 
 /** Which navigation item a path belongs to. Phones only have the four tabs. */
 export function navIdFor(pathname: string, desktop: boolean): string {
@@ -144,6 +145,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
 export function ClientLayoutRoute() {
   return (
     <ClientShell>
+      <PushSetup />
       <Outlet />
     </ClientShell>
   );

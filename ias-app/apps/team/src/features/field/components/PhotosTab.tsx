@@ -3,13 +3,15 @@ import { CloudOff, CloudUpload, Tag } from 'lucide-react';
 import { PHOTO_MAX_FILES, type JobDetailDto } from '@ias/shared';
 import { ConfirmDialog, PhotoPicker, Switch, cn, useToast, type PhotoItem } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
-import { attachmentUrl, useDeletePhoto } from '../api';
+import { useSignedUrls } from '../../../lib/signedUrls';
+import { useDeletePhoto } from '../api';
 import { useFieldT } from '../i18n';
 import { isFieldEditable } from '../jobState';
 import type { PhotoUploads } from '../usePhotoUploads';
 import { PhotoViewer } from './PhotoViewer';
 
 const ALL = 'all';
+const BLANK_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const GENERAL = 'general';
 
 /**
@@ -36,10 +38,12 @@ export function PhotosTab({ job, uploads }: { job: JobDetailDto; uploads: PhotoU
     [job.photos, filter],
   );
   const queue = uploads.items;
+  const thumbs = useSignedUrls(shown.map((p) => ({ kind: 'attachment' as const, id: p.id, size: 'thumb' as const })));
   const items: PhotoItem[] = [
     ...shown.map((p, i) => ({
       id: p.id,
-      url: attachmentUrl(p, 'thumb'),
+      // Transparent pixel while the signed link loads (the tile shows its background).
+      url: thumbs.get(p.id) ?? BLANK_IMAGE,
       name: p.caption ?? t('field.photos.photoN', { n: i + 1 }),
     })),
     ...queue,

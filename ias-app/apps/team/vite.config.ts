@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => {
       port: 5174,
       strictPort: true,
       // In development the API is proxied so the session cookie is same-origin.
-      proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false } },
+      proxy: { '/api': { target: process.env.IAS_API_PROXY ?? 'http://127.0.0.1:4000', changeOrigin: false } },
     },
     build: {
       target: 'es2022',

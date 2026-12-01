@@ -12,6 +12,7 @@ import type { AuthSessionResponse, MeResponse, StaffWho } from '@ias/shared';
 import { ApiError, UNAUTHORIZED_EVENT, api } from '../lib/api';
 import { getSessionToken, setSessionToken } from '../lib/session';
 import { isNative } from '../lib/platform';
+import { unregisterPush } from '../push/push';
 import { SIGNED_OUT, snapshotFrom, type AuthPhase, type AuthSnapshot } from './logic';
 
 export interface AuthContextValue {
@@ -166,11 +167,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [navigate, queryClient]);
 
   const signOut = useCallback(async () => {
+    await unregisterPush();
     await api.post('/auth/logout').catch(() => undefined);
     await finishSignOut();
   }, [finishSignOut]);
 
   const signOutEverywhere = useCallback(async () => {
+    await unregisterPush();
     await api.post('/auth/logout-all');
     await finishSignOut();
   }, [finishSignOut]);

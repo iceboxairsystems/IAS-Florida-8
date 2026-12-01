@@ -44,6 +44,7 @@ import { InvalidImageError, processImage, type ProcessedImage } from '../../lib/
 import { parse } from '../../lib/validate';
 import { routeRateLimit } from '../../lib/rate-limit';
 import { requireStaff, staffOf } from '../../plugins/auth';
+import { attachmentFileUrl } from '../files/service';
 import {
   toAttachmentDto,
   toCompleteJobResultDto,
@@ -409,6 +410,14 @@ export const jobsTeamRoutes: FastifyPluginAsync = async (app) => {
       return sendAttachmentFile(reply, storage, row, size);
     },
   );
+
+  /** Short-lived link for <img> tags and the native apps (same access as /file). */
+  app.get('/attachments/:id/url', { preHandler: requireStaff('jobs.work') }, async (request) => {
+    const { id } = parse(idParams, request.params);
+    const { size } = parse(attachmentFileQuerySchema, request.query);
+    const row = await getAttachmentForActor(db, actorOf(request), id);
+    return attachmentFileUrl(app.deps, request, row, size);
+  });
 
   app.patch('/attachments/:id', { preHandler: requireStaff('jobs.work') }, async (request) => {
     const { id } = parse(idParams, request.params);

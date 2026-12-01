@@ -1,80 +1,23 @@
-import { useEffect, useState, type KeyboardEvent, type TouchEvent } from 'react';
-import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
-import { Dialog, Skeleton, cn, useFormatters } from '@ias/ui';
-import { api } from '../lib/api';
-import { isNative } from '../lib/platform';
-import { getSessionToken } from '../lib/session';
+import { useState, type KeyboardEvent, type TouchEvent } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Dialog, cn, useFormatters } from '@ias/ui';
+import { SecureImage } from '../lib/SecureImage';
 import { useAppT } from '../i18n';
 
 export interface PhotoRef {
   id: string;
-  /** Path under /api/v1, e.g. /portal/attachments/<id>/file */
+  /** Path under /api/v1, e.g. /portal/attachments/<id>/file (the image itself is opened by id). */
   path: string;
   caption: string | null;
   createdAt?: string;
 }
 
 /**
- * Image URL for a protected file. On the web the session cookie goes with the
- * <img> request; in the native app we fetch it with the bearer token.
+ * A protected photo through a short-lived signed link: works the same in the
+ * browser and in the iPhone/Android app (where <img> can't send the session).
  */
-export function useProtectedImage(path: string | null, size: 'thumb' | 'full' = 'full'): { src: string | null; failed: boolean } {
-  const url = path ? api.url(path, { size }) : null;
-  const native = isNative();
-  const [state, setState] = useState<{ src: string | null; failed: boolean }>({ src: native ? null : url, failed: false });
-
-  useEffect(() => {
-    if (!url) return;
-    if (!native) {
-      setState({ src: url, failed: false });
-      return;
-    }
-    let objectUrl: string | null = null;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const token = await getSessionToken();
-        const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-        if (!response.ok) throw new Error(String(response.status));
-        objectUrl = URL.createObjectURL(await response.blob());
-        if (!cancelled) setState({ src: objectUrl, failed: false });
-      } catch {
-        if (!cancelled) setState({ src: null, failed: true });
-      }
-    })();
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [url, native]);
-
-  return state;
-}
-
-function ProtectedImg({ path, size, alt, className, onError }: { path: string; size: 'thumb' | 'full'; alt: string; className?: string; onError?: () => void }) {
-  const { src, failed } = useProtectedImage(path, size);
-  const [broken, setBroken] = useState(false);
-  if (failed || broken) {
-    return (
-      <span className={cn('grid place-items-center bg-surface-2 text-subtle', className)}>
-        <ImageOff aria-hidden className="size-6" />
-      </span>
-    );
-  }
-  if (!src) return <Skeleton className={className} />;
-  return (
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      decoding="async"
-      className={className}
-      onError={() => {
-        setBroken(true);
-        onError?.();
-      }}
-    />
-  );
+function ProtectedImg({ id, size, alt, className }: { id: string; size: 'thumb' | 'full'; alt: string; className?: string }) {
+  return <SecureImage id={id} size={size} alt={alt} className={className} />;
 }
 
 /** Thumbnail grid that opens a viewer. */
@@ -94,7 +37,7 @@ export function PhotoGrid({ photos, className }: { photos: PhotoRef[]; className
               className="group relative block aspect-square w-full overflow-hidden rounded-lg border border-border bg-surface-2"
             >
               <ProtectedImg
-                path={photo.path}
+                id={photo.id}
                 size="thumb"
                 alt={photo.caption ?? ''}
                 className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -142,7 +85,7 @@ export function PhotoViewer({ photos, index, onIndexChange }: { photos: PhotoRef
       {photo ? (
         <div className="flex flex-col gap-3" onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           <div className="relative grid min-h-64 place-items-center overflow-hidden rounded-lg bg-black/80">
-            <ProtectedImg key={photo.id} path={photo.path} size="full" alt={photo.caption ?? ''} className="max-h-[65dvh] w-full object-contain" />
+            <ProtectedImg key={photo.id} id={photo.id} size="full" alt={photo.caption ?? ''} className="max-h-[65dvh] w-full object-contain" />
           </div>
           {total > 1 ? (
             <div className="flex items-center justify-between gap-3">

@@ -49,7 +49,7 @@ import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';
 import { LinkButton } from '../../components/LinkButton';
 import { errorMessage, isNotFound } from '../../lib/errors';
-import { openApiPdf } from '../../lib/files';
+import { openSignedFile } from '../../lib/signedUrls';
 import { bpsToPercentText, centsToInput, parseCentsInput } from '../../lib/money';
 import { usePageTitle } from '../../lib/title';
 import { useBack } from '../../lib/useBack';
@@ -112,7 +112,7 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
   const pdf = async () => {
     setPdfBusy(true);
     try {
-      await openApiPdf(`/team/invoices/${inv.id}/pdf`, `${inv.numberLabel}.pdf`, { lang: inv.customer.language });
+      await openSignedFile({ kind: 'invoice_pdf', id: inv.id, lang: inv.customer.language });
     } catch {
       toast.error(t('common.errorRetry'));
     } finally {

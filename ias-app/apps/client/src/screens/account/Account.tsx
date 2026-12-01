@@ -28,6 +28,8 @@ import { api } from '../../lib/api';
 import { useSession } from '../../lib/auth';
 import { COMPANY, LINKS, telHref } from '../../lib/config';
 import { useAppT } from '../../i18n';
+import { PushToggle } from '../../push/PushToggle';
+import { unregisterPush } from '../../push/push';
 
 export function AccountScreen() {
   const t = useAppT();
@@ -69,6 +71,7 @@ export function AccountScreen() {
   };
 
   const signOutEverywhere = async () => {
+    await unregisterPush();
     try {
       await api.post('/auth/logout-all');
     } catch {
@@ -184,6 +187,7 @@ export function AccountScreen() {
                 <p className="mt-0.5 text-sm text-muted">{t('account.notificationsBody')}</p>
               </div>
             </div>
+            <PushToggle />
           </Card>
         </Section>
 

@@ -14,6 +14,7 @@ import { membershipsModule } from './memberships';
 import { notificationsModule } from './notifications';
 import { settingsModule } from './settings';
 import { systemModule } from './system';
+import { filesModule } from './files';
 
 export const modules: ApiModule[] = [
   authModule,
@@ -31,4 +32,5 @@ export const modules: ApiModule[] = [
   notificationsModule,
   settingsModule,
   systemModule,
+  filesModule,
 ];

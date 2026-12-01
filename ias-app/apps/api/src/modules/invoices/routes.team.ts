@@ -14,11 +14,13 @@ import { parse } from '../../lib/validate';
 import { routeRateLimit } from '../../lib/rate-limit';
 import { canSeeCosts, requireStaff, staffOf } from '../../plugins/auth';
 import { sendPdf } from '../../lib/pdf';
+import { tokenFileUrl } from '../files/service';
 import {
   buildInvoiceForJob,
   getInvoiceDto,
   issueInvoice,
   listInvoices,
+  loadInvoiceBundle,
   renderInvoicePdfFor,
   repriceInvoice,
   resendInvoice,
@@ -54,6 +56,14 @@ export const invoicesTeamRoutes: FastifyPluginAsync = async (app) => {
     const { lang } = parse(invoicePdfQuerySchema, request.query);
     const { pdf, filename } = await renderInvoicePdfFor(db, id, scopeOf(request), lang);
     return sendPdf(reply, pdf, filename);
+  });
+
+  /** Short-lived link to the PDF for the system browser / a new tab (same access as /pdf). */
+  app.get('/invoices/:id/pdf-url', { preHandler: read, config: routeRateLimit('pdf') }, async (request) => {
+    const { id } = parse(idParams, request.params);
+    const { lang } = parse(invoicePdfQuerySchema, request.query);
+    await loadInvoiceBundle(db, id, scopeOf(request));
+    return tokenFileUrl(app.deps.config, request, { kind: 'invoice_pdf', id, lang: lang ?? null });
   });
 
   /** Office: build the invoice of a completed job now (the same rules as the automatic one). */

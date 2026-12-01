@@ -295,8 +295,3 @@ export function useDeletePhoto(jobId: string) {
       })),
   });
 }
-
-/** URL of an attachment file (thumbnail or full size). Session cookie on web. */
-export function attachmentUrl(photo: Pick<AttachmentDto, 'id'>, size: 'thumb' | 'full'): string {
-  return api.url(`/team/attachments/${photo.id}/file`, { size });
-}

@@ -83,7 +83,7 @@ function EstimateView({ estimate }: { estimate: EstimateDto }) {
       subtitle={t('estimate.for', { address: addressToString(estimate.property) })}
       width="wide"
       actions={
-        <PdfButton path={`/portal/estimates/${estimate.id}/pdf`} />
+        <PdfButton kind="estimate" id={estimate.id} />
       }
     >
       <div className="flex flex-col gap-8">

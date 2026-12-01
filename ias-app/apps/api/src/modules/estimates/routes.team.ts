@@ -32,6 +32,7 @@ import {
   duplicateOption,
   getEstimateDto,
   listEstimates,
+  loadEstimateBundle,
   recommendOption,
   renderEstimatePdfFor,
   reorderLines,
@@ -43,6 +44,7 @@ import {
   voidEstimate,
   type EstimateScope,
 } from './service';
+import { tokenFileUrl } from '../files/service';
 import { signEstimate } from './sign';
 
 const optionParams = z.object({ id: idSchema, optionId: idSchema });
@@ -264,5 +266,13 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
     const { lang } = parse(estimatePdfQuerySchema, request.query);
     const { pdf, filename } = await renderEstimatePdfFor(db, storage, id, scopeOf(request), lang);
     return sendPdf(reply, pdf, filename);
+  });
+
+  /** Short-lived link to the PDF for the system browser / a new tab (same access as /pdf). */
+  app.get('/estimates/:id/pdf-url', { preHandler: write, config: routeRateLimit('pdf') }, async (request) => {
+    const { id } = parse(idParams, request.params);
+    const { lang } = parse(estimatePdfQuerySchema, request.query);
+    await loadEstimateBundle(db, id, scopeOf(request));
+    return tokenFileUrl(app.deps.config, request, { kind: 'estimate_pdf', id, lang: lang ?? null });
   });
 };

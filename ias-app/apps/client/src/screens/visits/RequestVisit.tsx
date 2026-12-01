@@ -11,6 +11,7 @@ import { Page } from '../../components/Page';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { ApiError } from '../../lib/api';
 import { useAppT, type AppKey } from '../../i18n';
+import { askAfterVisitRequest } from '../../push/push';
 
 const KIND_ORDER: ServiceRequestKind[] = ['repair', 'maintenance', 'emergency', 'installation', 'estimate', 'other'];
 const KIND_ICON: Record<ServiceRequestKind, typeof Wrench> = {
@@ -76,6 +77,8 @@ export function RequestVisitScreen() {
       });
       setSent(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Native app: a good moment to offer notifications ("we'll tell you when it's scheduled").
+      void askAfterVisitRequest();
     } catch (error) {
       setErrors({
         form: error instanceof ApiError && error.fields?.description ? undefined : errorMessage(error),
@@ -96,11 +99,12 @@ export function RequestVisitScreen() {
           >
             <CircleCheckBig aria-hidden className="size-10" strokeWidth={1.6} />
           </motion.span>
-          <h2 className="font-display text-title font-normal text-fg" role="status">
-            {t('request.sent.title')}
-          </h2>
-          <p className="mx-auto mt-2 max-w-md text-[0.9375rem] text-muted">{t('request.sent.body')}</p>
-          {kind === 'emergency' ? <p className="mx-auto mt-3 max-w-md text-sm font-semibold text-danger">{t('request.sent.emergency')}</p> : null}
+          {/* A live region around the heading (role="status" on the <h2> itself would hide it from heading navigation). */}
+          <div role="status">
+            <h2 className="font-display text-title font-normal text-fg">{t('request.sent.title')}</h2>
+            <p className="mx-auto mt-2 max-w-md text-[0.9375rem] text-muted">{t('request.sent.body')}</p>
+            {kind === 'emergency' ? <p className="mx-auto mt-3 max-w-md text-sm font-semibold text-danger">{t('request.sent.emergency')}</p> : null}
+          </div>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <Link to="/visits?tab=requests" className={buttonClasses({})}>
               {t('request.sent.view')}

@@ -1,30 +1,20 @@
 import { useState } from 'react';
 import { FileDown } from 'lucide-react';
-import { Button, buttonClasses, useI18n, useToast } from '@ias/ui';
-import { api } from '../lib/api';
-import { isNative } from '../lib/platform';
-import { getSessionToken } from '../lib/session';
+import { Button, useI18n, useToast } from '@ias/ui';
+import { openSignedFile } from '../lib/signedUrls';
 import { useAppT } from '../i18n';
 
 /**
- * Opens a PDF from the API in the customer's language. Web: a plain link (the
- * session cookie goes along). Native app: fetched with the bearer token.
+ * Opens an estimate or invoice PDF in the customer's language through a
+ * short-lived signed link: a new tab on the web, the phone's browser in the
+ * iPhone/Android app (where a plain link can't carry the session).
  */
-export function PdfButton({ path }: { path: string }) {
+export function PdfButton({ kind, id }: { kind: 'estimate' | 'invoice'; id: string }) {
   const t = useAppT();
   const { language } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const url = api.url(path, { lang: language });
 
-  if (!isNative()) {
-    return (
-      <a href={url} target="_blank" rel="noreferrer" className={buttonClasses({ variant: 'outline' })}>
-        <FileDown aria-hidden />
-        {t('common.downloadPdf')}
-      </a>
-    );
-  }
   return (
     <Button
       variant="outline"
@@ -33,12 +23,7 @@ export function PdfButton({ path }: { path: string }) {
       onClick={async () => {
         setBusy(true);
         try {
-          const token = await getSessionToken();
-          const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-          if (!response.ok) throw new Error(String(response.status));
-          const blobUrl = URL.createObjectURL(await response.blob());
-          window.open(blobUrl, '_blank');
-          window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+          await openSignedFile({ kind: kind === 'estimate' ? 'estimate_pdf' : 'invoice_pdf', id, lang: language });
         } catch {
           toast.error(t('common.error.body'));
         } finally {

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { CircleCheckBig, CreditCard, FileDown, Info } from 'lucide-react';
 import { APPLIED_RULE_LABELS, AUTOMATIC_LINE_LABELS, type InvoiceDto } from '@ias/shared';
-import { Button, Card, MoneyText, StatusPill, cn, useFormatters, useI18n } from '@ias/ui';
-import { api } from '../../lib/api';
+import { Button, Card, MoneyText, StatusPill, cn, useFormatters, useI18n, useToast } from '@ias/ui';
+import { openSignedFile } from '../../lib/signedUrls';
 import { CollectPaymentDialog } from './CollectPaymentDialog';
 import { usePaymentsT } from './i18n';
 
@@ -14,6 +14,18 @@ export function InvoicePanel({ invoice, onPaid }: { invoice: InvoiceDto; onPaid?
   const f = useFormatters();
   const { language } = useI18n();
   const [collecting, setCollecting] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const toast = useToast();
+  const openPdf = async () => {
+    setPdfBusy(true);
+    try {
+      await openSignedFile({ kind: 'invoice_pdf', id: invoice.id, lang: invoice.customer.language });
+    } catch {
+      toast.error(t('payments.error.generic'));
+    } finally {
+      setPdfBusy(false);
+    }
+  };
   const payable =
     invoice.balanceCents > 0 && (invoice.status === 'open' || invoice.status === 'partially_paid');
   const notes = invoice.appliedRules.filter((r) => !ROW_RULES.includes(r.code));
@@ -35,15 +47,16 @@ export function InvoicePanel({ invoice, onPaid }: { invoice: InvoiceDto; onPaid?
             </p>
           ) : null}
         </div>
-        <a
-          href={api.url(`/team/invoices/${invoice.id}/pdf`, { lang: invoice.customer.language })}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-11 items-center gap-1.5 rounded-pill px-3 text-sm font-semibold text-primary hover:bg-primary/10"
+        <button
+          type="button"
+          onClick={() => void openPdf()}
+          disabled={pdfBusy}
+          aria-busy={pdfBusy}
+          className="inline-flex h-11 items-center gap-1.5 rounded-pill px-3 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-60"
         >
           <FileDown aria-hidden className="size-4.5" />
           PDF
-        </a>
+        </button>
       </div>
 
       <ul className="divide-y divide-border px-4 sm:px-5">

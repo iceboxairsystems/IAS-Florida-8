@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff, Trash2, X } from 'lucide-react'
 import type { AttachmentDto, EquipmentDto } from '@ias/shared';
 import { ConfirmDialog, Portal, Spinner, Switch, cn, useFormatters, useToast } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
-import { attachmentUrl, useDeletePhoto, useUpdatePhoto } from '../api';
+import { useSignedUrl } from '../../../lib/signedUrls';
+import { useDeletePhoto, useUpdatePhoto } from '../api';
 import { useFieldT } from '../i18n';
 
 export interface PhotoViewerProps {
@@ -67,6 +68,8 @@ function ViewerLayer({
   const del = useDeletePhoto(jobId);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const unit = equipment.find((e) => e.id === photo.equipmentId);
+  const thumbUrl = useSignedUrl({ kind: 'attachment', id: photo.id, size: 'thumb' }).url;
+  const fullUrl = useSignedUrl({ kind: 'attachment', id: photo.id, size: 'full' }).url;
 
   const close = () => onIndexChange(null);
   const go = (delta: number) => onIndexChange((index + delta + photos.length) % photos.length);
@@ -178,25 +181,29 @@ function ViewerLayer({
       >
         {loaded !== photo.id ? (
           <div className="absolute inset-0 grid place-items-center">
-            <img
-              src={attachmentUrl(photo, 'thumb')}
-              alt=""
-              className="max-h-full max-w-full scale-105 object-contain opacity-60 blur-md"
-            />
+            {thumbUrl ? (
+              <img
+                src={thumbUrl}
+                alt=""
+                className="max-h-full max-w-full scale-105 object-contain opacity-60 blur-md"
+              />
+            ) : null}
             <Spinner className="absolute text-[2rem] text-white" />
           </div>
         ) : null}
-        <img
-          key={photo.id}
-          src={attachmentUrl(photo, 'full')}
-          alt={photo.caption ?? t('field.photos.photoN', { n: index + 1 })}
-          onLoad={() => setLoaded(photo.id)}
-          className={cn(
-            'absolute inset-0 m-auto max-h-full max-w-full object-contain transition-opacity duration-200',
-            loaded === photo.id ? 'opacity-100' : 'opacity-0',
-          )}
-          draggable={false}
-        />
+        {fullUrl ? (
+          <img
+            key={photo.id}
+            src={fullUrl}
+            alt={photo.caption ?? t('field.photos.photoN', { n: index + 1 })}
+            onLoad={() => setLoaded(photo.id)}
+            className={cn(
+              'absolute inset-0 m-auto max-h-full max-w-full object-contain transition-opacity duration-200',
+              loaded === photo.id ? 'opacity-100' : 'opacity-0',
+            )}
+            draggable={false}
+          />
+        ) : null}
         {photos.length > 1 ? (
           <>
             <button

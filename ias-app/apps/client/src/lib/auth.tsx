@@ -8,6 +8,7 @@ import type { AuthNextStep, AuthSessionResponse, MeResponse, PortalWho } from '@
 import { ApiError, api, UNAUTHORIZED_EVENT } from './api';
 import { isNative } from './platform';
 import { getSessionToken, setSessionToken } from './session';
+import { unregisterPush } from '../push/push';
 
 export type SessionStatus = 'loading' | 'signedOut' | 'pending' | 'active' | 'blocked' | 'error';
 
@@ -117,6 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    await unregisterPush();
     try {
       await api.post('/auth/logout');
     } catch {

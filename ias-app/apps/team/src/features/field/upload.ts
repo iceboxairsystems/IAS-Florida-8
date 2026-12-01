@@ -4,7 +4,7 @@
  * credentials and error shape as the api client (src/lib/api.ts).
  */
 import type { ApiErrorBody, AttachmentDto } from '@ias/shared';
-import { ApiError, api, UNAUTHORIZED_EVENT } from '../../lib/api';
+import { ApiError, api, getUiLanguage, UNAUTHORIZED_EVENT } from '../../lib/api';
 import { getPlatform } from '../../lib/platform';
 import { getSessionToken } from '../../lib/session';
 
@@ -41,6 +41,8 @@ export async function uploadJobPhotos(
     xhr.setRequestHeader('X-Requested-With', 'ias-app');
     xhr.setRequestHeader('Accept', 'application/json');
     xhr.setRequestHeader('X-Client-Platform', getPlatform());
+    // Like the api client: errors come back in the language the app shows.
+    xhr.setRequestHeader('Accept-Language', getUiLanguage());
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
     xhr.upload.onprogress = (event) => {
