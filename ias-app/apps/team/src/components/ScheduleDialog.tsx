@@ -60,7 +60,7 @@ export function ScheduleDialog({
   const finish = (result: ScheduleResultDto | null) => {
     if (!result) return;
     toast.success(t('scheduleForm.saved'));
-    for (const w of result.warnings) toast.info(t('warning.title'), w.message);
+    for (const w of result.warnings) toast.info(t('warning.title'), warningText(w));
     booking.clear();
     onDone?.(result);
     onClose();

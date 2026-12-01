@@ -1,7 +1,34 @@
 import { AlertTriangle, CalendarX2, Info } from 'lucide-react';
 import { Button, Dialog, useFormatters } from '@ias/ui';
-import type { ScheduleConflictDto, ScheduleWarningDto } from '@ias/shared';
+import { parseClock, type ScheduleConflictDto, type ScheduleWarningDto } from '@ias/shared';
+import { useSettings } from '../api/schedule';
 import { useAppT } from '../i18n';
+
+/**
+ * Text of a booking warning in the app's language, by its code. The API's
+ * `message` is English: it is shown only for codes this app doesn't know yet.
+ */
+export function useWarningText(): (warning: ScheduleWarningDto) => string {
+  const t = useAppT();
+  const f = useFormatters();
+  const settings = useSettings().data?.settings;
+  return (warning) => {
+    switch (warning.code) {
+      case 'in_the_past':
+        return t('warning.in_the_past');
+      case 'after_hours':
+        return t('warning.after_hours');
+      case 'outside_emergency_dispatch':
+        return settings
+          ? t('warning.outside_emergency_dispatch', {
+              hours: f.clockRange(parseClock(settings.emergencyDispatchFrom), parseClock(settings.emergencyDispatchUntil)),
+            })
+          : t('warning.outside_emergency_dispatch_short');
+      default:
+        return warning.message;
+    }
+  };
+}
 
 /** Inline list of schedule overlaps (from the live conflict check or a 409). */
 export function ConflictList({ conflicts }: { conflicts: ScheduleConflictDto[] }) {
@@ -28,6 +55,7 @@ export function ConflictList({ conflicts }: { conflicts: ScheduleConflictDto[] }
 /** Warning panel shown inside scheduling forms while the chosen window overlaps. */
 export function ConflictPanel({ conflicts, warnings = [] }: { conflicts: ScheduleConflictDto[]; warnings?: ScheduleWarningDto[] }) {
   const t = useAppT();
+  const warningText = useWarningText();
   if (!conflicts.length && !warnings.length) return null;
   return (
     <div className="grid gap-3">
@@ -49,7 +77,7 @@ export function ConflictPanel({ conflicts, warnings = [] }: { conflicts: Schedul
           </div>
           <ul className="grid gap-1">
             {warnings.map((w) => (
-              <li key={w.code}>{w.message}</li>
+              <li key={w.code}>{warningText(w)}</li>
             ))}
           </ul>
         </div>

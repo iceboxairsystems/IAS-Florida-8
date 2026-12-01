@@ -134,7 +134,7 @@ export function NewJobPage() {
     if (!result) return;
     booking.clear();
     toast.success(t('jobForm.created', { number: result.job.displayNumber }));
-    for (const w of result.warnings) toast.info(t('warning.title'), w.message);
+    for (const w of result.warnings) toast.info(t('warning.title'), warningText(w));
     navigate(`/jobs/${result.job.id}`, { replace: true });
   };
 
