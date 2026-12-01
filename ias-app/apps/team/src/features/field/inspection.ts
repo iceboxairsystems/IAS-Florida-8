@@ -100,7 +100,7 @@ export function inspectionPayload(form: InspectionForm, equipmentId: string | nu
   const checklist = itemOrder(form)
     .map((item) => ({ item, entry: form.checklist[item] }))
     .filter((x): x is { item: string; entry: ChecklistEntry & { result: FindingResult } } => Boolean(x.entry?.result))
-    .map(({ item, entry }) => ({ item, result: entry.result, ...(entry.note?.trim() ? { note: entry.note.trim() } : {}) }));
+    .map(({ item, entry }) => ({ item, result: entry.result, note: entry.note?.trim() || undefined }));
   return {
     equipmentId,
     checklist,

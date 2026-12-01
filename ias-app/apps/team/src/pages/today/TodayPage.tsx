@@ -54,7 +54,7 @@ export function TodayPage() {
       <PageHeader
         eyebrow={<TodayEyebrow data={data} />}
         title={greeting}
-        subtitle={data ? <TodaySummary data={data} /> : <Skeleton className="h-5 w-72 max-w-full" />}
+        subtitle={data ? <TodaySummary data={data} /> : <span aria-hidden className="skeleton inline-block h-5 w-72 max-w-full rounded-md align-middle" />}
         actions={
           hasPermission(who, 'jobs.schedule') ? (
             <>
