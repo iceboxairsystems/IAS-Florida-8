@@ -56,3 +56,56 @@ Preguntas abiertas para IAS Florida. Cada punto dice qué decidimos mientras tan
 ## Repositorio
 
 18. El código está dentro del repositorio público de la página web (carpeta `ias-app/`). No contiene contraseñas ni claves, pero **recomendamos moverlo a un repositorio privado** antes de publicar.
+
+## Decisiones tomadas durante la construcción (revisar)
+
+Cada una funciona así hoy; dígannos si quieren otra cosa.
+
+### Agenda y técnicos
+19. Una visita de mantenimiento cuenta para la membresía solo si el trabajo es de tipo mantenimiento y está ligado a la membresía (las reparaciones no cuentan).
+20. Un trabajo que ya empezó no se puede cancelar (se termina). Reprogramar solo antes de empezar.
+21. Se puede asignar a cualquier persona activa del equipo (también al dueño), no solo a técnicos.
+22. Las fotos del técnico las ve el cliente, salvo que el técnico desmarque la foto.
+23. Un técnico ve las fotos de equipos en las direcciones donde tiene o tuvo un trabajo.
+24. Los técnicos pueden registrar pagos en efectivo o cheque, solo en sus propios trabajos.
+25. Si el cliente firma un presupuesto **después** de cerrar el trabajo, la factura ya emitida no lo incluye: la oficina anula esa factura y la vuelve a generar desde el trabajo. La app avisa al técnico antes de cerrar si hay un presupuesto enviado sin firmar.
+
+### Clientes
+26. Si se cambia el teléfono de un cliente, se borra el permiso de mensajes de texto hasta que se confirme de nuevo.
+27. Cuando el cliente activa o desactiva los mensajes en su app, se aplica también a su ficha y a los contactos con el mismo número.
+28. Al importar desde Housecall Pro, el permiso de texto solo se importa si el archivo trae esa columna.
+29. El motivo por el que la oficina rechaza una solicitud de visita se le muestra al cliente.
+30. Archivar un cliente no le quita el acceso a su app.
+31. El cliente puede añadir direcciones desde su app sin aprobación.
+32. Máximo 10 solicitudes de visita por cliente al día.
+33. El condado se deduce del código postal.
+34. ¿Aprobar automáticamente a quien se registra con un teléfono o correo que ya está en un cliente? Hoy siempre lo aprueba la oficina.
+35. Cuando un cliente borra su cuenta, ¿se retira también el permiso de mensajes en su ficha? ¿Cuántos años hay que guardar facturas y trabajos? (Hoy se guardan; solo se borran sus datos de acceso.)
+
+### Precios, presupuestos y facturas
+36. Si el cliente paga los $99 de diagnóstico y aprueba el trabajo después, en otra visita, ¿se le descuentan los $99? Hoy lo hace la oficina a mano.
+37. ¿Cold Snap paga impuesto? Hoy no.
+38. El diagnóstico y los planes no se pueden poner como línea de un presupuesto (los aplica el sistema solo, para no cobrarlos dos veces).
+39. Exportar datos (Excel/CSV): solo el dueño. ¿También el despachador?
+40. Dirección en presupuestos y facturas: "7901 4th St N, #9110, St. Petersburg, FL 33702" (de los Términos). ¿Es "#9110" o "Ste 9110"? ¿Es correcta esa dirección para una empresa de Miami?
+41. Las facturas se pagan al recibirlas; se marcan como vencidas un día después.
+
+### Pagos y membresías (según los Términos de la web)
+42. El primer cobro de Deep Freeze se hace el 4.º día hábil después de inscribirse; los beneficios empiezan con ese primer pago.
+43. El primer mantenimiento de Deep Freeze se programa después del 3.er pago y luego cada 6 meses.
+44. Si el cliente cancela, termina al final del mes pagado; si cancela antes del primer cobro, termina en el acto.
+45. Si falla un pago, los beneficios siguen 2 días.
+46. El cobro automático de facturas espera 1 hora después de emitirla y reintenta a los 1, 3 y 5 días.
+47. Glacier se cobra con facturas normales (que pueden pagarse con cobro automático), no con suscripción.
+48. **No está hecho:** el cargo de $25/mes por cada sistema adicional en Deep Freeze (si aplica, hay que definirlo).
+49. Si el dueño cambia el precio de Deep Freeze, los miembros actuales siguen con el precio anterior hasta que se les avise (10 días según los Términos).
+50. Cobro con tarjeta en el teléfono del técnico: se escribe la tarjeta en la app (no es Tap to Pay / lector Stripe Terminal).
+
+### Seguridad
+51. Si el dueño pierde el teléfono y los códigos de recuperación, solo se puede recuperar con acceso al servidor. Recomendamos un segundo usuario dueño de respaldo.
+52. Una cuenta del personal se bloquea 15 minutos tras 5 intentos fallidos.
+
+### Mensajes
+53. Si un cliente responde a un mensaje de texto, recibe "llámenos al (786) 372-7744". ¿Prefieren que la respuesta llegue a alguien de la oficina?
+54. No se envían mensajes que no son urgentes entre las 9 PM y las 8 AM (se envían a las 8 AM).
+55. En los mensajes de texto en español se quitan los acentos á, í, ó, ú (se mantienen ñ, é, ¿ y ¡) para que cada mensaje ocupe menos y cueste menos.
