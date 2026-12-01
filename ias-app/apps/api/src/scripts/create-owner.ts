@@ -48,7 +48,9 @@ export async function createFirstOwner(
 ): Promise<{ staffId: string; link: string; expiresAt: Date }> {
   const parsed = ownerInputSchema.safeParse(input);
   if (!parsed.success) {
-    throw new CliError(parsed.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; '));
+    throw new CliError(
+      parsed.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; '),
+    );
   }
   const { email, name, language, phone } = parsed.data;
   return db.transaction(async (tx) => {
@@ -58,13 +60,26 @@ export async function createFirstOwner(
       .where(and(eq(staffUsers.role, 'owner'), eq(staffUsers.active, true)))
       .for('update');
     if (owners.length) {
-      throw new CliError('An owner already exists. Invite people from the team app, or use --recover <email> for a locked-out owner.');
+      throw new CliError(
+        'An owner already exists. Invite people from the team app, or use --recover <email> for a locked-out owner.',
+      );
     }
-    const [taken] = await tx.select({ id: staffUsers.id }).from(staffUsers).where(eq(staffUsers.email, email)).limit(1);
+    const [taken] = await tx
+      .select({ id: staffUsers.id })
+      .from(staffUsers)
+      .where(eq(staffUsers.email, email))
+      .limit(1);
     if (taken) throw new CliError(`A team member with the email ${email} already exists.`);
     const [row] = await tx
       .insert(staffUsers)
-      .values({ email, name, language: language as Language, phone: phone ?? null, role: 'owner', invitedAt: new Date() })
+      .values({
+        email,
+        name,
+        language: language as Language,
+        phone: phone ?? null,
+        role: 'owner',
+        invitedAt: new Date(),
+      })
       .returning({ id: staffUsers.id });
     const { token, expiresAt } = await createActionToken(tx, row!.id, 'staff_invite');
     await auditAuth(tx, null, {
@@ -87,11 +102,23 @@ export async function recoverOwner(
   if (!parsedEmail.success) throw new CliError('Enter a valid email after --recover');
   const email = parsedEmail.data;
   return db.transaction(async (tx) => {
-    const [owner] = await tx.select().from(staffUsers).where(eq(staffUsers.email, email)).for('update').limit(1);
-    if (!owner || owner.role !== 'owner') throw new CliError(`No owner account with the email ${email}.`);
-    if (!owner.active) throw new CliError('That owner account is deactivated. Another owner must reactivate it from the team app.');
+    const [owner] = await tx
+      .select()
+      .from(staffUsers)
+      .where(eq(staffUsers.email, email))
+      .for('update')
+      .limit(1);
+    if (!owner || owner.role !== 'owner')
+      throw new CliError(`No owner account with the email ${email}.`);
+    if (!owner.active)
+      throw new CliError(
+        'That owner account is deactivated. Another owner must reactivate it from the team app.',
+      );
     await resetStaffMfa(tx, owner.id);
-    await tx.update(staffUsers).set({ failedLoginCount: 0, lockedUntil: null }).where(eq(staffUsers.id, owner.id));
+    await tx
+      .update(staffUsers)
+      .set({ failedLoginCount: 0, lockedUntil: null })
+      .where(eq(staffUsers.id, owner.id));
     const purpose = owner.passwordHash ? 'staff_password_reset' : 'staff_invite';
     const { token, expiresAt } = await createActionToken(tx, owner.id, purpose);
     await auditAuth(tx, null, {
@@ -104,7 +131,8 @@ export async function recoverOwner(
   });
 }
 
-const USAGE = 'Usage: create-owner --email <email> --name "<name>" [--language en|es] [--phone <phone>]\n       create-owner --recover <email>';
+const USAGE =
+  'Usage: create-owner --email <email> --name "<name>" [--language en|es] [--phone <phone>]\n       create-owner --recover <email>';
 
 function readArgs(argv: string[]) {
   return parseArgs({
@@ -139,8 +167,12 @@ async function main(argv: string[]): Promise<number> {
     if (values.recover) {
       const result = await recoverOwner(handle.db, config, values.recover);
       console.log('Two-step verification was turned off and every session was signed out.');
-      console.log(`Send this link privately to the owner (valid until ${result.expiresAt.toISOString()}, single use):\n\n  ${result.link}\n`);
-      console.log('They choose a new password and set up two-step verification again at the next sign-in.');
+      console.log(
+        `Send this link privately to the owner (valid until ${result.expiresAt.toISOString()}, single use):\n\n  ${result.link}\n`,
+      );
+      console.log(
+        'They choose a new password and set up two-step verification again at the next sign-in.',
+      );
       return 0;
     }
     const result = await createFirstOwner(handle.db, config, {
@@ -150,8 +182,12 @@ async function main(argv: string[]): Promise<number> {
       ...(values.phone ? { phone: values.phone } : {}),
     });
     console.log('Owner account created.');
-    console.log(`Send this invite link privately to the owner (valid until ${result.expiresAt.toISOString()}, single use):\n\n  ${result.link}\n`);
-    console.log('They choose a password, then set up two-step verification with an authenticator app.');
+    console.log(
+      `Send this invite link privately to the owner (valid until ${result.expiresAt.toISOString()}, single use):\n\n  ${result.link}\n`,
+    );
+    console.log(
+      'They choose a password, then set up two-step verification with an authenticator app.',
+    );
     return 0;
   } catch (error) {
     if (error instanceof CliError) {

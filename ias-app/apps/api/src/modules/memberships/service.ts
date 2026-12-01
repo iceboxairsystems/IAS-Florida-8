@@ -8,7 +8,20 @@
  * applying for `membershipGraceDays` (2) days; after that they pause until
  * the account is paid. A membership starts with its first paid charge.
  */
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+  type SQL,
+} from 'drizzle-orm';
 import {
   BILLING_CLIENT_PATHS,
   type MaintenanceDueDto,
@@ -19,7 +32,14 @@ import {
   type TeamMembershipDto,
 } from '@ias/shared';
 import type { Database, DbOrTx } from '../../db/client';
-import { customers, jobs, memberships, membershipVisits, properties, savedPaymentMethods } from '../../db/schema';
+import {
+  customers,
+  jobs,
+  memberships,
+  membershipVisits,
+  properties,
+  savedPaymentMethods,
+} from '../../db/schema';
 import { auditSystem } from '../../lib/audit';
 import { badRequest, notFound } from '../../lib/errors';
 import { getSettings } from '../../lib/settings';
@@ -58,16 +78,26 @@ const OPEN_JOB_STATUSES = ['unscheduled', 'scheduled', 'en_route', 'in_progress'
  * includes the grace days after a failed payment; a membership canceled
  * after `at` still counted on `at`.
  */
-export function membershipStatusAt(m: MembershipRow, at: Date, graceDays: number): MembershipStatus {
+export function membershipStatusAt(
+  m: MembershipRow,
+  at: Date,
+  graceDays: number,
+): MembershipStatus {
   if (m.status === 'pending' || !m.startedAt) return 'pending';
   if (m.status === 'paused') return 'paused';
-  if (m.status === 'canceled' && (!m.canceledAt || m.canceledAt.getTime() <= at.getTime())) return 'canceled';
-  if (m.pastDueSince && at.getTime() >= m.pastDueSince.getTime() + graceDays * DAY_MS) return 'past_due';
+  if (m.status === 'canceled' && (!m.canceledAt || m.canceledAt.getTime() <= at.getTime()))
+    return 'canceled';
+  if (m.pastDueSince && at.getTime() >= m.pastDueSince.getTime() + graceDays * DAY_MS)
+    return 'past_due';
   return 'active';
 }
 
 export function benefitsActiveAt(m: MembershipRow, at: Date, graceDays: number): boolean {
-  return Boolean(m.startedAt && m.startedAt.getTime() <= at.getTime() && membershipStatusAt(m, at, graceDays) === 'active');
+  return Boolean(
+    m.startedAt &&
+    m.startedAt.getTime() <= at.getTime() &&
+    membershipStatusAt(m, at, graceDays) === 'active',
+  );
 }
 
 /**
@@ -84,7 +114,13 @@ export async function getPricingMembership(
   const rows = await db
     .select()
     .from(memberships)
-    .where(and(eq(memberships.customerId, customerId), isNotNull(memberships.startedAt), lte(memberships.startedAt, at)));
+    .where(
+      and(
+        eq(memberships.customerId, customerId),
+        isNotNull(memberships.startedAt),
+        lte(memberships.startedAt, at),
+      ),
+    );
   if (rows.length === 0) return null;
   const { membershipGraceDays } = await getSettings(db);
   const candidates = rows
@@ -93,7 +129,9 @@ export async function getPricingMembership(
   if (candidates.length === 0) return null;
   const rank = (c: (typeof candidates)[number]) =>
     (c.status === 'active' ? 0 : 2) + (c.m.plan === 'deep_freeze' ? 0 : 1);
-  candidates.sort((a, b) => rank(a) - rank(b) || a.m.startedAt!.getTime() - b.m.startedAt!.getTime());
+  candidates.sort(
+    (a, b) => rank(a) - rank(b) || a.m.startedAt!.getTime() - b.m.startedAt!.getTime(),
+  );
   const best = candidates[0]!;
   return { plan: best.m.plan, status: best.status, startedAt: best.m.startedAt! };
 }
@@ -107,7 +145,11 @@ export async function getPricingMembership(
  * nextMaintenanceDue. Idempotent; called on activation, renewals, completed
  * visits and by the daily reminder task.
  */
-export async function ensureVisitSchedule(tx: DbOrTx, membershipId: string, now: Date = new Date()): Promise<void> {
+export async function ensureVisitSchedule(
+  tx: DbOrTx,
+  membershipId: string,
+  now: Date = new Date(),
+): Promise<void> {
   const [m] = await tx.select().from(memberships).where(eq(memberships.id, membershipId));
   if (!m) return;
   const { timezone } = await getSettings(tx);
@@ -143,7 +185,9 @@ async function refreshNextMaintenanceDue(tx: DbOrTx, membershipId: string): Prom
   const [next] = await tx
     .select({ dueDate: membershipVisits.dueDate })
     .from(membershipVisits)
-    .where(and(eq(membershipVisits.membershipId, membershipId), isNull(membershipVisits.completedAt)))
+    .where(
+      and(eq(membershipVisits.membershipId, membershipId), isNull(membershipVisits.completedAt)),
+    )
     .orderBy(asc(membershipVisits.dueDate))
     .limit(1);
   await tx
@@ -153,7 +197,11 @@ async function refreshNextMaintenanceDue(tx: DbOrTx, membershipId: string): Prom
 }
 
 /** Removes open visits due on or after `fromDate` that will never happen (membership ended or schedule changed). */
-export async function dropOpenVisits(tx: DbOrTx, membershipId: string, fromDate: string): Promise<void> {
+export async function dropOpenVisits(
+  tx: DbOrTx,
+  membershipId: string,
+  fromDate: string,
+): Promise<void> {
   await tx
     .delete(membershipVisits)
     .where(
@@ -168,7 +216,11 @@ export async function dropOpenVisits(tx: DbOrTx, membershipId: string, fromDate:
 }
 
 /** Called by the jobs module when a maintenance job under a membership is completed. */
-export async function recordMaintenanceVisit(db: DbOrTx, membershipId: string, jobId: string): Promise<void> {
+export async function recordMaintenanceVisit(
+  db: DbOrTx,
+  membershipId: string,
+  jobId: string,
+): Promise<void> {
   const [m] = await db.select().from(memberships).where(eq(memberships.id, membershipId));
   if (!m) return;
   const [done] = await db
@@ -187,11 +239,17 @@ export async function recordMaintenanceVisit(db: DbOrTx, membershipId: string, j
   const open = await db
     .select()
     .from(membershipVisits)
-    .where(and(eq(membershipVisits.membershipId, membershipId), isNull(membershipVisits.completedAt)))
+    .where(
+      and(eq(membershipVisits.membershipId, membershipId), isNull(membershipVisits.completedAt)),
+    )
     .orderBy(asc(membershipVisits.dueDate));
-  const target = open.find((v) => v.jobId === jobId) ?? open.find((v) => v.jobId === null) ?? open[0];
+  const target =
+    open.find((v) => v.jobId === jobId) ?? open.find((v) => v.jobId === null) ?? open[0];
   if (target) {
-    await db.update(membershipVisits).set({ completedAt: now, jobId }).where(eq(membershipVisits.id, target.id));
+    await db
+      .update(membershipVisits)
+      .set({ completedAt: now, jobId })
+      .where(eq(membershipVisits.id, target.id));
   } else {
     // An extra visit beyond the schedule: keep it in the history.
     const { timezone } = await getSettings(db);
@@ -203,7 +261,10 @@ export async function recordMaintenanceVisit(db: DbOrTx, membershipId: string, j
         set: { completedAt: now, jobId },
       });
   }
-  await db.update(memberships).set({ lastMaintenanceAt: now }).where(eq(memberships.id, membershipId));
+  await db
+    .update(memberships)
+    .set({ lastMaintenanceAt: now })
+    .where(eq(memberships.id, membershipId));
   await ensureVisitSchedule(db, membershipId, now);
   await auditSystem(db, 'system', {
     action: 'membership.visit_completed',
@@ -232,7 +293,12 @@ interface DueCandidate {
 async function visitsDueWithoutJob(db: DbOrTx, until: string, now: Date): Promise<DueCandidate[]> {
   const { membershipGraceDays } = await getSettings(db);
   const rows = await db
-    .select({ visit: membershipVisits, membership: memberships, customerName: customers.displayName, property: properties })
+    .select({
+      visit: membershipVisits,
+      membership: memberships,
+      customerName: customers.displayName,
+      property: properties,
+    })
     .from(membershipVisits)
     .innerJoin(memberships, eq(memberships.id, membershipVisits.membershipId))
     .innerJoin(customers, eq(customers.id, memberships.customerId))
@@ -253,9 +319,12 @@ async function visitsDueWithoutJob(db: DbOrTx, until: string, now: Date): Promis
   const booked = await db
     .select({ membershipId: jobs.membershipId })
     .from(jobs)
-    .where(and(inArray(jobs.membershipId, membershipIds), inArray(jobs.status, [...OPEN_JOB_STATUSES])));
+    .where(
+      and(inArray(jobs.membershipId, membershipIds), inArray(jobs.status, [...OPEN_JOB_STATUSES])),
+    );
   const bookedCount = new Map<string, number>();
-  for (const b of booked) if (b.membershipId) bookedCount.set(b.membershipId, (bookedCount.get(b.membershipId) ?? 0) + 1);
+  for (const b of booked)
+    if (b.membershipId) bookedCount.set(b.membershipId, (bookedCount.get(b.membershipId) ?? 0) + 1);
 
   const out: DueCandidate[] = [];
   for (const r of eligible) {
@@ -270,7 +339,11 @@ async function visitsDueWithoutJob(db: DbOrTx, until: string, now: Date): Promis
 }
 
 /** Office list: maintenance visits due in the next `days` days (overdue included) without a job. */
-export async function maintenanceDue(db: DbOrTx, days: number, now: Date = new Date()): Promise<MaintenanceDueDto[]> {
+export async function maintenanceDue(
+  db: DbOrTx,
+  days: number,
+  now: Date = new Date(),
+): Promise<MaintenanceDueDto[]> {
   const { timezone } = await getSettings(db);
   const today = localDate(now, timezone);
   const rows = await visitsDueWithoutJob(db, addDays(today, days), now);
@@ -281,19 +354,24 @@ export async function maintenanceDue(db: DbOrTx, days: number, now: Date = new D
  * Worker task: queues `maintenance_due` reminders for membership visits due
  * soon that have no job yet (deduplicated). Returns how many were queued.
  */
-export async function generateMaintenanceReminders(db: DbOrTx, now: Date = new Date()): Promise<number> {
+export async function generateMaintenanceReminders(
+  db: DbOrTx,
+  now: Date = new Date(),
+): Promise<number> {
   const { timezone } = await getSettings(db);
   // Keep every running membership's schedule topped up (Glacier has no billing events to do it).
   const running = await db
     .select({ id: memberships.id })
     .from(memberships)
-    .where(and(inArray(memberships.status, ['active', 'past_due']), isNotNull(memberships.startedAt)));
+    .where(
+      and(inArray(memberships.status, ['active', 'past_due']), isNotNull(memberships.startedAt)),
+    );
   for (const m of running) await ensureVisitSchedule(db, m.id, now);
 
   const today = localDate(now, timezone);
-  const due = (await visitsDueWithoutJob(db, addDays(today, MAINTENANCE_REMINDER_DAYS), now)).filter(
-    (r) => r.visit.reminderSentAt === null,
-  );
+  const due = (
+    await visitsDueWithoutJob(db, addDays(today, MAINTENANCE_REMINDER_DAYS), now)
+  ).filter((r) => r.visit.reminderSentAt === null);
   let queued = 0;
   for (const r of due) {
     await db.transaction(async (tx) => {
@@ -327,15 +405,29 @@ export async function generateMaintenanceReminders(db: DbOrTx, now: Date = new D
 // ---------------------------------------------------------------------------
 
 /** Rows + property, payment method and visits, with benefits computed for `now`. */
-export async function loadViews(db: DbOrTx, rows: MembershipRow[], now: Date = new Date()): Promise<MembershipView[]> {
+export async function loadViews(
+  db: DbOrTx,
+  rows: MembershipRow[],
+  now: Date = new Date(),
+): Promise<MembershipView[]> {
   if (rows.length === 0) return [];
   const { membershipGraceDays } = await getSettings(db);
   const ids = rows.map((r) => r.id);
-  const propertyIds = [...new Set(rows.map((r) => r.propertyId).filter((x): x is string => x !== null))];
-  const methodIds = [...new Set(rows.map((r) => r.savedPaymentMethodId).filter((x): x is string => x !== null))];
+  const propertyIds = [
+    ...new Set(rows.map((r) => r.propertyId).filter((x): x is string => x !== null)),
+  ];
+  const methodIds = [
+    ...new Set(rows.map((r) => r.savedPaymentMethodId).filter((x): x is string => x !== null)),
+  ];
   const [visits, props, methods] = await Promise.all([
-    db.select().from(membershipVisits).where(inArray(membershipVisits.membershipId, ids)).orderBy(asc(membershipVisits.dueDate)),
-    propertyIds.length ? db.select().from(properties).where(inArray(properties.id, propertyIds)) : Promise.resolve([]),
+    db
+      .select()
+      .from(membershipVisits)
+      .where(inArray(membershipVisits.membershipId, ids))
+      .orderBy(asc(membershipVisits.dueDate)),
+    propertyIds.length
+      ? db.select().from(properties).where(inArray(properties.id, propertyIds))
+      : Promise.resolve([]),
     methodIds.length
       ? db.select().from(savedPaymentMethods).where(inArray(savedPaymentMethods.id, methodIds))
       : Promise.resolve([]),
@@ -355,7 +447,11 @@ export async function loadView(db: DbOrTx, row: MembershipRow): Promise<Membersh
 }
 
 /** A membership of this customer (another customer's is "not found"). */
-export async function getCustomerMembership(db: DbOrTx, customerId: string, membershipId: string): Promise<MembershipRow> {
+export async function getCustomerMembership(
+  db: DbOrTx,
+  customerId: string,
+  membershipId: string,
+): Promise<MembershipRow> {
   const [row] = await db
     .select()
     .from(memberships)
@@ -370,7 +466,10 @@ export async function getMembershipRow(db: DbOrTx, membershipId: string): Promis
   return row;
 }
 
-export async function listCustomerMemberships(db: DbOrTx, customerId: string): Promise<MembershipView[]> {
+export async function listCustomerMemberships(
+  db: DbOrTx,
+  customerId: string,
+): Promise<MembershipView[]> {
   const rows = await db
     .select()
     .from(memberships)
@@ -379,7 +478,10 @@ export async function listCustomerMemberships(db: DbOrTx, customerId: string): P
   return loadViews(db, rows);
 }
 
-export async function teamMembershipDto(db: DbOrTx, row: MembershipRow): Promise<TeamMembershipDto> {
+export async function teamMembershipDto(
+  db: DbOrTx,
+  row: MembershipRow,
+): Promise<TeamMembershipDto> {
   const [customer] = await db
     .select({ displayName: customers.displayName })
     .from(customers)
@@ -395,11 +497,15 @@ function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string
   if (!cursor) return null;
   const [at, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
   const createdAt = new Date(at ?? '');
-  if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/.test(id)) throw badRequest('Invalid cursor');
+  if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/.test(id))
+    throw badRequest('Invalid cursor');
   return { createdAt, id };
 }
 
-export async function listTeamMemberships(db: Database, query: MembershipListQuery): Promise<Page<TeamMembershipDto>> {
+export async function listTeamMemberships(
+  db: Database,
+  query: MembershipListQuery,
+): Promise<Page<TeamMembershipDto>> {
   const where: SQL[] = [];
   if (query.status) where.push(eq(memberships.status, query.status));
   if (query.plan) where.push(eq(memberships.plan, query.plan));
@@ -431,4 +537,3 @@ export async function listTeamMemberships(db: Database, query: MembershipListQue
     nextCursor: rows.length > query.limit && last ? encodeCursor(last.membership) : null,
   };
 }
-

@@ -43,5 +43,9 @@ export async function purgeExpiredAuthRecords(db: DbOrTx, now = new Date()): Pro
       ),
     )
     .returning({ id: actionTokens.id });
-  return { sessions: deletedSessions.length, otpCodes: deletedCodes.length, actionTokens: deletedTokens.length };
+  return {
+    sessions: deletedSessions.length,
+    otpCodes: deletedCodes.length,
+    actionTokens: deletedTokens.length,
+  };
 }

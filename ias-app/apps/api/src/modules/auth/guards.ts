@@ -4,7 +4,12 @@
  */
 import type { FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { forbidden, mfaRequired, unauthorized } from '../../lib/errors';
-import { CSRF_HEADER, CSRF_HEADER_VALUE, type PortalAuth, type StaffAuth } from '../../plugins/auth';
+import {
+  CSRF_HEADER,
+  CSRF_HEADER_VALUE,
+  type PortalAuth,
+  type StaffAuth,
+} from '../../plugins/auth';
 
 /**
  * Every state-changing auth request must come from our apps: the
@@ -14,7 +19,8 @@ import { CSRF_HEADER, CSRF_HEADER_VALUE, type PortalAuth, type StaffAuth } from 
  * yet; the auth plugin applies the same rule to every cookie request.
  */
 export const requireAppRequest: preHandlerAsyncHookHandler = async (request) => {
-  if (request.headers[CSRF_HEADER] !== CSRF_HEADER_VALUE) throw forbidden('Request blocked by CSRF protection');
+  if (request.headers[CSRF_HEADER] !== CSRF_HEADER_VALUE)
+    throw forbidden('Request blocked by CSRF protection');
   const origin = request.headers.origin;
   if (origin !== undefined && !request.server.deps.config.CORS_ORIGINS.includes(origin)) {
     throw forbidden('Request blocked by CSRF protection');
@@ -22,7 +28,9 @@ export const requireAppRequest: preHandlerAsyncHookHandler = async (request) => 
 };
 
 /** A staff session; `allowMfaPending` lets password-only sessions through (two-step endpoints). */
-export function requireStaffSession(options: { allowMfaPending: boolean }): preHandlerAsyncHookHandler {
+export function requireStaffSession(options: {
+  allowMfaPending: boolean;
+}): preHandlerAsyncHookHandler {
   return async (request) => {
     const auth = request.auth;
     if (!auth || auth.kind !== 'staff') throw unauthorized();

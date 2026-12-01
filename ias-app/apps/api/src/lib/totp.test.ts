@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { base32Decode, base32Encode, generateTotpSecret, hotp, totp, totpStep, totpUri, verifyTotp } from './totp';
+import {
+  base32Decode,
+  base32Encode,
+  generateTotpSecret,
+  hotp,
+  totp,
+  totpStep,
+  totpUri,
+  verifyTotp,
+} from './totp';
 
 const SEED_SHA1 = Buffer.from('12345678901234567890');
 const SEED_SHA256 = Buffer.from('12345678901234567890123456789012');
@@ -37,10 +46,24 @@ describe('base32 (RFC 4648 test vectors)', () => {
 });
 
 describe('HOTP (RFC 4226 appendix D)', () => {
-  const expected = ['755224', '287082', '359152', '969429', '338314', '254676', '287922', '162583', '399871', '520489'];
-  it.each(expected.map((code, counter) => [counter, code] as const))('counter %i -> %s', (counter, code) => {
-    expect(hotp(SEED_SHA1, counter)).toBe(code);
-  });
+  const expected = [
+    '755224',
+    '287082',
+    '359152',
+    '969429',
+    '338314',
+    '254676',
+    '287922',
+    '162583',
+    '399871',
+    '520489',
+  ];
+  it.each(expected.map((code, counter) => [counter, code] as const))(
+    'counter %i -> %s',
+    (counter, code) => {
+      expect(hotp(SEED_SHA1, counter)).toBe(code);
+    },
+  );
 
   it('refuses negative or fractional counters', () => {
     expect(() => hotp(SEED_SHA1, -1)).toThrow();
@@ -107,7 +130,11 @@ describe('verifyTotp', () => {
 
 describe('totpUri', () => {
   it('builds an otpauth URI that authenticator apps understand', () => {
-    const uri = totpUri({ secret: 'JBSWY3DPEHPK3PXP', accountName: 'ana@iasflorida.com', issuer: 'IAS Florida' });
+    const uri = totpUri({
+      secret: 'JBSWY3DPEHPK3PXP',
+      accountName: 'ana@iasflorida.com',
+      issuer: 'IAS Florida',
+    });
     expect(uri).toBe(
       'otpauth://totp/IAS%20Florida:ana%40iasflorida.com?secret=JBSWY3DPEHPK3PXP&issuer=IAS%20Florida&algorithm=SHA1&digits=6&period=30',
     );

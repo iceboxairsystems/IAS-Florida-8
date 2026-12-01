@@ -96,28 +96,186 @@ export const PASSWORD_PROBLEM_MESSAGES: Record<PasswordProblem, Record<Language,
  * digits and symbols, so "Password2024!" and "Miami12345678" are rejected.
  */
 const COMMON_PASSWORD_WORDS = new Set([
-  'password', 'passw', 'passwd', 'pass', 'pwd', 'contrasena', 'contraseña', 'clave', 'secret', 'secreto',
-  'qwerty', 'qwertyuiop', 'qwertyui', 'asdf', 'asdfgh', 'asdfghjkl', 'zxcvbn', 'zxcvbnm', 'qazwsx', 'qazwsxedc',
-  'qwer', 'qwe', 'abc', 'abcd', 'abcdef', 'abcdefg', 'abcdefgh', 'abcdefghijkl', 'iloveu', 'ilove',
-  'letmein', 'welcome', 'welcomeback', 'bienvenido', 'bienvenida', 'hello', 'hola', 'holamundo', 'helloworld',
-  'admin', 'administrator', 'administrador', 'root', 'user', 'usuario', 'login', 'changeme', 'default', 'test',
-  'iloveyou', 'teamo', 'tequiero', 'loveyou', 'love', 'amor', 'princess', 'princesa', 'sunshine', 'monkey',
-  'dragon', 'master', 'shadow', 'superman', 'batman', 'football', 'futbol', 'soccer', 'baseball', 'basketball',
-  'trustno', 'whatever', 'freedom', 'starwars', 'pokemon', 'computer', 'internet', 'samsung', 'iphone', 'google',
-  'michael', 'jennifer', 'jessica', 'daniel', 'charlie', 'jordan', 'maria', 'jose', 'carlos', 'luis',
-  'summer', 'winter', 'spring', 'autumn', 'verano', 'invierno', 'january', 'december', 'enero', 'diciembre',
-  'monday', 'friday', 'lunes', 'viernes', 'mustang', 'ferrari', 'cheese', 'chocolate', 'cookie', 'flower',
-  'company', 'empresa', 'office', 'oficina', 'business', 'service', 'servicio', 'customer', 'cliente',
-  'iasflorida', 'ias', 'iasfl', 'icebox', 'iceboxair', 'iceboxairsystems', 'airsystems', 'florida', 'miami',
-  'miamidade', 'broward', 'miamiheat', 'heat', 'dolphins', 'marlins', 'hvac', 'aircondition', 'airconditioning',
-  'airconditioner', 'aire', 'aireacondicionado', 'cool', 'cooling', 'cold', 'coldsnap', 'deepfreeze', 'glacier',
-  'freeze', 'frio', 'technician', 'tecnico', 'dispatcher', 'despachador', 'owner', 'dueno', 'housecall',
-  'housecallpro', 'team', 'equipo',
+  'password',
+  'passw',
+  'passwd',
+  'pass',
+  'pwd',
+  'contrasena',
+  'contraseña',
+  'clave',
+  'secret',
+  'secreto',
+  'qwerty',
+  'qwertyuiop',
+  'qwertyui',
+  'asdf',
+  'asdfgh',
+  'asdfghjkl',
+  'zxcvbn',
+  'zxcvbnm',
+  'qazwsx',
+  'qazwsxedc',
+  'qwer',
+  'qwe',
+  'abc',
+  'abcd',
+  'abcdef',
+  'abcdefg',
+  'abcdefgh',
+  'abcdefghijkl',
+  'iloveu',
+  'ilove',
+  'letmein',
+  'welcome',
+  'welcomeback',
+  'bienvenido',
+  'bienvenida',
+  'hello',
+  'hola',
+  'holamundo',
+  'helloworld',
+  'admin',
+  'administrator',
+  'administrador',
+  'root',
+  'user',
+  'usuario',
+  'login',
+  'changeme',
+  'default',
+  'test',
+  'iloveyou',
+  'teamo',
+  'tequiero',
+  'loveyou',
+  'love',
+  'amor',
+  'princess',
+  'princesa',
+  'sunshine',
+  'monkey',
+  'dragon',
+  'master',
+  'shadow',
+  'superman',
+  'batman',
+  'football',
+  'futbol',
+  'soccer',
+  'baseball',
+  'basketball',
+  'trustno',
+  'whatever',
+  'freedom',
+  'starwars',
+  'pokemon',
+  'computer',
+  'internet',
+  'samsung',
+  'iphone',
+  'google',
+  'michael',
+  'jennifer',
+  'jessica',
+  'daniel',
+  'charlie',
+  'jordan',
+  'maria',
+  'jose',
+  'carlos',
+  'luis',
+  'summer',
+  'winter',
+  'spring',
+  'autumn',
+  'verano',
+  'invierno',
+  'january',
+  'december',
+  'enero',
+  'diciembre',
+  'monday',
+  'friday',
+  'lunes',
+  'viernes',
+  'mustang',
+  'ferrari',
+  'cheese',
+  'chocolate',
+  'cookie',
+  'flower',
+  'company',
+  'empresa',
+  'office',
+  'oficina',
+  'business',
+  'service',
+  'servicio',
+  'customer',
+  'cliente',
+  'iasflorida',
+  'ias',
+  'iasfl',
+  'icebox',
+  'iceboxair',
+  'iceboxairsystems',
+  'airsystems',
+  'florida',
+  'miami',
+  'miamidade',
+  'broward',
+  'miamiheat',
+  'heat',
+  'dolphins',
+  'marlins',
+  'hvac',
+  'aircondition',
+  'airconditioning',
+  'airconditioner',
+  'aire',
+  'aireacondicionado',
+  'cool',
+  'cooling',
+  'cold',
+  'coldsnap',
+  'deepfreeze',
+  'glacier',
+  'freeze',
+  'frio',
+  'technician',
+  'tecnico',
+  'dispatcher',
+  'despachador',
+  'owner',
+  'dueno',
+  'housecall',
+  'housecallpro',
+  'team',
+  'equipo',
 ]);
 
-const FREE_MAIL_DOMAINS = new Set(['gmail', 'googlemail', 'yahoo', 'hotmail', 'outlook', 'live', 'msn', 'icloud', 'me', 'aol', 'proton', 'protonmail']);
+const FREE_MAIL_DOMAINS = new Set([
+  'gmail',
+  'googlemail',
+  'yahoo',
+  'hotmail',
+  'outlook',
+  'live',
+  'msn',
+  'icloud',
+  'me',
+  'aol',
+  'proton',
+  'protonmail',
+]);
 
-const SEQUENCES = ['0123456789012345678901234567890', '9876543210987654321098765432109', 'abcdefghijklmnopqrstuvwxyz', 'qwertyuiopasdfghjklzxcvbnm'];
+const SEQUENCES = [
+  '0123456789012345678901234567890',
+  '9876543210987654321098765432109',
+  'abcdefghijklmnopqrstuvwxyz',
+  'qwertyuiopasdfghjklzxcvbnm',
+];
 
 function normalizeForPolicy(value: string): string {
   return value
@@ -130,7 +288,10 @@ function normalizeForPolicy(value: string): string {
  * Returns every rule the password breaks (empty array = acceptable).
  * `email` and `name` are the account's, so they can't be part of the password.
  */
-export function passwordProblems(password: string, context: { email?: string | null; name?: string | null } = {}): PasswordProblem[] {
+export function passwordProblems(
+  password: string,
+  context: { email?: string | null; name?: string | null } = {},
+): PasswordProblem[] {
   const problems: PasswordProblem[] = [];
   const length = [...password].length;
   if (length < PASSWORD_MIN_LENGTH) problems.push('too_short');
@@ -149,7 +310,8 @@ export function passwordProblems(password: string, context: { email?: string | n
     if (!FREE_MAIL_DOMAINS.has(domainName)) personal.push(domainName);
   }
   if (context.name) personal.push(...normalizeForPolicy(context.name).split(/[^a-z0-9]+/));
-  if (personal.some((part) => part.length >= 4 && alnum.includes(part))) problems.push('personal_info');
+  if (personal.some((part) => part.length >= 4 && alnum.includes(part)))
+    problems.push('personal_info');
 
   const digits = lower.replace(/[^0-9]/g, '');
   const isCommon =
@@ -235,13 +397,19 @@ export type MfaVerifyInput = z.input<typeof mfaVerifySchema>;
 export const recoveryCodesRegenerateSchema = z.object({ code: totpCodeSchema });
 export type RecoveryCodesRegenerateInput = z.input<typeof recoveryCodesRegenerateSchema>;
 
-export const acceptInviteSchema = z.object({ token: actionTokenSchema, password: newPasswordSchema });
+export const acceptInviteSchema = z.object({
+  token: actionTokenSchema,
+  password: newPasswordSchema,
+});
 export type AcceptInviteInput = z.input<typeof acceptInviteSchema>;
 
 export const forgotPasswordSchema = z.object({ email: emailSchema });
 export type ForgotPasswordInput = z.input<typeof forgotPasswordSchema>;
 
-export const resetPasswordSchema = z.object({ token: actionTokenSchema, password: newPasswordSchema });
+export const resetPasswordSchema = z.object({
+  token: actionTokenSchema,
+  password: newPasswordSchema,
+});
 export type ResetPasswordInput = z.input<typeof resetPasswordSchema>;
 
 const contactFields = {

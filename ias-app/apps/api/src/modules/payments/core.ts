@@ -40,7 +40,11 @@ export const AUTOPAY_MAX_ATTEMPTS = 1 + AUTOPAY_RETRY_DELAYS_DAYS.length;
  * key is derived from our id, so two simultaneous requests get the same
  * Stripe customer.
  */
-export async function ensureStripeCustomer(db: DbOrTx, stripe: Stripe, customerId: string): Promise<string> {
+export async function ensureStripeCustomer(
+  db: DbOrTx,
+  stripe: Stripe,
+  customerId: string,
+): Promise<string> {
   const [customer] = await db
     .select({
       id: customers.id,
@@ -71,7 +75,10 @@ export async function ensureStripeCustomer(db: DbOrTx, stripe: Stripe, customerI
     .where(and(eq(customers.id, customer.id), isNull(customers.stripeCustomerId)))
     .returning({ stripeCustomerId: customers.stripeCustomerId });
   if (saved?.stripeCustomerId) return saved.stripeCustomerId;
-  const [again] = await db.select({ id: customers.stripeCustomerId }).from(customers).where(eq(customers.id, customer.id));
+  const [again] = await db
+    .select({ id: customers.stripeCustomerId })
+    .from(customers)
+    .where(eq(customers.id, customer.id));
   return again?.id ?? created.id;
 }
 
@@ -98,7 +105,11 @@ const invoiceColumns = {
 };
 
 /** An issued invoice of this customer (drafts and other customers' invoices are "not found"). */
-export async function loadInvoiceForPortal(db: DbOrTx, invoiceId: string, customerId: string): Promise<InvoiceForPayment> {
+export async function loadInvoiceForPortal(
+  db: DbOrTx,
+  invoiceId: string,
+  customerId: string,
+): Promise<InvoiceForPayment> {
   const [invoice] = await db
     .select(invoiceColumns)
     .from(invoices)
@@ -113,14 +124,19 @@ export async function loadInvoiceForStaff(
   invoiceId: string,
   staff: { id: string; role: StaffRole },
 ): Promise<InvoiceForPayment> {
-  const [invoice] = await db.select(invoiceColumns).from(invoices).where(eq(invoices.id, invoiceId));
+  const [invoice] = await db
+    .select(invoiceColumns)
+    .from(invoices)
+    .where(eq(invoices.id, invoiceId));
   if (!invoice) throw notFound('Invoice');
   if (!can(staff.role, 'jobs.read_all')) {
     if (!invoice.jobId) throw notFound('Invoice');
     const [assigned] = await db
       .select({ jobId: jobAssignments.jobId })
       .from(jobAssignments)
-      .where(and(eq(jobAssignments.jobId, invoice.jobId), eq(jobAssignments.staffUserId, staff.id)));
+      .where(
+        and(eq(jobAssignments.jobId, invoice.jobId), eq(jobAssignments.staffUserId, staff.id)),
+      );
     if (!assigned) throw notFound('Invoice');
   }
   return invoice;
@@ -144,18 +160,32 @@ export interface InvoiceBalance {
 }
 
 /** Balance computed from the payments table (the source of truth for money received). */
-export async function invoiceBalance(db: DbOrTx, invoiceId: string, totalCents: number): Promise<InvoiceBalance> {
+export async function invoiceBalance(
+  db: DbOrTx,
+  invoiceId: string,
+  totalCents: number,
+): Promise<InvoiceBalance> {
   const rows = await db
-    .select({ status: payments.status, amountCents: payments.amountCents, refundedCents: payments.refundedCents })
+    .select({
+      status: payments.status,
+      amountCents: payments.amountCents,
+      refundedCents: payments.refundedCents,
+    })
     .from(payments)
     .where(eq(payments.invoiceId, invoiceId));
   let paidCents = 0;
   let processingCents = 0;
   for (const row of rows) {
-    if (row.status === 'succeeded' || row.status === 'refunded') paidCents += row.amountCents - row.refundedCents;
+    if (row.status === 'succeeded' || row.status === 'refunded')
+      paidCents += row.amountCents - row.refundedCents;
     else if (row.status === 'processing') processingCents += row.amountCents;
   }
-  return { totalCents, paidCents, processingCents, payableCents: Math.max(0, totalCents - paidCents - processingCents) };
+  return {
+    totalCents,
+    paidCents,
+    processingCents,
+    payableCents: Math.max(0, totalCents - paidCents - processingCents),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -164,11 +194,17 @@ export async function invoiceBalance(db: DbOrTx, invoiceId: string, totalCents: 
 
 async function invoiceNumberOf(db: DbOrTx, invoiceId: string | null): Promise<string> {
   if (!invoiceId) return '';
-  const [row] = await db.select({ number: invoices.number }).from(invoices).where(eq(invoices.id, invoiceId));
+  const [row] = await db
+    .select({ number: invoices.number })
+    .from(invoices)
+    .where(eq(invoices.id, invoiceId));
   return row ? `INV-${row.number}` : '';
 }
 
-async function paymentVars(db: DbOrTx, payment: PaymentRow): Promise<Record<string, string | number>> {
+async function paymentVars(
+  db: DbOrTx,
+  payment: PaymentRow,
+): Promise<Record<string, string | number>> {
   const ctx = await messageContext(db, payment.customerId);
   return {
     customerName: ctx.customerName,
@@ -177,7 +213,11 @@ async function paymentVars(db: DbOrTx, payment: PaymentRow): Promise<Record<stri
     paymentMethod: methodLabel(ctx, payment.method, payment.methodBrand, payment.methodLast4),
     paidDate: dateText(ctx, payment.receivedAt ?? payment.updatedAt),
     reason: payment.failureMessage ?? '',
-    link: clientLink(payment.invoiceId ? BILLING_CLIENT_PATHS.invoice(payment.invoiceId) : BILLING_CLIENT_PATHS.payments),
+    link: clientLink(
+      payment.invoiceId
+        ? BILLING_CLIENT_PATHS.invoice(payment.invoiceId)
+        : BILLING_CLIENT_PATHS.payments,
+    ),
   };
 }
 
@@ -193,7 +233,11 @@ export async function sendReceipt(db: DbOrTx, payment: PaymentRow): Promise<void
 }
 
 /** Tells the customer a payment failed, with a link to update the payment method. */
-export async function sendPaymentFailed(db: DbOrTx, payment: PaymentRow, dedupeKey: string): Promise<void> {
+export async function sendPaymentFailed(
+  db: DbOrTx,
+  payment: PaymentRow,
+  dedupeKey: string,
+): Promise<void> {
   const vars = await paymentVars(db, payment);
   await notify(db, {
     key: 'payment_failed',
@@ -253,7 +297,8 @@ function canTransition(current: PaymentStatus, next: PaymentStatus): boolean {
 
 function safeFailureMessage(pi: Stripe.PaymentIntent): string | null {
   const message = pi.last_payment_error?.message;
-  if (!message) return pi.status === 'requires_payment_method' ? 'The payment did not go through' : null;
+  if (!message)
+    return pi.status === 'requires_payment_method' ? 'The payment did not go through' : null;
   return message.slice(0, 300);
 }
 
@@ -262,7 +307,9 @@ export function methodKind(type: string | null | undefined): PaymentMethodKind |
 }
 
 function channelOf(value: string | undefined): PaymentChannel {
-  return (PAYMENT_CHANNELS as readonly string[]).includes(value ?? '') ? (value as PaymentChannel) : 'portal';
+  return (PAYMENT_CHANNELS as readonly string[]).includes(value ?? '')
+    ? (value as PaymentChannel)
+    : 'portal';
 }
 
 export interface IntentSyncResult {
@@ -271,13 +318,6 @@ export interface IntentSyncResult {
   previousStatus: PaymentStatus | null;
 }
 
-/**
- * Brings the `payments` row of a PaymentIntent in line with Stripe, then
- * recalculates the invoice, sends the receipt / failure message and settles
- * an autopay attempt. Idempotent: replaying the same state changes nothing.
- * PaymentIntents we didn't create (e.g. Deep Freeze subscription charges,
- * handled through invoice.* events) are ignored.
- */
 /** What we know about the card/bank used (from the PaymentMethod). */
 export interface MethodDetails {
   type: PaymentMethodKind;
@@ -296,13 +336,23 @@ export function methodDetailsOf(pm: Stripe.PaymentMethod | null | undefined): Me
 }
 
 /** Card/bank details of the method that paid (or tried to pay) the intent. One Stripe call at most. */
-export async function intentMethodDetails(stripe: Stripe, pi: Stripe.PaymentIntent): Promise<MethodDetails | null> {
+export async function intentMethodDetails(
+  stripe: Stripe,
+  pi: Stripe.PaymentIntent,
+): Promise<MethodDetails | null> {
   if (!pi.payment_method) return null;
   if (typeof pi.payment_method === 'object') return methodDetailsOf(pi.payment_method);
   if (pi.status !== 'succeeded' && pi.status !== 'processing') return null;
   return methodDetailsOf(await stripe.paymentMethods.retrieve(pi.payment_method));
 }
 
+/**
+ * Brings the `payments` row of a PaymentIntent in line with Stripe, then
+ * recalculates the invoice, sends the receipt / failure message and settles
+ * an autopay attempt. Idempotent: replaying the same state changes nothing.
+ * PaymentIntents we didn't create (e.g. Deep Freeze subscription charges,
+ * handled through invoice.* events) are ignored.
+ */
 export async function syncPaymentFromIntent(
   tx: DbOrTx,
   pi: Stripe.PaymentIntent,
@@ -335,7 +385,9 @@ export async function syncPaymentFromIntent(
       })
       .onConflictDoNothing({ target: payments.stripePaymentIntentId })
       .returning();
-    row = inserted ?? (await tx.select().from(payments).where(eq(payments.stripePaymentIntentId, pi.id)))[0];
+    row =
+      inserted ??
+      (await tx.select().from(payments).where(eq(payments.stripePaymentIntentId, pi.id)))[0];
     if (!row) return null;
     previousStatus = null;
   }
@@ -373,14 +425,26 @@ export async function syncPaymentFromIntent(
     action: `payment.${next}`,
     entityType: 'payment',
     entityId: payment.id,
-    metadata: { invoiceId: payment.invoiceId, amountCents: payment.amountCents, paymentIntentId: pi.id, from: current },
+    metadata: {
+      invoiceId: payment.invoiceId,
+      amountCents: payment.amountCents,
+      paymentIntentId: pi.id,
+      from: current,
+    },
   });
 
   const attemptId = pi.metadata?.autopayAttemptId;
   if (next === 'succeeded') await sendReceipt(tx, payment);
   if (attemptId) {
     const attemptNumber = Number(pi.metadata?.autopayAttemptNumber ?? '0');
-    const outcome = next === 'succeeded' ? 'succeeded' : next === 'processing' ? 'processing' : next === 'pending' ? null : 'failed';
+    const outcome =
+      next === 'succeeded'
+        ? 'succeeded'
+        : next === 'processing'
+          ? 'processing'
+          : next === 'pending'
+            ? null
+            : 'failed';
     if (outcome) {
       await settleAutopayAttempt(tx, attemptId, attemptNumber, outcome, {
         paymentId: payment.id,
@@ -408,7 +472,11 @@ export interface OpenIntent {
  * think is open: settled ones are synced (late webhook), and the ones that
  * can still be paid are returned.
  */
-export async function refreshOpenIntents(db: Database, stripe: Stripe, invoiceId: string): Promise<OpenIntent[]> {
+export async function refreshOpenIntents(
+  db: Database,
+  stripe: Stripe,
+  invoiceId: string,
+): Promise<OpenIntent[]> {
   const rows = await db
     .select()
     .from(payments)
@@ -456,7 +524,8 @@ export async function cancelOpenIntentsQuietly(
   log: FastifyBaseLogger,
 ): Promise<void> {
   try {
-    for (const open of await refreshOpenIntents(db, stripe, invoiceId)) await cancelIntent(db, stripe, open);
+    for (const open of await refreshOpenIntents(db, stripe, invoiceId))
+      await cancelIntent(db, stripe, open);
   } catch (err) {
     log.warn({ err, invoiceId }, 'could not cancel open payment intents');
   }
@@ -479,7 +548,11 @@ export async function settleAutopayAttempt(
   outcome: 'succeeded' | 'processing' | 'failed',
   info: { paymentId?: string | null; message?: string | null; now?: Date } = {},
 ): Promise<void> {
-  const [attempt] = await tx.select().from(autopayAttempts).where(eq(autopayAttempts.id, attemptId)).for('update');
+  const [attempt] = await tx
+    .select()
+    .from(autopayAttempts)
+    .where(eq(autopayAttempts.id, attemptId))
+    .for('update');
   if (!attempt || attempt.attempts !== attemptNumber) return;
   if (attempt.status !== 'processing' && attempt.status !== 'awaiting_payment') return;
   const now = info.now ?? new Date();
@@ -488,7 +561,14 @@ export async function settleAutopayAttempt(
   if (outcome === 'succeeded') {
     await tx
       .update(autopayAttempts)
-      .set({ status: 'succeeded', finishedAt: now, lockedAt: null, inFlightKey: null, lastError: null, lastPaymentId: paymentId })
+      .set({
+        status: 'succeeded',
+        finishedAt: now,
+        lockedAt: null,
+        inFlightKey: null,
+        lastError: null,
+        lastPaymentId: paymentId,
+      })
       .where(eq(autopayAttempts.id, attemptId));
     return;
   }
@@ -502,7 +582,8 @@ export async function settleAutopayAttempt(
 
   const lastError = (info.message ?? 'The automatic payment did not go through').slice(0, 300);
   if (attempt.attempts < AUTOPAY_MAX_ATTEMPTS) {
-    const delayDays = AUTOPAY_RETRY_DELAYS_DAYS[attempt.attempts - 1] ?? AUTOPAY_RETRY_DELAYS_DAYS[0];
+    const delayDays =
+      AUTOPAY_RETRY_DELAYS_DAYS[attempt.attempts - 1] ?? AUTOPAY_RETRY_DELAYS_DAYS[0];
     await tx
       .update(autopayAttempts)
       .set({
@@ -525,7 +606,14 @@ export async function settleAutopayAttempt(
 
   await tx
     .update(autopayAttempts)
-    .set({ status: 'failed', finishedAt: now, lockedAt: null, inFlightKey: null, lastError, lastPaymentId: paymentId })
+    .set({
+      status: 'failed',
+      finishedAt: now,
+      lockedAt: null,
+      inFlightKey: null,
+      lastError,
+      lastPaymentId: paymentId,
+    })
     .where(eq(autopayAttempts.id, attemptId));
   await auditSystem(tx, 'system', {
     action: 'autopay.failed',
@@ -533,9 +621,15 @@ export async function settleAutopayAttempt(
     entityId: attempt.invoiceId,
     metadata: { attemptId, attempts: attempt.attempts },
   });
-  const [payment] = paymentId ? await tx.select().from(payments).where(eq(payments.id, paymentId)) : [];
+  const [payment] = paymentId
+    ? await tx.select().from(payments).where(eq(payments.id, paymentId))
+    : [];
   if (payment) {
-    await sendPaymentFailed(tx, { ...payment, failureMessage: lastError }, `autopay_failed:${attemptId}`);
+    await sendPaymentFailed(
+      tx,
+      { ...payment, failureMessage: lastError },
+      `autopay_failed:${attemptId}`,
+    );
   } else {
     const [invoice] = await tx
       .select({ number: invoices.number, totalCents: invoices.totalCents })

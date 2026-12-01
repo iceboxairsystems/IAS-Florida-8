@@ -20,7 +20,9 @@ describe('argon2id hashing', () => {
   });
 
   it('salts every hash', async () => {
-    expect(await hashPassword('same password here')).not.toBe(await hashPassword('same password here'));
+    expect(await hashPassword('same password here')).not.toBe(
+      await hashPassword('same password here'),
+    );
   });
 
   it('returns false (after a real check) when there is no stored hash', async () => {
@@ -76,7 +78,9 @@ describe('password policy', () => {
   );
 
   it('ignores free email domains and very short name parts', () => {
-    expect(passwordProblems('gmail is where I live now', { email: 'al@gmail.com', name: 'Al Li' })).toEqual([]);
+    expect(
+      passwordProblems('gmail is where I live now', { email: 'al@gmail.com', name: 'Al Li' }),
+    ).toEqual([]);
   });
 
   it('throws a 400 with field messages', () => {

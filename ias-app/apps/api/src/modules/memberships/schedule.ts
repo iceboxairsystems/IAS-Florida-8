@@ -52,7 +52,10 @@ export function weekdayOf(date: string): number {
 }
 
 /** A business day is a day with regular hours (Mon–Fri) that isn't a holiday. */
-export function isBusinessDay(date: string, settings: Pick<BusinessSettings, 'regularHours' | 'holidays'>): boolean {
+export function isBusinessDay(
+  date: string,
+  settings: Pick<BusinessSettings, 'regularHours' | 'holidays'>,
+): boolean {
   return settings.regularHours[weekdayOf(date)] != null && !settings.holidays.includes(date);
 }
 
@@ -62,7 +65,8 @@ export function localDateTimeToUtc(date: string, minutes: number, timeZone: stri
   const guess = Date.UTC(y, m - 1, d, Math.floor(minutes / 60), minutes % 60);
   const local = toLocal(new Date(guess), timeZone);
   const [ly, lm, ld] = parts(local.date);
-  const offset = Date.UTC(ly, lm - 1, ld, Math.floor(local.minutes / 60), local.minutes % 60) - guess;
+  const offset =
+    Date.UTC(ly, lm - 1, ld, Math.floor(local.minutes / 60), local.minutes % 60) - guess;
   return new Date(guess - offset);
 }
 
@@ -87,15 +91,22 @@ export function deepFreezeFirstChargeAt(
 /** Months between visits: 12 / visitsPerYear (2 -> every 6 months, 4 -> quarterly). */
 export function visitIntervalMonths(visitsPerYear: number): number {
   if (visitsPerYear <= 0) return 12;
-  return 12 % visitsPerYear === 0 ? 12 / visitsPerYear : Math.max(1, Math.floor(12 / visitsPerYear));
+  return 12 % visitsPerYear === 0
+    ? 12 / visitsPerYear
+    : Math.max(1, Math.floor(12 / visitsPerYear));
 }
 
 /**
  * First visit due date. Deep Freeze: after the third monthly payment (start +
  * 2 months). Glacier: one interval after the agreement starts.
  */
-export function firstVisitDue(plan: MembershipPlan, startDate: string, visitsPerYear: number): string {
-  if (plan === 'deep_freeze') return addMonths(startDate, DEEP_FREEZE_FIRST_VISIT_AFTER_PAYMENTS - 1);
+export function firstVisitDue(
+  plan: MembershipPlan,
+  startDate: string,
+  visitsPerYear: number,
+): string {
+  if (plan === 'deep_freeze')
+    return addMonths(startDate, DEEP_FREEZE_FIRST_VISIT_AFTER_PAYMENTS - 1);
   return addMonths(startDate, visitIntervalMonths(visitsPerYear));
 }
 

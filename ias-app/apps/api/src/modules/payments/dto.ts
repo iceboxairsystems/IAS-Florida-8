@@ -17,7 +17,9 @@ type SavedMethodRow = typeof savedPaymentMethods.$inferSelect;
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
 export function toPaymentChannel(value: string | null | undefined): PaymentChannel {
-  return (PAYMENT_CHANNELS as readonly string[]).includes(value ?? '') ? (value as PaymentChannel) : 'offline';
+  return (PAYMENT_CHANNELS as readonly string[]).includes(value ?? '')
+    ? (value as PaymentChannel)
+    : 'offline';
 }
 
 export function toPaymentDto(row: PaymentRow, invoiceNumber: number | null): PaymentDto {
@@ -48,7 +50,10 @@ export function toTeamPaymentDto(row: PaymentRow, invoiceNumber: number | null):
   };
 }
 
-export function toSavedPaymentMethodDto(row: SavedMethodRow, usedByMembership: boolean): SavedPaymentMethodDto {
+export function toSavedPaymentMethodDto(
+  row: SavedMethodRow,
+  usedByMembership: boolean,
+): SavedPaymentMethodDto {
   return {
     id: row.id,
     type: row.type,

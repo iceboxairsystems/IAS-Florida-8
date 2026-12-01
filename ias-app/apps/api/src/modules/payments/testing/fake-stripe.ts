@@ -110,11 +110,20 @@ export class FakeStripe {
       billing_details: {},
       card:
         type === 'card'
-          ? { brand: overrides.brand ?? 'visa', last4: overrides.last4 ?? '4242', exp_month: 12, exp_year: 2030 }
+          ? {
+              brand: overrides.brand ?? 'visa',
+              last4: overrides.last4 ?? '4242',
+              exp_month: 12,
+              exp_year: 2030,
+            }
           : null,
       us_bank_account:
         type === 'us_bank_account'
-          ? { bank_name: 'STRIPE TEST BANK', last4: overrides.last4 ?? '6789', account_type: 'checking' }
+          ? {
+              bank_name: 'STRIPE TEST BANK',
+              last4: overrides.last4 ?? '6789',
+              account_type: 'checking',
+            }
           : null,
     } as unknown as Stripe.PaymentMethod;
     this.paymentMethods_.set(pm.id, pm);
@@ -122,13 +131,17 @@ export class FakeStripe {
   }
 
   /** Simulates the app confirming a SetupIntent with a new card/bank. */
-  completeSetupIntent(id: string, pmId: string, status: Stripe.SetupIntent.Status = 'succeeded'): Stripe.SetupIntent {
+  completeSetupIntent(
+    id: string,
+    pmId: string,
+    status: Stripe.SetupIntent.Status = 'succeeded',
+  ): Stripe.SetupIntent {
     const si = this.setupIntents_.get(id);
     if (!si) throw missing('setup_intent', id);
     si.status = status;
     si.payment_method = pmId;
     const pm = this.paymentMethods_.get(pmId);
-    if (pm) pm.customer = si.customer;
+    if (pm) pm.customer = typeof si.customer === 'string' ? si.customer : null;
     return clone(si);
   }
 
@@ -210,14 +223,21 @@ export class FakeStripe {
       },
       lines: {
         object: 'list',
-        data: [{ period: { start: this.now(), end: options.periodEnd ?? this.now() + 30 * 86400 } }],
+        data: [
+          { period: { start: this.now(), end: options.periodEnd ?? this.now() + 30 * 86400 } },
+        ],
         has_more: false,
         url: '',
       },
       payments: options.paymentIntentId
         ? {
             object: 'list',
-            data: [{ status: 'paid', payment: { type: 'payment_intent', payment_intent: options.paymentIntentId } }],
+            data: [
+              {
+                status: 'paid',
+                payment: { type: 'payment_intent', payment_intent: options.paymentIntentId },
+              },
+            ],
             has_more: false,
             url: '',
           }
@@ -280,7 +300,11 @@ export class FakeStripe {
           const decline = this.declineNext;
           this.declineNext = null;
           pi.status = 'requires_payment_method';
-          pi.last_payment_error = { type: 'card_error', code: decline.code, message: decline.message } as Stripe.PaymentIntent.LastPaymentError;
+          pi.last_payment_error = {
+            type: 'card_error',
+            code: decline.code,
+            message: decline.message,
+          } as Stripe.PaymentIntent.LastPaymentError;
           throw new Stripe.errors.StripeCardError({
             type: 'card_error',
             code: decline.code,
@@ -414,7 +438,10 @@ export class FakeStripe {
     create: async (params: Stripe.SubscriptionCreateParams, opts?: Opts) => {
       this.call('subscriptions.create', params, opts);
       const sub = this.once('subscriptions.create', opts, () => {
-        const end = params.trial_end && params.trial_end !== 'now' ? params.trial_end : this.now() + 30 * 86400;
+        const end =
+          params.trial_end && params.trial_end !== 'now'
+            ? params.trial_end
+            : this.now() + 30 * 86400;
         const item = params.items?.[0];
         const unitAmount = item?.price_data?.unit_amount ?? 4900;
         return {
@@ -437,7 +464,11 @@ export class FakeStripe {
                 id: this.id('si'),
                 current_period_start: this.now(),
                 current_period_end: end,
-                price: { id: item?.price ?? this.id('price'), unit_amount: unitAmount, recurring: { interval: 'month' } },
+                price: {
+                  id: item?.price ?? this.id('price'),
+                  unit_amount: unitAmount,
+                  recurring: { interval: 'month' },
+                },
               },
             ],
             has_more: false,
@@ -452,8 +483,10 @@ export class FakeStripe {
       this.call('subscriptions.update', { id, ...params });
       const sub = this.subscriptions_.get(id);
       if (!sub) throw missing('subscription', id);
-      if (params.cancel_at_period_end !== undefined) sub.cancel_at_period_end = params.cancel_at_period_end;
-      if (typeof params.default_payment_method === 'string') sub.default_payment_method = params.default_payment_method;
+      if (params.cancel_at_period_end !== undefined)
+        sub.cancel_at_period_end = params.cancel_at_period_end;
+      if (typeof params.default_payment_method === 'string')
+        sub.default_payment_method = params.default_payment_method;
       return clone(sub);
     },
     cancel: async (id: string, params?: Stripe.SubscriptionCancelParams) => {
@@ -490,8 +523,14 @@ export class FakeStripe {
 }
 
 /** Body + headers of a correctly signed webhook delivery. */
-export function signedWebhook(event: Stripe.Event, secret: string): { payload: string; headers: Record<string, string> } {
+export function signedWebhook(
+  event: Stripe.Event,
+  secret: string,
+): { payload: string; headers: Record<string, string> } {
   const payload = JSON.stringify(event);
   const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret });
-  return { payload, headers: { 'stripe-signature': signature, 'content-type': 'application/json' } };
+  return {
+    payload,
+    headers: { 'stripe-signature': signature, 'content-type': 'application/json' },
+  };
 }

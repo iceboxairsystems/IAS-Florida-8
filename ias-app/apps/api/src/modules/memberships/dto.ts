@@ -9,7 +9,12 @@ import type {
   MembershipVisitDto,
   TeamMembershipDto,
 } from '@ias/shared';
-import type { memberships, membershipVisits, properties, savedPaymentMethods } from '../../db/schema';
+import type {
+  memberships,
+  membershipVisits,
+  properties,
+  savedPaymentMethods,
+} from '../../db/schema';
 
 export type MembershipRow = typeof memberships.$inferSelect;
 type VisitRow = typeof membershipVisits.$inferSelect;
@@ -28,7 +33,15 @@ export interface MembershipView {
 
 export function toPropertyDto(p: PropertyRow | null): MembershipPropertyDto | null {
   if (!p) return null;
-  return { id: p.id, label: p.label, line1: p.line1, line2: p.line2, city: p.city, state: p.state, zip: p.zip };
+  return {
+    id: p.id,
+    label: p.label,
+    line1: p.line1,
+    line2: p.line2,
+    city: p.city,
+    state: p.state,
+    zip: p.zip,
+  };
 }
 
 export function toVisitDto(v: VisitRow): MembershipVisitDto {
@@ -56,7 +69,12 @@ export function toMembershipDto(view: MembershipView): MembershipDto {
     lastMaintenanceAt: iso(row.lastMaintenanceAt),
     paymentMethod:
       paymentMethod && !paymentMethod.detachedAt
-        ? { id: paymentMethod.id, type: paymentMethod.type, brand: paymentMethod.brand ?? paymentMethod.bankName, last4: paymentMethod.last4 }
+        ? {
+            id: paymentMethod.id,
+            type: paymentMethod.type,
+            brand: paymentMethod.brand ?? paymentMethod.bankName,
+            last4: paymentMethod.last4,
+          }
         : null,
     visits: view.visits.map(toVisitDto),
     createdAt: row.createdAt.toISOString(),

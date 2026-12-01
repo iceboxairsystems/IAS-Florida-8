@@ -41,7 +41,10 @@ export const updateStaffSchema = z
     active: z.boolean().optional(),
     language: languageSchema.optional(),
   })
-  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to change', path: ['_'] });
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'Nothing to change',
+    path: ['_'],
+  });
 export type UpdateStaffInput = z.input<typeof updateStaffSchema>;
 
 /** Own profile. Changing the password needs the current one and signs out other devices. */
@@ -57,10 +60,17 @@ export const updateMeSchema = z
     message: 'Enter your current password',
     path: ['currentPassword'],
   })
-  .refine((v) => v.name !== undefined || v.phone !== undefined || v.language !== undefined || v.newPassword !== undefined, {
-    message: 'Nothing to change',
-    path: ['_'],
-  });
+  .refine(
+    (v) =>
+      v.name !== undefined ||
+      v.phone !== undefined ||
+      v.language !== undefined ||
+      v.newPassword !== undefined,
+    {
+      message: 'Nothing to change',
+      path: ['_'],
+    },
+  );
 export type UpdateMeInput = z.input<typeof updateMeSchema>;
 
 /** What the dispatcher (and the schedule) sees about a team member. */

@@ -15,7 +15,12 @@ import {
 import { parse } from '../../lib/validate';
 import { requireStaff, staffOf } from '../../plugins/auth';
 import { cancelMembership, createGlacier, signUpDeepFreeze, updateGlacier } from './billing';
-import { getMembershipRow, listTeamMemberships, maintenanceDue, teamMembershipDto } from './service';
+import {
+  getMembershipRow,
+  listTeamMemberships,
+  maintenanceDue,
+  teamMembershipDto,
+} from './service';
 
 export const membershipsTeamRoutes: FastifyPluginAsync = async (app) => {
   const read = { preHandler: requireStaff('customers.read') };
@@ -58,7 +63,12 @@ export const membershipsTeamRoutes: FastifyPluginAsync = async (app) => {
   app.patch('/memberships/:id', manage, async (request) => {
     const { id } = parse(idParams, request.params);
     const body = parse(glacierUpdateSchema, request.body ?? {});
-    const row = await updateGlacier(app.deps.db, request, await getMembershipRow(app.deps.db, id), body);
+    const row = await updateGlacier(
+      app.deps.db,
+      request,
+      await getMembershipRow(app.deps.db, id),
+      body,
+    );
     return teamMembershipDto(app.deps.db, row);
   });
 

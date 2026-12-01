@@ -66,6 +66,8 @@ const TECHNICIAN: readonly Permission[] = [
   'estimates.write',
   'estimates.send',
   'payments.collect',
+  // Cash or check received on site, for their own jobs only.
+  'payments.record_offline',
   'pricebook.read',
 ];
 

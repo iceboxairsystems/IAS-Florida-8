@@ -46,7 +46,10 @@ function getDummyHash(): Promise<string> {
  * against a dummy hash and returns false, so response time doesn't reveal
  * whether the account exists.
  */
-export async function verifyPassword(storedHash: string | null | undefined, password: string): Promise<boolean> {
+export async function verifyPassword(
+  storedHash: string | null | undefined,
+  password: string,
+): Promise<boolean> {
   if (!storedHash) {
     await verify(await getDummyHash(), normalize(password)).catch(() => false);
     return false;

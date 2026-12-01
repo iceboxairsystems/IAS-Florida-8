@@ -65,7 +65,12 @@ export function generateTotpSecret(bytes = 20): string {
 }
 
 /** HOTP value for a counter (RFC 4226 section 5.3, dynamic truncation). */
-export function hotp(key: Buffer, counter: number, digits = TOTP_DIGITS, algorithm: TotpAlgorithm = 'sha1'): string {
+export function hotp(
+  key: Buffer,
+  counter: number,
+  digits = TOTP_DIGITS,
+  algorithm: TotpAlgorithm = 'sha1',
+): string {
   if (!Number.isSafeInteger(counter) || counter < 0) throw new Error('Invalid HOTP counter');
   const message = Buffer.alloc(8);
   message.writeBigUInt64BE(BigInt(counter));
@@ -107,7 +112,11 @@ export interface VerifyTotpOptions extends TotpOptions {
  * (store it as the new `afterStep`) or null. Every candidate is compared in
  * constant time, so timing doesn't reveal which step was close.
  */
-export function verifyTotp(secretBase32: string, code: string, options: VerifyTotpOptions = {}): number | null {
+export function verifyTotp(
+  secretBase32: string,
+  code: string,
+  options: VerifyTotpOptions = {},
+): number | null {
   const digits = options.digits ?? TOTP_DIGITS;
   if (code.length !== digits || !/^\d+$/.test(code)) return null;
   const key = base32Decode(secretBase32);
@@ -119,7 +128,8 @@ export function verifyTotp(secretBase32: string, code: string, options: VerifyTo
     if (step < 0) continue;
     const expected = Buffer.from(hotp(key, step, digits, options.algorithm));
     const equal = timingSafeEqual(expected, given);
-    const fresh = options.afterStep === null || options.afterStep === undefined || step > options.afterStep;
+    const fresh =
+      options.afterStep === null || options.afterStep === undefined || step > options.afterStep;
     if (equal && fresh && matched === null) matched = step;
   }
   return matched;
@@ -129,7 +139,9 @@ export function verifyTotp(secretBase32: string, code: string, options: VerifyTo
  * otpauth:// URI for authenticator apps (rendered as a QR code by the team app).
  * Format: https://github.com/google/google-authenticator/wiki/Key-Uri-Format
  */
-export function totpUri(input: { secret: string; accountName: string; issuer: string } & TotpOptions): string {
+export function totpUri(
+  input: { secret: string; accountName: string; issuer: string } & TotpOptions,
+): string {
   const label = `${encodeURIComponent(input.issuer)}:${encodeURIComponent(input.accountName)}`;
   const params = new URLSearchParams({
     secret: input.secret,

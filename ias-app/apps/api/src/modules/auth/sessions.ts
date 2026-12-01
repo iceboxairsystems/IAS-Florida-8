@@ -47,7 +47,9 @@ export async function createSession(
 ): Promise<IssuedSession> {
   const platform = clientPlatform(request);
   const token = randomToken(32);
-  const lifetimeMs = input.mfaPending ? MFA_PENDING_SESSION_MS : sessionLifetime(input.subjectType, platform).absoluteMs;
+  const lifetimeMs = input.mfaPending
+    ? MFA_PENDING_SESSION_MS
+    : sessionLifetime(input.subjectType, platform).absoluteMs;
   const expiresAt = new Date(Date.now() + lifetimeMs);
   const userAgent = request.headers['user-agent'];
   const [row] = await db
@@ -89,7 +91,12 @@ export function deliverSession(
 }
 
 export function clearSessionCookie(reply: FastifyReply, config: AppConfig): void {
-  reply.clearCookie(SESSION_COOKIE, { httpOnly: true, secure: config.COOKIE_SECURE, sameSite: 'lax', path: COOKIE_PATH });
+  reply.clearCookie(SESSION_COOKIE, {
+    httpOnly: true,
+    secure: config.COOKIE_SECURE,
+    sameSite: 'lax',
+    path: COOKIE_PATH,
+  });
 }
 
 export async function revokeSession(db: DbOrTx, sessionId: string): Promise<void> {
@@ -106,7 +113,11 @@ export async function revokeAllSessions(
   subjectId: string,
   options: { exceptSessionId?: string } = {},
 ): Promise<number> {
-  const conditions = [eq(sessions.subjectType, subjectType), eq(sessions.subjectId, subjectId), isNull(sessions.revokedAt)];
+  const conditions = [
+    eq(sessions.subjectType, subjectType),
+    eq(sessions.subjectId, subjectId),
+    isNull(sessions.revokedAt),
+  ];
   if (options.exceptSessionId) conditions.push(ne(sessions.id, options.exceptSessionId));
   const rows = await db
     .update(sessions)
@@ -123,7 +134,12 @@ export async function revokeAllSessions(
 export async function rotateSession(
   db: DbOrTx,
   request: FastifyRequest,
-  input: { currentSessionId: string; subjectType: SubjectType; subjectId: string; mfaPending?: boolean },
+  input: {
+    currentSessionId: string;
+    subjectType: SubjectType;
+    subjectId: string;
+    mfaPending?: boolean;
+  },
 ): Promise<IssuedSession> {
   await revokeSession(db, input.currentSessionId);
   return createSession(db, request, {

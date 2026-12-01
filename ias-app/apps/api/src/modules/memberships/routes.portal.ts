@@ -12,7 +12,12 @@ import {
 import { conflict } from '../../lib/errors';
 import { parse } from '../../lib/validate';
 import { portalOf, requirePortal } from '../../plugins/auth';
-import { cancelMembership, cancelReasonText, changeMembershipPaymentMethod, signUpDeepFreeze } from './billing';
+import {
+  cancelMembership,
+  cancelReasonText,
+  changeMembershipPaymentMethod,
+  signUpDeepFreeze,
+} from './billing';
 import { toMembershipDto } from './dto';
 import { getCustomerMembership, listCustomerMemberships, loadView } from './service';
 
@@ -49,7 +54,9 @@ export const membershipsPortalRoutes: FastifyPluginAsync = async (app) => {
     const body = parse(portalCancelMembershipSchema, request.body ?? {});
     const row = await getCustomerMembership(app.deps.db, portalOf(request).customerId, id);
     if (row.plan === 'glacier') {
-      throw conflict('Commercial agreements are changed through our office. Please call us and we will help you.');
+      throw conflict(
+        'Commercial agreements are changed through our office. Please call us and we will help you.',
+      );
     }
     if (row.status === 'canceled') throw conflict('This membership is already canceled');
     const updated = row.cancelAtPeriodEnd
@@ -65,7 +72,12 @@ export const membershipsPortalRoutes: FastifyPluginAsync = async (app) => {
     const { id } = parse(idParams, request.params);
     const body = parse(membershipPaymentMethodSchema, request.body ?? {});
     const row = await getCustomerMembership(app.deps.db, portalOf(request).customerId, id);
-    const updated = await changeMembershipPaymentMethod(app.deps, request, row, body.paymentMethodId);
+    const updated = await changeMembershipPaymentMethod(
+      app.deps,
+      request,
+      row,
+      body.paymentMethodId,
+    );
     return toMembershipDto(await loadView(app.deps.db, updated));
   });
 };

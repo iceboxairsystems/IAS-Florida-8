@@ -62,7 +62,8 @@ export async function createJob(
       summary: 'No cooling upstairs',
     })
     .returning();
-  if (input.technicianId) await db.insert(jobAssignments).values({ jobId: job!.id, staffUserId: input.technicianId });
+  if (input.technicianId)
+    await db.insert(jobAssignments).values({ jobId: job!.id, staffUserId: input.technicianId });
   return job!;
 }
 
@@ -74,7 +75,9 @@ export async function saveMethod(
   options: { type?: 'card' | 'us_bank_account'; autopay?: boolean; last4?: string } = {},
 ) {
   const type = options.type ?? 'card';
-  const pm = fake.addPaymentMethod(type, { last4: options.last4 ?? (type === 'card' ? '4242' : '6789') });
+  const pm = fake.addPaymentMethod(type, {
+    last4: options.last4 ?? (type === 'card' ? '4242' : '6789'),
+  });
   const [row] = await db
     .insert(savedPaymentMethods)
     .values({
@@ -95,7 +98,11 @@ export async function saveMethod(
 }
 
 /** Delivers a signed Stripe webhook to the app. */
-export async function deliverWebhook(app: FastifyInstance, event: Stripe.Event, secret = STRIPE_TEST_ENV.STRIPE_WEBHOOK_SECRET) {
+export async function deliverWebhook(
+  app: FastifyInstance,
+  event: Stripe.Event,
+  secret = STRIPE_TEST_ENV.STRIPE_WEBHOOK_SECRET,
+) {
   const { payload, headers } = signedWebhook(event, secret);
   return app.inject({ method: 'POST', url: '/api/v1/webhooks/stripe', headers, payload });
 }

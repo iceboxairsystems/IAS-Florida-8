@@ -2,7 +2,13 @@
  * Response mappers for the auth area. Never return raw rows: staff rows hold
  * password hashes, TOTP secrets and recovery code hashes.
  */
-import { ROLE_PERMISSIONS, ROLES_REQUIRING_MFA, type AuthNextStep, type PortalWho, type StaffWho } from '@ias/shared';
+import {
+  ROLE_PERMISSIONS,
+  ROLES_REQUIRING_MFA,
+  type AuthNextStep,
+  type PortalWho,
+  type StaffWho,
+} from '@ias/shared';
 import type { portalUsers, staffUsers } from '../../db/schema';
 
 type StaffRow = typeof staffUsers.$inferSelect;

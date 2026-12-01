@@ -47,8 +47,12 @@ describe('calendar helpers', () => {
   });
 
   it('converts local wall-clock time across daylight saving time', () => {
-    expect(localDateTimeToUtc('2026-07-01', 600, 'America/New_York').toISOString()).toBe('2026-07-01T14:00:00.000Z');
-    expect(localDateTimeToUtc('2026-12-01', 0, 'America/New_York').toISOString()).toBe('2026-12-01T05:00:00.000Z');
+    expect(localDateTimeToUtc('2026-07-01', 600, 'America/New_York').toISOString()).toBe(
+      '2026-07-01T14:00:00.000Z',
+    );
+    expect(localDateTimeToUtc('2026-12-01', 0, 'America/New_York').toISOString()).toBe(
+      '2026-12-01T05:00:00.000Z',
+    );
   });
 });
 
@@ -57,21 +61,39 @@ describe('maintenance schedule', () => {
     expect(firstVisitDue('deep_freeze', '2026-12-04', 2)).toBe('2027-02-04');
     expect(visitIntervalMonths(2)).toBe(6);
     expect(
-      nextVisitDates({ anchor: '2027-02-04', latest: null, today: '2026-12-04', intervalMonths: 6, horizon: '2027-12-04' }),
+      nextVisitDates({
+        anchor: '2027-02-04',
+        latest: null,
+        today: '2026-12-04',
+        intervalMonths: 6,
+        horizon: '2027-12-04',
+      }),
     ).toEqual(['2027-02-04', '2027-08-04']);
   });
 
   it('schedules Glacier quarterly and only adds dates after the last one', () => {
     expect(firstVisitDue('glacier', '2026-12-01', 4)).toBe('2027-03-01');
     expect(
-      nextVisitDates({ anchor: '2027-03-01', latest: '2027-06-01', today: '2027-05-01', intervalMonths: 3, horizon: '2028-05-01' }),
+      nextVisitDates({
+        anchor: '2027-03-01',
+        latest: '2027-06-01',
+        today: '2027-05-01',
+        intervalMonths: 3,
+        horizon: '2028-05-01',
+      }),
     ).toEqual(['2027-09-01', '2027-12-01', '2028-03-01']);
     expect(visitIntervalMonths(5)).toBe(2);
   });
 
   it('never schedules visits in the past', () => {
     expect(
-      nextVisitDates({ anchor: '2026-01-01', latest: null, today: '2026-11-30', intervalMonths: 3, horizon: '2027-03-01' }),
+      nextVisitDates({
+        anchor: '2026-01-01',
+        latest: null,
+        today: '2026-11-30',
+        intervalMonths: 3,
+        horizon: '2027-03-01',
+      }),
     ).toEqual(['2027-01-01']);
   });
 });

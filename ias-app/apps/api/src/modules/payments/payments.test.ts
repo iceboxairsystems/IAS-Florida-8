@@ -4,11 +4,12 @@ import { setupTestApp, type TestContext } from '../../../test/helpers';
 import { auditLog, invoices, payments } from '../../db/schema';
 import { setStripeForTests } from '../../lib/stripe';
 import { notify } from '../notifications/service';
+import type * as NotificationsService from '../notifications/service';
 import { FakeStripe } from './testing/fake-stripe';
 import { createInvoice, createJob, saveMethod, STRIPE_TEST_ENV } from './testing/fixtures';
 
 vi.mock('../notifications/service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../notifications/service')>();
+  const actual = await importOriginal<typeof NotificationsService>();
   return { ...actual, notify: vi.fn(actual.notify) };
 });
 
@@ -40,7 +41,11 @@ async function invoiceState(id: string) {
 async function customerWithInvoice(totalCents = 25000) {
   const customer = await t.customer();
   const portal = await t.portalUser(customer.id);
-  const invoice = await createInvoice(t.db, { customerId: customer.id, propertyId: customer.propertyId, totalCents });
+  const invoice = await createInvoice(t.db, {
+    customerId: customer.id,
+    propertyId: customer.propertyId,
+    totalCents,
+  });
   return { customer, portal, invoice };
 }
 
@@ -55,19 +60,33 @@ describe('POST /portal/invoices/:id/payment-intent', () => {
     });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body).toMatchObject({ amountCents: 25000, currency: 'usd', publishableKey: 'pk_test_fake' });
+    expect(body).toMatchObject({
+      amountCents: 25000,
+      currency: 'usd',
+      publishableKey: 'pk_test_fake',
+    });
     expect(body.clientSecret).toMatch(/_secret_/);
     expect(body.paymentMethodTypes).toEqual(['card', 'us_bank_account']);
 
     const [created] = fake.callsTo('paymentIntents.create');
     const params = created!.params as Record<string, unknown>;
     expect(params.amount).toBe(25000);
-    expect(params.metadata).toMatchObject({ invoiceId: invoice.id, customerId: customer.id, channel: 'portal' });
+    expect(params.metadata).toMatchObject({
+      invoiceId: invoice.id,
+      customerId: customer.id,
+      channel: 'portal',
+    });
     expect(created!.idempotencyKey).toBeTruthy();
     expect(fake.callsTo('customers.create')[0]!.idempotencyKey).toBe(`ias-customer-${customer.id}`);
 
     const [row] = await t.db.select().from(payments).where(eq(payments.id, body.paymentId));
-    expect(row).toMatchObject({ status: 'pending', amountCents: 25000, invoiceId: invoice.id, channel: 'portal' });
+    expect(row).toMatchObject({
+      status: 'pending',
+      amountCents: 25000,
+      invoiceId: invoice.id,
+      channel: 'portal',
+      paidByPortalUserId: portal.id,
+    });
   });
 
   it('rejects any amount sent by the client', async () => {
@@ -160,16 +179,20 @@ describe('POST /portal/invoices/:id/payment-intent', () => {
       payload: { savedPaymentMethodId: method.id },
     });
     expect(res.statusCode).toBe(200);
-    expect((fake.callsTo('paymentIntents.create')[0]!.params as { payment_method: string }).payment_method).toBe(
-      method.stripePaymentMethodId,
-    );
+    expect(
+      (fake.callsTo('paymentIntents.create')[0]!.params as { payment_method: string })
+        .payment_method,
+    ).toBe(method.stripePaymentMethodId);
   });
 
   it('answers 404 for another customer’s invoice, saved method or a draft', async () => {
     const { portal, invoice } = await customerWithInvoice();
     const other = await customerWithInvoice();
     const otherMethod = await saveMethod(t.db, fake, other.customer.id);
-    const draft = await createInvoice(t.db, { customerId: (await t.customer()).id, status: 'draft' });
+    const draft = await createInvoice(t.db, {
+      customerId: (await t.customer()).id,
+      status: 'draft',
+    });
 
     const res1 = await t.app.inject({
       method: 'POST',
@@ -208,7 +231,10 @@ describe('POST /portal/invoices/:id/payment-intent', () => {
 
   it('requires a signed-in customer', async () => {
     const { invoice } = await customerWithInvoice();
-    const anon = await t.app.inject({ method: 'POST', url: `/api/v1/portal/invoices/${invoice.id}/payment-intent` });
+    const anon = await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/portal/invoices/${invoice.id}/payment-intent`,
+    });
     expect(anon.statusCode).toBe(401);
     const owner = await t.staff('owner');
     const staff = await t.app.inject({
@@ -221,7 +247,11 @@ describe('POST /portal/invoices/:id/payment-intent', () => {
 
   it('validates the invoice id', async () => {
     const { portal } = await customerWithInvoice();
-    const res = await t.app.inject({ method: 'POST', url: '/api/v1/portal/invoices/nope/payment-intent', headers: portal.headers });
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/portal/invoices/nope/payment-intent',
+      headers: portal.headers,
+    });
     expect(res.statusCode).toBe(400);
   });
 });
@@ -243,8 +273,16 @@ describe('POST /team/invoices/:id/payment-intent', () => {
     const tech = await t.staff('technician');
     const otherTech = await t.staff('technician');
     const customer = await t.customer();
-    const job = await createJob(t.db, { customerId: customer.id, propertyId: customer.propertyId, technicianId: tech.id });
-    const invoice = await createInvoice(t.db, { customerId: customer.id, jobId: job.id, totalCents: 9900 });
+    const job = await createJob(t.db, {
+      customerId: customer.id,
+      propertyId: customer.propertyId,
+      technicianId: tech.id,
+    });
+    const invoice = await createInvoice(t.db, {
+      customerId: customer.id,
+      jobId: job.id,
+      totalCents: 9900,
+    });
     const url = `/api/v1/team/invoices/${invoice.id}/payment-intent`;
 
     const mine = await t.app.inject({ method: 'POST', url, headers: tech.headers });
@@ -254,7 +292,11 @@ describe('POST /team/invoices/:id/payment-intent', () => {
     expect(notMine.statusCode).toBe(404);
 
     const noJob = await createInvoice(t.db, { customerId: customer.id });
-    const res = await t.app.inject({ method: 'POST', url: `/api/v1/team/invoices/${noJob.id}/payment-intent`, headers: tech.headers });
+    const res = await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/team/invoices/${noJob.id}/payment-intent`,
+      headers: tech.headers,
+    });
     expect(res.statusCode).toBe(404);
   });
 
@@ -280,7 +322,16 @@ describe('POST /team/invoices/:id/payment-intent', () => {
     const owner = await t.staff('owner');
     const { invoice } = await customerWithInvoice();
     const url = `/api/v1/team/invoices/${invoice.id}/payment-intent`;
-    expect((await t.app.inject({ method: 'POST', url, headers: owner.headers, payload: { amountCents: 100 } })).statusCode).toBe(400);
+    expect(
+      (
+        await t.app.inject({
+          method: 'POST',
+          url,
+          headers: owner.headers,
+          payload: { amountCents: 100 },
+        })
+      ).statusCode,
+    ).toBe(400);
     expect((await t.app.inject({ method: 'POST', url })).statusCode).toBe(401);
     const missing = await t.app.inject({
       method: 'POST',
@@ -302,10 +353,21 @@ describe('POST /team/invoices/:id/payments/offline', () => {
       payload: { method: 'cash', amountCents: 10000, reference: 'Paid to Carlos' },
     });
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ method: 'cash', status: 'succeeded', amountCents: 10000, channel: 'offline' });
-    expect(await invoiceState(invoice.id)).toEqual({ status: 'partially_paid', amountPaidCents: 10000 });
+    expect(res.json()).toMatchObject({
+      method: 'cash',
+      status: 'succeeded',
+      amountCents: 10000,
+      channel: 'offline',
+    });
+    expect(await invoiceState(invoice.id)).toEqual({
+      status: 'partially_paid',
+      amountPaidCents: 10000,
+    });
     expect(notifiedKeys()).toEqual(['payment_receipt']);
-    const audits = await t.db.select().from(auditLog).where(eq(auditLog.action, 'payment.recorded_offline'));
+    const audits = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, 'payment.recorded_offline'));
     expect(audits).toHaveLength(1);
   });
 
@@ -313,16 +375,41 @@ describe('POST /team/invoices/:id/payments/offline', () => {
     const owner = await t.staff('owner');
     const { invoice } = await customerWithInvoice(25000);
     const url = `/api/v1/team/invoices/${invoice.id}/payments/offline`;
-    const tooMuch = await t.app.inject({ method: 'POST', url, headers: owner.headers, payload: { method: 'check', amountCents: 25001 } });
+    const tooMuch = await t.app.inject({
+      method: 'POST',
+      url,
+      headers: owner.headers,
+      payload: { method: 'check', amountCents: 25001 },
+    });
     expect(tooMuch.statusCode).toBe(400);
     expect(tooMuch.json().error.fields.amountCents[0]).toContain('$250.00');
-    const partial = await t.app.inject({ method: 'POST', url, headers: owner.headers, payload: { method: 'check', amountCents: 20000, reference: '1042' } });
+    const partial = await t.app.inject({
+      method: 'POST',
+      url,
+      headers: owner.headers,
+      payload: { method: 'check', amountCents: 20000, reference: '1042' },
+    });
     expect(partial.statusCode).toBe(201);
-    const over = await t.app.inject({ method: 'POST', url, headers: owner.headers, payload: { method: 'cash', amountCents: 5001 } });
+    const over = await t.app.inject({
+      method: 'POST',
+      url,
+      headers: owner.headers,
+      payload: { method: 'cash', amountCents: 5001 },
+    });
     expect(over.statusCode).toBe(400);
     expect(over.json().error.fields.amountCents[0]).toContain('$50.00');
-    await t.app.inject({ method: 'POST', url, headers: owner.headers, payload: { method: 'cash', amountCents: 5000 } });
-    const paid = await t.app.inject({ method: 'POST', url, headers: owner.headers, payload: { method: 'cash', amountCents: 1 } });
+    await t.app.inject({
+      method: 'POST',
+      url,
+      headers: owner.headers,
+      payload: { method: 'cash', amountCents: 5000 },
+    });
+    const paid = await t.app.inject({
+      method: 'POST',
+      url,
+      headers: owner.headers,
+      payload: { method: 'cash', amountCents: 1 },
+    });
     expect(paid.statusCode).toBe(409);
     expect(await invoiceState(invoice.id)).toEqual({ status: 'paid', amountPaidCents: 25000 });
   });
@@ -345,15 +432,63 @@ describe('POST /team/invoices/:id/payments/offline', () => {
     expect(fake.intent(piId).status).toBe('canceled');
   });
 
-  it('is for office roles only and validates input', async () => {
+  it('lets technicians record cash only on their own jobs', async () => {
+    const tech = await t.staff('technician');
+    const otherTech = await t.staff('technician');
+    const customer = await t.customer();
+    const job = await createJob(t.db, {
+      customerId: customer.id,
+      propertyId: customer.propertyId,
+      technicianId: tech.id,
+    });
+    const invoice = await createInvoice(t.db, { customerId: customer.id, jobId: job.id, totalCents: 9900 });
+    const url = `/api/v1/team/invoices/${invoice.id}/payments/offline`;
+    const payload = { method: 'cash', amountCents: 9900, reference: 'Cash on site' };
+    const notMine = await t.app.inject({ method: 'POST', url, headers: otherTech.headers, payload });
+    expect(notMine.statusCode).toBe(404);
+    const mine = await t.app.inject({ method: 'POST', url, headers: tech.headers, payload });
+    expect(mine.statusCode).toBeLessThan(300);
+  });
+
+  it('hides invoices of other jobs from technicians and validates input', async () => {
     const tech = await t.staff('technician');
     const owner = await t.staff('owner');
     const { invoice } = await customerWithInvoice();
     const url = `/api/v1/team/invoices/${invoice.id}/payments/offline`;
-    expect((await t.app.inject({ method: 'POST', url, headers: tech.headers, payload: { method: 'cash', amountCents: 100 } })).statusCode).toBe(403);
-    expect((await t.app.inject({ method: 'POST', url, headers: owner.headers, payload: { method: 'card', amountCents: 100 } })).statusCode).toBe(400);
-    expect((await t.app.inject({ method: 'POST', url, headers: owner.headers, payload: { method: 'cash', amountCents: 0 } })).statusCode).toBe(400);
-    expect((await t.app.inject({ method: 'POST', url, payload: { method: 'cash', amountCents: 100 } })).statusCode).toBe(401);
+    expect(
+      (
+        await t.app.inject({
+          method: 'POST',
+          url,
+          headers: tech.headers,
+          payload: { method: 'cash', amountCents: 100 },
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await t.app.inject({
+          method: 'POST',
+          url,
+          headers: owner.headers,
+          payload: { method: 'card', amountCents: 100 },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await t.app.inject({
+          method: 'POST',
+          url,
+          headers: owner.headers,
+          payload: { method: 'cash', amountCents: 0 },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (await t.app.inject({ method: 'POST', url, payload: { method: 'cash', amountCents: 100 } }))
+        .statusCode,
+    ).toBe(401);
   });
 });
 
@@ -379,7 +514,12 @@ describe('POST /team/payments/:id/refund', () => {
     const payment = await succeededCardPayment();
     for (const role of ['dispatcher', 'technician'] as const) {
       const actor = await t.staff(role);
-      const res = await t.app.inject({ method: 'POST', url: `/api/v1/team/payments/${payment.id}/refund`, headers: actor.headers, payload: {} });
+      const res = await t.app.inject({
+        method: 'POST',
+        url: `/api/v1/team/payments/${payment.id}/refund`,
+        headers: actor.headers,
+        payload: {},
+      });
       expect(res.statusCode).toBe(403);
     }
     expect(fake.callsTo('refunds.create')).toHaveLength(0);
@@ -414,7 +554,12 @@ describe('POST /team/payments/:id/refund', () => {
     });
     expect(tooMuch.statusCode).toBe(400);
     await t.db.update(payments).set({ status: 'pending' }).where(eq(payments.id, payment.id));
-    const pending = await t.app.inject({ method: 'POST', url: `/api/v1/team/payments/${payment.id}/refund`, headers: owner.headers, payload: {} });
+    const pending = await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/team/payments/${payment.id}/refund`,
+      headers: owner.headers,
+      payload: {},
+    });
     expect(pending.statusCode).toBe(409);
     const missing = await t.app.inject({
       method: 'POST',
@@ -435,7 +580,12 @@ describe('POST /team/payments/:id/refund', () => {
       payload: { method: 'cash', amountCents: 8000 },
     });
     expect(await invoiceState(invoice.id)).toEqual({ status: 'paid', amountPaidCents: 8000 });
-    const res = await t.app.inject({ method: 'POST', url: `/api/v1/team/payments/${paid.json().id}/refund`, headers: owner.headers, payload: {} });
+    const res = await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/team/payments/${paid.json().id}/refund`,
+      headers: owner.headers,
+      payload: {},
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json().payment).toMatchObject({ status: 'refunded', refundedCents: 8000 });
     expect(await invoiceState(invoice.id)).toEqual({ status: 'open', amountPaidCents: 0 });
@@ -448,11 +598,36 @@ describe('payment lists', () => {
     const a = await customerWithInvoice();
     const b = await customerWithInvoice();
     await t.db.insert(payments).values([
-      { invoiceId: a.invoice.id, customerId: a.customer.id, method: 'cash', channel: 'offline', status: 'succeeded', amountCents: 100 },
-      { invoiceId: a.invoice.id, customerId: a.customer.id, method: 'card', channel: 'portal', status: 'pending', amountCents: 200 },
-      { invoiceId: b.invoice.id, customerId: b.customer.id, method: 'cash', channel: 'offline', status: 'succeeded', amountCents: 300 },
+      {
+        invoiceId: a.invoice.id,
+        customerId: a.customer.id,
+        method: 'cash',
+        channel: 'offline',
+        status: 'succeeded',
+        amountCents: 100,
+      },
+      {
+        invoiceId: a.invoice.id,
+        customerId: a.customer.id,
+        method: 'card',
+        channel: 'portal',
+        status: 'pending',
+        amountCents: 200,
+      },
+      {
+        invoiceId: b.invoice.id,
+        customerId: b.customer.id,
+        method: 'cash',
+        channel: 'offline',
+        status: 'succeeded',
+        amountCents: 300,
+      },
     ]);
-    const res = await t.app.inject({ method: 'GET', url: '/api/v1/portal/payments', headers: a.portal.headers });
+    const res = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/portal/payments',
+      headers: a.portal.headers,
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json().items.map((p: { amountCents: number }) => p.amountCents)).toEqual([100]);
     expect(res.json().items[0]).not.toHaveProperty('stripePaymentIntentId');
@@ -464,9 +639,20 @@ describe('payment lists', () => {
     const tech = await t.staff('technician');
     const { customer, invoice } = await customerWithInvoice();
     for (let i = 0; i < 3; i++) {
-      await t.db.insert(payments).values({ invoiceId: invoice.id, customerId: customer.id, method: 'cash', channel: 'offline', status: 'succeeded', amountCents: 100 + i });
+      await t.db.insert(payments).values({
+        invoiceId: invoice.id,
+        customerId: customer.id,
+        method: 'cash',
+        channel: 'offline',
+        status: 'succeeded',
+        amountCents: 100 + i,
+      });
     }
-    const page1 = await t.app.inject({ method: 'GET', url: '/api/v1/team/payments?limit=2', headers: owner.headers });
+    const page1 = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/team/payments?limit=2',
+      headers: owner.headers,
+    });
     expect(page1.json().items).toHaveLength(2);
     const page2 = await t.app.inject({
       method: 'GET',
@@ -476,11 +662,28 @@ describe('payment lists', () => {
     expect(page2.json().items).toHaveLength(1);
     expect(page2.json().nextCursor).toBeNull();
 
-    expect((await t.app.inject({ method: 'GET', url: '/api/v1/team/payments', headers: tech.headers })).statusCode).toBe(404);
     expect(
-      (await t.app.inject({ method: 'GET', url: `/api/v1/team/payments?invoiceId=${invoice.id}`, headers: tech.headers })).statusCode,
+      (await t.app.inject({ method: 'GET', url: '/api/v1/team/payments', headers: tech.headers }))
+        .statusCode,
     ).toBe(404);
-    expect((await t.app.inject({ method: 'GET', url: '/api/v1/team/payments?status=nope', headers: owner.headers })).statusCode).toBe(400);
+    expect(
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: `/api/v1/team/payments?invoiceId=${invoice.id}`,
+          headers: tech.headers,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: '/api/v1/team/payments?status=nope',
+          headers: owner.headers,
+        })
+      ).statusCode,
+    ).toBe(400);
   });
 });
 
@@ -506,7 +709,11 @@ describe('when Stripe is not configured', () => {
     expect(intent.json().error.code).toBe('service_unavailable');
     expect(intent.json().error.message).toMatch(/not available/);
 
-    const setup = await bare.app.inject({ method: 'POST', url: '/api/v1/portal/payment-methods/setup-intent', headers: portal.headers });
+    const setup = await bare.app.inject({
+      method: 'POST',
+      url: '/api/v1/portal/payment-methods/setup-intent',
+      headers: portal.headers,
+    });
     expect(setup.statusCode).toBe(503);
 
     const webhook = await bare.app.inject({

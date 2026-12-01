@@ -37,9 +37,17 @@ function tokenFrom(input: NotifyInput | undefined): string {
   return match[1]!;
 }
 
-async function inviteTechnician(name = 'Luis Ortega', email = 'luis@iasflorida.com', role = 'technician') {
+async function inviteTechnician(
+  name = 'Luis Ortega',
+  email = 'luis@iasflorida.com',
+  role = 'technician',
+) {
   const owner = await t.staff('owner');
-  const res = await client(t).post('/api/v1/team/staff', { name, email, role }, { authorization: `Bearer ${owner.token}` });
+  const res = await client(t).post(
+    '/api/v1/team/staff',
+    { name, email, role },
+    { authorization: `Bearer ${owner.token}` },
+  );
   expect(res.statusCode).toBe(201);
   const invite = outbox.find((m) => m.key === 'staff_invite');
   return { id: res.json().id as string, token: tokenFrom(invite), invite: invite!, owner };
@@ -48,9 +56,19 @@ async function inviteTechnician(name = 'Luis Ortega', email = 'luis@iasflorida.c
 describe('staff invites', () => {
   it('emails a single-use link to the team app and stores only its hash', async () => {
     const { id, token, invite } = await inviteTechnician();
-    expect(invite).toMatchObject({ key: 'staff_invite', to: { email: 'luis@iasflorida.com', language: 'en' }, channels: ['email'] });
-    expect(String(invite.vars.link)).toBe(`${t.config.PUBLIC_TEAM_APP_URL}/accept-invite#token=${token}`);
-    expect(invite.vars).toMatchObject({ staffName: 'Luis Ortega', role: 'Technician', expiresText: '72 hours' });
+    expect(invite).toMatchObject({
+      key: 'staff_invite',
+      to: { email: 'luis@iasflorida.com', language: 'en' },
+      channels: ['email'],
+    });
+    expect(String(invite.vars.link)).toBe(
+      `${t.config.PUBLIC_TEAM_APP_URL}/accept-invite#token=${token}`,
+    );
+    expect(invite.vars).toMatchObject({
+      staffName: 'Luis Ortega',
+      role: 'Technician',
+      expiresText: '72 hours',
+    });
     expect(invite.vars.inviterName).toMatch(/^Test owner/);
     const rows = await t.db.select().from(actionTokens).where(eq(actionTokens.staffUserId, id));
     expect(rows).toHaveLength(1);
@@ -80,8 +98,14 @@ describe('staff invites', () => {
 
     const again = await client(t).post(ACCEPT, { token, password: 'another long passphrase' });
     expect(again.statusCode).toBe(400);
-    expect((await client(t).post(LOGIN, { email: 'luis@iasflorida.com', password: STRONG_PASSWORD })).statusCode).toBe(200);
-    const audits = await t.db.select().from(auditLog).where(eq(auditLog.action, 'auth.invite_accepted'));
+    expect(
+      (await client(t).post(LOGIN, { email: 'luis@iasflorida.com', password: STRONG_PASSWORD }))
+        .statusCode,
+    ).toBe(200);
+    const audits = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, 'auth.invite_accepted'));
     expect(audits).toHaveLength(1);
   });
 
@@ -94,10 +118,20 @@ describe('staff invites', () => {
 
   it('refuses expired, unknown, malformed and reset-purpose tokens', async () => {
     const { id, token } = await inviteTechnician();
-    expect((await client(t).post(ACCEPT, { token: 'A'.repeat(43), password: STRONG_PASSWORD })).statusCode).toBe(400);
-    expect((await client(t).post(ACCEPT, { token: 'short', password: STRONG_PASSWORD })).statusCode).toBe(400);
-    expect((await client(t).post(RESET, { token, password: STRONG_PASSWORD })).statusCode).toBe(400);
-    await t.db.update(actionTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(actionTokens.staffUserId, id));
+    expect(
+      (await client(t).post(ACCEPT, { token: 'A'.repeat(43), password: STRONG_PASSWORD }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await client(t).post(ACCEPT, { token: 'short', password: STRONG_PASSWORD })).statusCode,
+    ).toBe(400);
+    expect((await client(t).post(RESET, { token, password: STRONG_PASSWORD })).statusCode).toBe(
+      400,
+    );
+    await t.db
+      .update(actionTokens)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(actionTokens.staffUserId, id));
     const expired = await client(t).post(ACCEPT, { token, password: STRONG_PASSWORD });
     expect(expired.statusCode).toBe(400);
     expect(expired.json().error.message).toMatch(/expired/);
@@ -106,14 +140,22 @@ describe('staff invites', () => {
   it('stops working when the person is deactivated, and resending replaces the old link', async () => {
     const { id, token, owner } = await inviteTechnician();
     outbox.length = 0;
-    const resend = await client(t).post(`/api/v1/team/staff/${id}/resend-invite`, {}, { authorization: `Bearer ${owner.token}` });
+    const resend = await client(t).post(
+      `/api/v1/team/staff/${id}/resend-invite`,
+      {},
+      { authorization: `Bearer ${owner.token}` },
+    );
     expect(resend.statusCode).toBe(200);
     const newToken = tokenFrom(outbox.find((m) => m.key === 'staff_invite'));
     expect(newToken).not.toBe(token);
-    expect((await client(t).post(ACCEPT, { token, password: STRONG_PASSWORD })).statusCode).toBe(400);
+    expect((await client(t).post(ACCEPT, { token, password: STRONG_PASSWORD })).statusCode).toBe(
+      400,
+    );
 
     await t.db.update(staffUsers).set({ active: false }).where(eq(staffUsers.id, id));
-    expect((await client(t).post(ACCEPT, { token: newToken, password: STRONG_PASSWORD })).statusCode).toBe(400);
+    expect(
+      (await client(t).post(ACCEPT, { token: newToken, password: STRONG_PASSWORD })).statusCode,
+    ).toBe(400);
   });
 
   it('lets only one of two parallel requests use the link', async () => {
@@ -138,9 +180,18 @@ describe('forgot / reset password', () => {
     expect(unknown.body).toBe(real.body);
     expect(off.body).toBe(real.body);
     expect(outbox).toHaveLength(1);
-    expect(outbox[0]).toMatchObject({ key: 'staff_password_reset', to: { email: tech.email, language: 'es' }, channels: ['email'] });
-    expect(String(outbox[0]!.vars.link)).toMatch(new RegExp(`^${t.config.PUBLIC_TEAM_APP_URL}/reset-password#token=`));
-    const [row] = await t.db.select().from(actionTokens).where(eq(actionTokens.staffUserId, tech.id));
+    expect(outbox[0]).toMatchObject({
+      key: 'staff_password_reset',
+      to: { email: tech.email, language: 'es' },
+      channels: ['email'],
+    });
+    expect(String(outbox[0]!.vars.link)).toMatch(
+      new RegExp(`^${t.config.PUBLIC_TEAM_APP_URL}/reset-password#token=`),
+    );
+    const [row] = await t.db
+      .select()
+      .from(actionTokens)
+      .where(eq(actionTokens.staffUserId, tech.id));
     const minutes = (row!.expiresAt.getTime() - Date.now()) / 60_000;
     expect(minutes).toBeGreaterThan(59);
     expect(minutes).toBeLessThanOrEqual(60);
@@ -155,8 +206,14 @@ describe('forgot / reset password', () => {
     expect(outbox).toHaveLength(3);
     // Only the newest link works.
     const tokens = outbox.map(tokenFrom);
-    expect((await client(t).post(RESET, { token: tokens[0]!, password: 'brand new passphrase' })).statusCode).toBe(400);
-    expect((await client(t).post(RESET, { token: tokens[2]!, password: 'brand new passphrase' })).statusCode).toBe(200);
+    expect(
+      (await client(t).post(RESET, { token: tokens[0]!, password: 'brand new passphrase' }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await client(t).post(RESET, { token: tokens[2]!, password: 'brand new passphrase' }))
+        .statusCode,
+    ).toBe(200);
   });
 
   it('resets the password, unlocks the account and signs out every session', async () => {
@@ -179,10 +236,20 @@ describe('forgot / reset password', () => {
 
     expect((await phone.get('/api/v1/auth/me')).statusCode).toBe(401);
     expect(await staffRow(t, tech.id)).toMatchObject({ failedLoginCount: 0, lockedUntil: null });
-    expect((await client(t).post(LOGIN, { email: tech.email, password: tech.password })).statusCode).toBe(401);
-    expect((await client(t).post(LOGIN, { email: tech.email, password: 'sunrise over biscayne bay' })).statusCode).toBe(200);
-    expect((await client(t).post(RESET, { token, password: 'yet another passphrase' })).statusCode).toBe(400);
-    const audits = await t.db.select().from(auditLog).where(eq(auditLog.action, 'auth.password_reset'));
+    expect(
+      (await client(t).post(LOGIN, { email: tech.email, password: tech.password })).statusCode,
+    ).toBe(401);
+    expect(
+      (await client(t).post(LOGIN, { email: tech.email, password: 'sunrise over biscayne bay' }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await client(t).post(RESET, { token, password: 'yet another passphrase' })).statusCode,
+    ).toBe(400);
+    const audits = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, 'auth.password_reset'));
     expect(audits[0]).toMatchObject({ actorType: 'staff', actorId: tech.id });
     expect(JSON.stringify(await t.db.select().from(auditLog))).not.toContain(token);
   });
@@ -190,13 +257,23 @@ describe('forgot / reset password', () => {
   it('does not skip two-step verification after a reset', async () => {
     const owner = await staffWithPassword(t, 'owner', { totpEnabled: true, totpSecretEnc: 'x' });
     await client(t).post(FORGOT, { email: owner.email });
-    await client(t).post(RESET, { token: tokenFrom(outbox[0]), password: 'sunrise over biscayne bay' });
-    const res = await client(t).post(LOGIN, { email: owner.email, password: 'sunrise over biscayne bay' });
+    await client(t).post(RESET, {
+      token: tokenFrom(outbox[0]),
+      password: 'sunrise over biscayne bay',
+    });
+    const res = await client(t).post(LOGIN, {
+      email: owner.email,
+      password: 'sunrise over biscayne bay',
+    });
     expect(res.json().next).toBe('mfa_verify');
   });
 
   it('validates input', async () => {
-    expect(errorShape(await client(t).post(FORGOT, { email: 'nope' }))).toMatchObject({ status: 400 });
-    expect((await client(t).post(RESET, { token: 'x'.repeat(43), password: 'short' })).statusCode).toBe(400);
+    expect(errorShape(await client(t).post(FORGOT, { email: 'nope' }))).toMatchObject({
+      status: 400,
+    });
+    expect(
+      (await client(t).post(RESET, { token: 'x'.repeat(43), password: 'short' })).statusCode,
+    ).toBe(400);
   });
 });

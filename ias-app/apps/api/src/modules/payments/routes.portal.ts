@@ -14,7 +14,13 @@ import { portalOf, requirePortal } from '../../plugins/auth';
 import { parse } from '../../lib/validate';
 import { loadInvoiceForPortal } from './core';
 import { createInvoicePaymentIntent, listPortalPayments } from './intents';
-import { confirmSetupIntent, createSetupIntent, listSavedMethods, removeSavedMethod, setAutopay } from './methods';
+import {
+  confirmSetupIntent,
+  createSetupIntent,
+  listSavedMethods,
+  removeSavedMethod,
+  setAutopay,
+} from './methods';
 
 export const paymentsPortalRoutes: FastifyPluginAsync = async (app) => {
   const guard = { preHandler: requirePortal() };
@@ -29,6 +35,7 @@ export const paymentsPortalRoutes: FastifyPluginAsync = async (app) => {
       invoice,
       channel: 'portal',
       savedPaymentMethodId: body.savedPaymentMethodId,
+      portalUserId: me.id,
     });
   });
 

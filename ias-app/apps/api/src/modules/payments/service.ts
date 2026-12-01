@@ -3,6 +3,7 @@
  * Cross-module contract (keep these signatures): onInvoiceIssued, processAutopayQueue.
  * The implementation lives in autopay.ts, intents.ts, methods.ts and webhooks.ts.
  */
+import type { AppDeps } from '../../context';
 import type { DbOrTx } from '../../db/client';
 import { queueAutopayForInvoice, runAutopayQueue } from './autopay';
 
@@ -20,8 +21,6 @@ export async function onInvoiceIssued(db: DbOrTx, invoiceId: string): Promise<vo
  * Worker task: charges invoices queued for autopay (off-session Stripe
  * PaymentIntents), with retries. Never called inside a request.
  */
-export async function processAutopayQueue(deps: import('../../context').AppDeps): Promise<number> {
+export async function processAutopayQueue(deps: AppDeps): Promise<number> {
   return runAutopayQueue(deps);
 }
-
-export { invoiceBalance, ensureStripeCustomer } from './core';

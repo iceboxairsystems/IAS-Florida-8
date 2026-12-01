@@ -5,14 +5,25 @@ import { setupTestApp, type TestContext } from '../../../test/helpers';
 import { memberships, membershipVisits, payments } from '../../db/schema';
 import { Stripe, setStripeForTests } from '../../lib/stripe';
 import { notify } from '../notifications/service';
+import type * as NotificationsService from '../notifications/service';
 import { FakeStripe } from '../payments/testing/fake-stripe';
-import { createJob, deliverWebhook, saveMethod, STRIPE_TEST_ENV } from '../payments/testing/fixtures';
+import {
+  createJob,
+  deliverWebhook,
+  saveMethod,
+  STRIPE_TEST_ENV,
+} from '../payments/testing/fixtures';
 import { DEEP_FREEZE_PRODUCT_ID } from './billing';
 import { addMonths, deepFreezeFirstChargeAt, localDate } from './schedule';
-import { ensureVisitSchedule, generateMaintenanceReminders, getPricingMembership, recordMaintenanceVisit } from './service';
+import {
+  ensureVisitSchedule,
+  generateMaintenanceReminders,
+  getPricingMembership,
+  recordMaintenanceVisit,
+} from './service';
 
 vi.mock('../notifications/service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../notifications/service')>();
+  const actual = await importOriginal<typeof NotificationsService>();
   return { ...actual, notify: vi.fn(actual.notify) };
 });
 
@@ -63,7 +74,11 @@ async function membership(id: string) {
 
 /** First monthly charge paid (invoice.paid from Stripe). */
 async function payFirstCharge(subscriptionId: string, paidAt = Math.floor(Date.now() / 1000)) {
-  const invoice = fake.subscriptionInvoice(subscriptionId, { amountPaid: 4900, paidAt, paymentIntentId: 'pi_sub_first' });
+  const invoice = fake.subscriptionInvoice(subscriptionId, {
+    amountPaid: 4900,
+    paidAt,
+    paymentIntentId: 'pi_sub_first',
+  });
   const res = await deliverWebhook(t.app, fake.event('invoice.paid', invoice));
   expect(res.statusCode).toBe(200);
   return invoice;
@@ -84,7 +99,11 @@ describe('POST /portal/memberships/deep-freeze', () => {
       method: 'POST',
       url: '/api/v1/portal/memberships/deep-freeze',
       headers: h.portal.headers,
-      payload: { propertyId: h.customer.propertyId, paymentMethodId: h.method.id, acceptTerms: true },
+      payload: {
+        propertyId: h.customer.propertyId,
+        paymentMethodId: h.method.id,
+        acceptTerms: true,
+      },
     });
     expect(res.statusCode).toBe(201);
     const body = res.json();
@@ -107,7 +126,16 @@ describe('POST /portal/memberships/deep-freeze', () => {
     expect(create!.params).toMatchObject({
       default_payment_method: h.method.stripePaymentMethodId,
       trial_end: Math.floor(expectedFirstCharge.getTime() / 1000),
-      items: [{ price_data: { currency: 'usd', product: DEEP_FREEZE_PRODUCT_ID, unit_amount: 4900, recurring: { interval: 'month' } } }],
+      items: [
+        {
+          price_data: {
+            currency: 'usd',
+            product: DEEP_FREEZE_PRODUCT_ID,
+            unit_amount: 4900,
+            recurring: { interval: 'month' },
+          },
+        },
+      ],
       metadata: { membershipId: body.id, plan: 'deep_freeze' },
     });
     expect(fake.callsTo('products.create')).toHaveLength(1);
@@ -136,14 +164,22 @@ describe('POST /portal/memberships/deep-freeze', () => {
       method: 'POST',
       url,
       headers: h.portal.headers,
-      payload: { propertyId: other.customer.propertyId, paymentMethodId: h.method.id, acceptTerms: true },
+      payload: {
+        propertyId: other.customer.propertyId,
+        paymentMethodId: h.method.id,
+        acceptTerms: true,
+      },
     });
     expect(otherProperty.statusCode).toBe(404);
     const otherMethod = await t.app.inject({
       method: 'POST',
       url,
       headers: h.portal.headers,
-      payload: { propertyId: h.customer.propertyId, paymentMethodId: other.method.id, acceptTerms: true },
+      payload: {
+        propertyId: h.customer.propertyId,
+        paymentMethodId: other.method.id,
+        acceptTerms: true,
+      },
     });
     expect(otherMethod.statusCode).toBe(404);
 
@@ -154,7 +190,11 @@ describe('POST /portal/memberships/deep-freeze', () => {
       method: 'POST',
       url,
       headers: businessUser.headers,
-      payload: { propertyId: business.propertyId, paymentMethodId: businessMethod.id, acceptTerms: true },
+      payload: {
+        propertyId: business.propertyId,
+        paymentMethodId: businessMethod.id,
+        acceptTerms: true,
+      },
     });
     expect(commercial.statusCode).toBe(400);
     expect((await t.app.inject({ method: 'POST', url, payload: {} })).statusCode).toBe(401);
@@ -168,7 +208,11 @@ describe('POST /portal/memberships/deep-freeze', () => {
       method: 'POST',
       url: '/api/v1/portal/memberships/deep-freeze',
       headers: h.portal.headers,
-      payload: { propertyId: h.customer.propertyId, paymentMethodId: h.method.id, acceptTerms: true },
+      payload: {
+        propertyId: h.customer.propertyId,
+        paymentMethodId: h.method.id,
+        acceptTerms: true,
+      },
     });
     expect(again.statusCode).toBe(409);
   });
@@ -177,13 +221,21 @@ describe('POST /portal/memberships/deep-freeze', () => {
     const h = await homeowner();
     fake.failNext.set(
       'subscriptions.create',
-      new Stripe.errors.StripeCardError({ type: 'card_error', message: 'Your card has expired.', code: 'expired_card' }),
+      new Stripe.errors.StripeCardError({
+        type: 'card_error',
+        message: 'Your card has expired.',
+        code: 'expired_card',
+      }),
     );
     const res = await t.app.inject({
       method: 'POST',
       url: '/api/v1/portal/memberships/deep-freeze',
       headers: h.portal.headers,
-      payload: { propertyId: h.customer.propertyId, paymentMethodId: h.method.id, acceptTerms: true },
+      payload: {
+        propertyId: h.customer.propertyId,
+        paymentMethodId: h.method.id,
+        acceptTerms: true,
+      },
     });
     expect(res.statusCode).toBe(402);
     expect(res.json().error.message).toBe('Your card has expired.');
@@ -191,7 +243,10 @@ describe('POST /portal/memberships/deep-freeze', () => {
   });
 
   it('uses the configured Stripe price when there is one', async () => {
-    const priced = await setupTestApp({ ...STRIPE_TEST_ENV, STRIPE_PRICE_DEEP_FREEZE: 'price_deep_freeze' });
+    const priced = await setupTestApp({
+      ...STRIPE_TEST_ENV,
+      STRIPE_PRICE_DEEP_FREEZE: 'price_deep_freeze',
+    });
     try {
       const customer = await priced.customer();
       const portal = await priced.portalUser(customer.id);
@@ -203,7 +258,9 @@ describe('POST /portal/memberships/deep-freeze', () => {
         payload: { propertyId: customer.propertyId, paymentMethodId: method.id, acceptTerms: true },
       });
       expect(res.statusCode).toBe(201);
-      expect(fake.callsTo('subscriptions.create')[0]!.params).toMatchObject({ items: [{ price: 'price_deep_freeze' }] });
+      expect(fake.callsTo('subscriptions.create')[0]!.params).toMatchObject({
+        items: [{ price: 'price_deep_freeze' }],
+      });
     } finally {
       await priced.close();
     }
@@ -214,7 +271,11 @@ describe('activation and billing events', () => {
   it('ignores the $0 trial invoice and starts the membership with the first paid charge', async () => {
     const h = await homeowner();
     const row = await signUp(h);
-    const trial = fake.subscriptionInvoice(row.stripeSubscriptionId!, { amountPaid: 0, amountDue: 0, billingReason: 'subscription_create' });
+    const trial = fake.subscriptionInvoice(row.stripeSubscriptionId!, {
+      amountPaid: 0,
+      amountDue: 0,
+      billingReason: 'subscription_create',
+    });
     await deliverWebhook(t.app, fake.event('invoice.paid', trial));
     expect((await membership(row.id)).status).toBe('pending');
     expect(await getPricingMembership(t.db, h.customer.id)).toBeNull();
@@ -226,19 +287,37 @@ describe('activation and billing events', () => {
     expect(active.startedAt!.getTime()).toBe(paidAt * 1000);
 
     const start = localDate(active.startedAt!, TZ);
-    const visits = await t.db.select().from(membershipVisits).where(eq(membershipVisits.membershipId, row.id)).orderBy(membershipVisits.dueDate);
+    const visits = await t.db
+      .select()
+      .from(membershipVisits)
+      .where(eq(membershipVisits.membershipId, row.id))
+      .orderBy(membershipVisits.dueDate);
     expect(visits.map((v) => v.dueDate)).toEqual([addMonths(start, 2), addMonths(start, 8)]);
     expect(active.nextMaintenanceDue).toBe(addMonths(start, 2));
 
     const [charge] = await t.db.select().from(payments).where(eq(payments.membershipId, row.id));
-    expect(charge).toMatchObject({ status: 'succeeded', amountCents: 4900, channel: 'membership', invoiceId: null, stripePaymentIntentId: 'pi_sub_first' });
+    expect(charge).toMatchObject({
+      status: 'succeeded',
+      amountCents: 4900,
+      channel: 'membership',
+      invoiceId: null,
+      stripePaymentIntentId: 'pi_sub_first',
+    });
     expect(notifiedKeys().sort()).toEqual(['membership_started', 'payment_receipt']);
 
-    expect(await getPricingMembership(t.db, h.customer.id)).toEqual({ plan: 'deep_freeze', status: 'active', startedAt: active.startedAt });
+    expect(await getPricingMembership(t.db, h.customer.id)).toEqual({
+      plan: 'deep_freeze',
+      status: 'active',
+      startedAt: active.startedAt,
+    });
 
     // A duplicate delivery of the paid invoice changes nothing.
     vi.mocked(notify).mockClear();
-    const portalView = await t.app.inject({ method: 'GET', url: '/api/v1/portal/memberships', headers: h.portal.headers });
+    const portalView = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/portal/memberships',
+      headers: h.portal.headers,
+    });
     expect(portalView.json().items[0]).toMatchObject({ status: 'active', benefitsActive: true });
     expect(portalView.json().items[0].visits).toHaveLength(2);
   });
@@ -248,37 +327,60 @@ describe('activation and billing events', () => {
     vi.mocked(notify).mockClear();
     const failedAt = Math.floor(Date.now() / 1000);
     const invoice = fake.subscriptionInvoice(m.stripeSubscriptionId!, { amountDue: 4900 });
-    await deliverWebhook(t.app, fake.event('invoice.payment_failed', invoice, { created: failedAt }));
+    await deliverWebhook(
+      t.app,
+      fake.event('invoice.payment_failed', invoice, { created: failedAt }),
+    );
 
     const pastDue = await membership(m.id);
     expect(pastDue.status).toBe('past_due');
     expect(pastDue.pastDueSince!.getTime()).toBe(failedAt * 1000);
     expect(notifiedKeys()).toEqual(['payment_failed']);
-    const [failed] = await t.db.select().from(payments).where(eq(payments.stripeInvoiceId, invoice.id));
+    const [failed] = await t.db
+      .select()
+      .from(payments)
+      .where(eq(payments.stripeInvoiceId, invoice.id));
     expect(failed).toMatchObject({ status: 'failed', membershipId: m.id });
 
     const now = new Date(failedAt * 1000 + 60_000);
     expect((await getPricingMembership(t.db, customer.id, now))?.status).toBe('active');
-    const afterGrace = new Date(failedAt * 1000 + (DEFAULT_SETTINGS.membershipGraceDays * DAY_MS) + 60_000);
+    const afterGrace = new Date(
+      failedAt * 1000 + DEFAULT_SETTINGS.membershipGraceDays * DAY_MS + 60_000,
+    );
     expect((await getPricingMembership(t.db, customer.id, afterGrace))?.status).toBe('past_due');
 
     // An older "active" update arriving late doesn't clear the failure.
     const sub = { ...fake.subscription(m.stripeSubscriptionId!), status: 'active' };
-    await deliverWebhook(t.app, fake.event('customer.subscription.updated', sub, { created: failedAt - 600 }));
+    await deliverWebhook(
+      t.app,
+      fake.event('customer.subscription.updated', sub, { created: failedAt - 600 }),
+    );
     expect((await membership(m.id)).status).toBe('past_due');
 
     // Paid on retry: back to active, the same payment row now succeeded.
-    const paid = { ...invoice, amount_paid: 4900, status: 'paid', status_transitions: { paid_at: failedAt + 3600 } };
+    const paid = {
+      ...invoice,
+      amount_paid: 4900,
+      status: 'paid',
+      status_transitions: { paid_at: failedAt + 3600 },
+    };
     await deliverWebhook(t.app, fake.event('invoice.paid', paid, { created: failedAt + 3600 }));
     expect(await membership(m.id)).toMatchObject({ status: 'active', pastDueSince: null });
-    const [recovered] = await t.db.select().from(payments).where(eq(payments.stripeInvoiceId, invoice.id));
+    const [recovered] = await t.db
+      .select()
+      .from(payments)
+      .where(eq(payments.stripeInvoiceId, invoice.id));
     expect(recovered!.status).toBe('succeeded');
   });
 
   it('syncs a cancellation made in the Stripe dashboard', async () => {
     const { membership: m } = await activeMember();
     vi.mocked(notify).mockClear();
-    const sub = { ...fake.subscription(m.stripeSubscriptionId!), status: 'active', cancel_at_period_end: true };
+    const sub = {
+      ...fake.subscription(m.stripeSubscriptionId!),
+      status: 'active',
+      cancel_at_period_end: true,
+    };
     await deliverWebhook(t.app, fake.event('customer.subscription.updated', sub));
     expect((await membership(m.id)).cancelAtPeriodEnd).toBe(true);
     expect(notifiedKeys()).toEqual(['membership_canceled']);
@@ -296,23 +398,46 @@ describe('cancellation', () => {
       payload: { reason: 'moving' },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ status: 'active', cancelAtPeriodEnd: true, benefitsActive: true });
-    expect(fake.callsTo('subscriptions.update')[0]!.params).toMatchObject({ id: m.stripeSubscriptionId, cancel_at_period_end: true });
+    expect(res.json()).toMatchObject({
+      status: 'active',
+      cancelAtPeriodEnd: true,
+      benefitsActive: true,
+    });
+    expect(fake.callsTo('subscriptions.update')[0]!.params).toMatchObject({
+      id: m.stripeSubscriptionId,
+      cancel_at_period_end: true,
+    });
     expect(notifiedKeys()).toEqual(['membership_canceled']);
     const firstDedupe = vi.mocked(notify).mock.calls[0]![1].dedupeKey;
     expect((await getPricingMembership(t.db, customer.id))?.status).toBe('active');
 
     // Tapping again is harmless.
-    const again = await t.app.inject({ method: 'POST', url: `/api/v1/portal/memberships/${m.id}/cancel`, headers: portal.headers, payload: {} });
+    const again = await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/portal/memberships/${m.id}/cancel`,
+      headers: portal.headers,
+      payload: {},
+    });
     expect(again.statusCode).toBe(200);
     expect(fake.callsTo('subscriptions.update')).toHaveLength(1);
 
     // Period ends: Stripe deletes the subscription.
-    const ended = { ...fake.subscription(m.stripeSubscriptionId!), status: 'canceled', ended_at: Math.floor(Date.now() / 1000) };
+    const ended = {
+      ...fake.subscription(m.stripeSubscriptionId!),
+      status: 'canceled',
+      ended_at: Math.floor(Date.now() / 1000),
+    };
     await deliverWebhook(t.app, fake.event('customer.subscription.deleted', ended));
     const done = await membership(m.id);
-    expect(done).toMatchObject({ status: 'canceled', cancelReason: 'moving', nextMaintenanceDue: null });
-    const open = await t.db.select().from(membershipVisits).where(eq(membershipVisits.membershipId, m.id));
+    expect(done).toMatchObject({
+      status: 'canceled',
+      cancelReason: 'moving',
+      nextMaintenanceDue: null,
+    });
+    const open = await t.db
+      .select()
+      .from(membershipVisits)
+      .where(eq(membershipVisits.membershipId, m.id));
     expect(open).toHaveLength(0);
     expect(vi.mocked(notify).mock.calls.at(-1)![1].dedupeKey).toBe(firstDedupe);
     expect(await getPricingMembership(t.db, customer.id)).toBeNull();
@@ -321,22 +446,60 @@ describe('cancellation', () => {
   it('ends a pending membership at once (the first charge never runs)', async () => {
     const h = await homeowner();
     const row = await signUp(h);
-    const res = await t.app.inject({ method: 'POST', url: `/api/v1/portal/memberships/${row.id}/cancel`, headers: h.portal.headers, payload: {} });
+    const res = await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/portal/memberships/${row.id}/cancel`,
+      headers: h.portal.headers,
+      payload: {},
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json().status).toBe('canceled');
-    expect(fake.callsTo('subscriptions.cancel')[0]!.params).toMatchObject({ id: row.stripeSubscriptionId });
+    expect(fake.callsTo('subscriptions.cancel')[0]!.params).toMatchObject({
+      id: row.stripeSubscriptionId,
+    });
     expect(fake.subscription(row.stripeSubscriptionId!).status).toBe('canceled');
+
+    // Same when the first charge failed: it never started.
+    const second = await homeowner();
+    const unpaid = await signUp(second);
+    const failed = fake.subscriptionInvoice(unpaid.stripeSubscriptionId!, { amountDue: 4900 });
+    await deliverWebhook(t.app, fake.event('invoice.payment_failed', failed));
+    expect((await membership(unpaid.id)).status).toBe('past_due');
+    const cancel = await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/portal/memberships/${unpaid.id}/cancel`,
+      headers: second.portal.headers,
+      payload: {},
+    });
+    expect(cancel.json().status).toBe('canceled');
   });
 
   it('keeps customers away from other customers’ memberships and Glacier agreements', async () => {
     const { membership: m } = await activeMember();
     const stranger = await homeowner();
     const url = `/api/v1/portal/memberships/${m.id}`;
-    expect((await t.app.inject({ method: 'GET', url, headers: stranger.portal.headers })).statusCode).toBe(404);
-    expect((await t.app.inject({ method: 'POST', url: `${url}/cancel`, headers: stranger.portal.headers, payload: {} })).statusCode).toBe(404);
     expect(
-      (await t.app.inject({ method: 'PUT', url: `${url}/payment-method`, headers: stranger.portal.headers, payload: { paymentMethodId: stranger.method.id } }))
-        .statusCode,
+      (await t.app.inject({ method: 'GET', url, headers: stranger.portal.headers })).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await t.app.inject({
+          method: 'POST',
+          url: `${url}/cancel`,
+          headers: stranger.portal.headers,
+          payload: {},
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await t.app.inject({
+          method: 'PUT',
+          url: `${url}/payment-method`,
+          headers: stranger.portal.headers,
+          payload: { paymentMethodId: stranger.method.id },
+        })
+      ).statusCode,
     ).toBe(404);
 
     const owner = await t.staff('owner');
@@ -362,13 +525,34 @@ describe('cancellation', () => {
     const tech = await t.staff('technician');
     const { membership: m } = await activeMember();
     const url = `/api/v1/team/memberships/${m.id}/cancel`;
-    expect((await t.app.inject({ method: 'POST', url, headers: tech.headers, payload: {} })).statusCode).toBe(403);
-    expect((await t.app.inject({ method: 'POST', url, headers: dispatcher.headers, payload: { mode: 'later' } })).statusCode).toBe(400);
-    const res = await t.app.inject({ method: 'POST', url, headers: dispatcher.headers, payload: { mode: 'immediate', reason: 'Sold the house' } });
+    expect(
+      (await t.app.inject({ method: 'POST', url, headers: tech.headers, payload: {} })).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await t.app.inject({
+          method: 'POST',
+          url,
+          headers: dispatcher.headers,
+          payload: { mode: 'later' },
+        })
+      ).statusCode,
+    ).toBe(400);
+    const res = await t.app.inject({
+      method: 'POST',
+      url,
+      headers: dispatcher.headers,
+      payload: { mode: 'immediate', reason: 'Sold the house' },
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ status: 'canceled', cancelReason: 'Sold the house' });
     expect(fake.callsTo('subscriptions.cancel')).toHaveLength(1);
-    const again = await t.app.inject({ method: 'POST', url, headers: dispatcher.headers, payload: {} });
+    const again = await t.app.inject({
+      method: 'POST',
+      url,
+      headers: dispatcher.headers,
+      payload: {},
+    });
     expect(again.statusCode).toBe(409);
   });
 
@@ -383,7 +567,9 @@ describe('cancellation', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().paymentMethod).toMatchObject({ id: newCard.id, last4: '5556' });
-    expect(fake.subscription(m.stripeSubscriptionId!).default_payment_method).toBe(newCard.stripePaymentMethodId);
+    expect(fake.subscription(m.stripeSubscriptionId!).default_payment_method).toBe(
+      newCard.stripePaymentMethodId,
+    );
   });
 });
 
@@ -393,15 +579,45 @@ describe('office: Deep Freeze and Glacier', () => {
     const tech = await t.staff('technician');
     const customer = await t.customer();
     const method = await saveMethod(t.db, fake, customer.id);
-    const payload = { customerId: customer.id, propertyId: customer.propertyId, paymentMethodId: method.id, customerAgreed: true };
-    expect((await t.app.inject({ method: 'POST', url: '/api/v1/team/memberships/deep-freeze', headers: tech.headers, payload })).statusCode).toBe(403);
+    const payload = {
+      customerId: customer.id,
+      propertyId: customer.propertyId,
+      paymentMethodId: method.id,
+      customerAgreed: true,
+    };
     expect(
-      (await t.app.inject({ method: 'POST', url: '/api/v1/team/memberships/deep-freeze', headers: dispatcher.headers, payload: { ...payload, customerAgreed: false } }))
-        .statusCode,
+      (
+        await t.app.inject({
+          method: 'POST',
+          url: '/api/v1/team/memberships/deep-freeze',
+          headers: tech.headers,
+          payload,
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await t.app.inject({
+          method: 'POST',
+          url: '/api/v1/team/memberships/deep-freeze',
+          headers: dispatcher.headers,
+          payload: { ...payload, customerAgreed: false },
+        })
+      ).statusCode,
     ).toBe(400);
-    const res = await t.app.inject({ method: 'POST', url: '/api/v1/team/memberships/deep-freeze', headers: dispatcher.headers, payload });
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/team/memberships/deep-freeze',
+      headers: dispatcher.headers,
+      payload,
+    });
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ status: 'pending', customerId: customer.id, termsVersion: DEEP_FREEZE_TERMS_VERSION, createdById: dispatcher.id });
+    expect(res.json()).toMatchObject({
+      status: 'pending',
+      customerId: customer.id,
+      termsVersion: DEEP_FREEZE_TERMS_VERSION,
+      createdById: dispatcher.id,
+    });
   });
 
   it('enters a Glacier agreement with quarterly visits and hides the agreement from the portal', async () => {
@@ -425,17 +641,29 @@ describe('office: Deep Freeze and Glacier', () => {
     });
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body).toMatchObject({ plan: 'glacier', status: 'active', visitsPerYear: 4, benefitsActive: true, agreementNotes: expect.stringContaining('fan coils') });
-    expect(body.visits.map((v: { dueDate: string }) => v.dueDate)).toEqual([
-      firstVisitDue,
-      addMonths(firstVisitDue, 3),
-      addMonths(firstVisitDue, 6),
-      addMonths(firstVisitDue, 9),
-      addMonths(firstVisitDue, 12),
-    ].filter((d) => d <= addMonths(today, 12)));
+    expect(body).toMatchObject({
+      plan: 'glacier',
+      status: 'active',
+      visitsPerYear: 4,
+      benefitsActive: true,
+      agreementNotes: expect.stringContaining('fan coils'),
+    });
+    expect(body.visits.map((v: { dueDate: string }) => v.dueDate)).toEqual(
+      [
+        firstVisitDue,
+        addMonths(firstVisitDue, 3),
+        addMonths(firstVisitDue, 6),
+        addMonths(firstVisitDue, 9),
+        addMonths(firstVisitDue, 12),
+      ].filter((d) => d <= addMonths(today, 12)),
+    );
     expect(notifiedKeys()).toEqual(['membership_started']);
 
-    const portal = await t.app.inject({ method: 'GET', url: `/api/v1/portal/memberships/${body.id}`, headers: businessUser.headers });
+    const portal = await t.app.inject({
+      method: 'GET',
+      url: `/api/v1/portal/memberships/${body.id}`,
+      headers: businessUser.headers,
+    });
     expect(portal.statusCode).toBe(200);
     expect(portal.json()).not.toHaveProperty('agreementNotes');
 
@@ -462,7 +690,12 @@ describe('office: Deep Freeze and Glacier', () => {
       method: 'POST',
       url: '/api/v1/team/memberships/glacier',
       headers: owner.headers,
-      payload: { customerId: business.id, priceCents: 1000, billingInterval: 'month', visitsPerYear: 5 },
+      payload: {
+        customerId: business.id,
+        priceCents: 1000,
+        billingInterval: 'month',
+        visitsPerYear: 5,
+      },
     });
     expect(badVisits.statusCode).toBe(400);
   });
@@ -473,17 +706,56 @@ describe('office: Deep Freeze and Glacier', () => {
     await activeMember();
     const h = await homeowner();
     await signUp(h);
-    const all = await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships', headers: owner.headers });
+    const all = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/team/memberships',
+      headers: owner.headers,
+    });
     expect(all.statusCode).toBe(200);
     expect(all.json().items).toHaveLength(2);
-    const pending = await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships?status=pending', headers: owner.headers });
+    const pending = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/team/memberships?status=pending',
+      headers: owner.headers,
+    });
     expect(pending.json().items).toHaveLength(1);
-    expect(pending.json().items[0]).toMatchObject({ customerId: h.customer.id, customerName: expect.any(String) });
-    const page = await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships?limit=1', headers: owner.headers });
+    expect(pending.json().items[0]).toMatchObject({
+      customerId: h.customer.id,
+      customerName: expect.any(String),
+    });
+    const page = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/team/memberships?limit=1',
+      headers: owner.headers,
+    });
     expect(page.json().nextCursor).toBeTruthy();
-    expect((await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships', headers: tech.headers })).statusCode).toBe(403);
-    expect((await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships?plan=gold', headers: owner.headers })).statusCode).toBe(400);
-    expect((await t.app.inject({ method: 'GET', url: `/api/v1/team/memberships/${crypto.randomUUID()}`, headers: owner.headers })).statusCode).toBe(404);
+    expect(
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: '/api/v1/team/memberships',
+          headers: tech.headers,
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: '/api/v1/team/memberships?plan=gold',
+          headers: owner.headers,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: `/api/v1/team/memberships/${crypto.randomUUID()}`,
+          headers: owner.headers,
+        })
+      ).statusCode,
+    ).toBe(404);
   });
 });
 
@@ -501,23 +773,59 @@ describe('maintenance visits and reminders', () => {
   it('lists visits due without a job, and drops them once a maintenance job is booked', async () => {
     const owner = await t.staff('owner');
     const { customer, membership: m, due } = await memberWithVisitIn(10);
-    const res = await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships/maintenance-due?days=30', headers: owner.headers });
+    const res = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/team/memberships/maintenance-due?days=30',
+      headers: owner.headers,
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json().items).toEqual([
-      expect.objectContaining({ membershipId: m.id, dueDate: due, overdue: false, plan: 'deep_freeze', customerId: customer.id }),
+      expect.objectContaining({
+        membershipId: m.id,
+        dueDate: due,
+        overdue: false,
+        plan: 'deep_freeze',
+        customerId: customer.id,
+      }),
     ]);
-    const soon = await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships/maintenance-due?days=5', headers: owner.headers });
+    const soon = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/team/memberships/maintenance-due?days=5',
+      headers: owner.headers,
+    });
     expect(soon.json().items).toHaveLength(0);
 
-    await createJob(t.db, { customerId: customer.id, propertyId: customer.propertyId, membershipId: m.id, type: 'maintenance' });
-    const booked = await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships/maintenance-due', headers: owner.headers });
+    await createJob(t.db, {
+      customerId: customer.id,
+      propertyId: customer.propertyId,
+      membershipId: m.id,
+      type: 'maintenance',
+    });
+    const booked = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/team/memberships/maintenance-due',
+      headers: owner.headers,
+    });
     expect(booked.json().items).toHaveLength(0);
-    expect((await t.app.inject({ method: 'GET', url: '/api/v1/team/memberships/maintenance-due?days=-1', headers: owner.headers })).statusCode).toBe(400);
+    expect(
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: '/api/v1/team/memberships/maintenance-due?days=-1',
+          headers: owner.headers,
+        })
+      ).statusCode,
+    ).toBe(400);
   });
 
   it('records the completed maintenance visit once', async () => {
     const { customer, membership: m } = await activeMember();
-    const job = await createJob(t.db, { customerId: customer.id, propertyId: customer.propertyId, membershipId: m.id, type: 'maintenance' });
+    const job = await createJob(t.db, {
+      customerId: customer.id,
+      propertyId: customer.propertyId,
+      membershipId: m.id,
+      type: 'maintenance',
+    });
     const [first] = await t.db
       .select()
       .from(membershipVisits)
@@ -525,7 +833,11 @@ describe('maintenance visits and reminders', () => {
       .orderBy(membershipVisits.dueDate);
     await recordMaintenanceVisit(t.db, m.id, job.id);
     await recordMaintenanceVisit(t.db, m.id, job.id);
-    const visits = await t.db.select().from(membershipVisits).where(eq(membershipVisits.membershipId, m.id)).orderBy(membershipVisits.dueDate);
+    const visits = await t.db
+      .select()
+      .from(membershipVisits)
+      .where(eq(membershipVisits.membershipId, m.id))
+      .orderBy(membershipVisits.dueDate);
     const completed = visits.filter((v) => v.completedAt);
     expect(completed).toHaveLength(1);
     expect(completed[0]).toMatchObject({ id: first!.id, jobId: job.id });
@@ -543,7 +855,10 @@ describe('maintenance visits and reminders', () => {
     const call = vi.mocked(notify).mock.calls[0]![1];
     expect(call.dedupeKey).toMatch(/^maintenance_due:/);
     expect(call.related).toEqual({ type: 'membership', id: soon.id });
-    expect(call.vars).toMatchObject({ planName: 'Deep Freeze', link: expect.stringContaining(`/memberships/${soon.id}`) });
+    expect(call.vars).toMatchObject({
+      planName: 'Deep Freeze',
+      link: expect.stringContaining(`/memberships/${soon.id}`),
+    });
     const [visit] = await t.db
       .select()
       .from(membershipVisits)
@@ -565,7 +880,10 @@ describe('maintenance visits and reminders', () => {
     const { membership: m } = await activeMember();
     await ensureVisitSchedule(t.db, m.id);
     await ensureVisitSchedule(t.db, m.id);
-    const visits = await t.db.select().from(membershipVisits).where(eq(membershipVisits.membershipId, m.id));
+    const visits = await t.db
+      .select()
+      .from(membershipVisits)
+      .where(eq(membershipVisits.membershipId, m.id));
     expect(visits).toHaveLength(2);
   });
 });
@@ -579,8 +897,12 @@ describe('pricing membership', () => {
       .set({ status: 'canceled', canceledAt: new Date(Date.now() + DAY_MS) })
       .where(eq(memberships.id, m.id));
     expect((await getPricingMembership(t.db, customer.id, serviceDate))?.status).toBe('active');
-    expect(await getPricingMembership(t.db, customer.id, new Date(Date.now() + 2 * DAY_MS))).toBeNull();
-    expect(await getPricingMembership(t.db, customer.id, new Date(m.startedAt!.getTime() - DAY_MS))).toBeNull();
+    expect(
+      await getPricingMembership(t.db, customer.id, new Date(Date.now() + 2 * DAY_MS)),
+    ).toBeNull();
+    expect(
+      await getPricingMembership(t.db, customer.id, new Date(m.startedAt!.getTime() - DAY_MS)),
+    ).toBeNull();
   });
 });
 

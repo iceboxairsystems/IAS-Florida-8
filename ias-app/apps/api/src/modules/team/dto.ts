@@ -2,13 +2,26 @@
  * Response mappers for team members. Staff rows hold password hashes, TOTP
  * secrets and recovery code hashes: never return a row as is.
  */
-import { ROLE_PERMISSIONS, ROLES_REQUIRING_MFA, type StaffMember, type StaffMemberBasic, type TeamMe } from '@ias/shared';
+import {
+  ROLE_PERMISSIONS,
+  ROLES_REQUIRING_MFA,
+  type StaffMember,
+  type StaffMemberBasic,
+  type TeamMe,
+} from '@ias/shared';
 import type { staffUsers } from '../../db/schema';
 
 type StaffRow = typeof staffUsers.$inferSelect;
 
 export function toStaffMemberBasic(row: StaffRow): StaffMemberBasic {
-  return { id: row.id, name: row.name, role: row.role, color: row.color, phone: row.phone, active: row.active };
+  return {
+    id: row.id,
+    name: row.name,
+    role: row.role,
+    color: row.color,
+    phone: row.phone,
+    active: row.active,
+  };
 }
 
 export function toStaffMember(row: StaffRow, now = new Date()): StaffMember {

@@ -4,7 +4,14 @@ import type { NotifyInput } from '../notifications/service';
 import { auditLog, sessions, staffUsers } from '../../db/schema';
 import { decrypt, sha256Hex } from '../../lib/crypto';
 import { setupTestApp, type TestContext } from '../../../test/helpers';
-import { client, codeForStep, currentStep, staffRow, staffWithPassword, type TestClient } from './test-support';
+import {
+  client,
+  codeForStep,
+  currentStep,
+  staffRow,
+  staffWithPassword,
+  type TestClient,
+} from './test-support';
 
 const outbox = vi.hoisted(() => [] as NotifyInput[]);
 vi.mock('../notifications/service', async (importOriginal) => ({
@@ -43,7 +50,12 @@ async function enroll(person: { email: string; password: string }, c: TestClient
   const step = currentStep();
   const enabled = await c.post(ENABLE, { code: codeForStep(secret, step) });
   expect(enabled.statusCode).toBe(200);
-  return { secret: secret as string, recoveryCodes: enabled.json().recoveryCodes as string[], client: c, step };
+  return {
+    secret: secret as string,
+    recoveryCodes: enabled.json().recoveryCodes as string[],
+    client: c,
+    step,
+  };
 }
 
 describe('first sign-in of an owner: enrollment', () => {
@@ -78,7 +90,12 @@ describe('first sign-in of an owner: enrollment', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.next).toBe('done');
-    expect(body.who.mfa).toEqual({ required: true, enabled: true, pending: false, recoveryCodesLeft: 10 });
+    expect(body.who.mfa).toEqual({
+      required: true,
+      enabled: true,
+      pending: false,
+      recoveryCodesLeft: 10,
+    });
     expect(body.recoveryCodes).toHaveLength(10);
     expect(new Set(body.recoveryCodes).size).toBe(10);
     for (const code of body.recoveryCodes) expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/);
@@ -86,12 +103,20 @@ describe('first sign-in of an owner: enrollment', () => {
     // New session token; the password-only one is revoked.
     expect(web.cookie).toBeDefined();
     expect(web.cookie).not.toBe(pendingCookie);
-    const old = await t.app.inject({ method: 'GET', url: '/api/v1/auth/me', cookies: { ias_session: pendingCookie } });
+    const old = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/me',
+      cookies: { ias_session: pendingCookie },
+    });
     expect(old.statusCode).toBe(401);
     expect((await web.get('/api/v1/team/me')).statusCode).toBe(200);
 
     row = await staffRow(t, owner.id);
-    expect(row).toMatchObject({ totpEnabled: true, totpPendingSecretEnc: null, totpLastUsedStep: step });
+    expect(row).toMatchObject({
+      totpEnabled: true,
+      totpPendingSecretEnc: null,
+      totpLastUsedStep: step,
+    });
     expect(decrypt(t.config.APP_ENCRYPTION_KEY, row.totpSecretEnc!)).toBe(secret);
     expect(row.recoveryCodeHashes).toHaveLength(10);
     const stored = JSON.stringify(row);
@@ -99,7 +124,10 @@ describe('first sign-in of an owner: enrollment', () => {
       expect(stored).not.toContain(code);
       expect(stored).not.toContain(code.replace('-', ''));
     }
-    const audits = await t.db.select().from(auditLog).where(eq(auditLog.action, 'auth.mfa_enabled'));
+    const audits = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, 'auth.mfa_enabled'));
     expect(audits).toHaveLength(1);
     expect(JSON.stringify(audits)).not.toContain(secret);
   });
@@ -115,9 +143,15 @@ describe('first sign-in of an owner: enrollment', () => {
     expect(res.json().token).toBeTruthy();
     expect(res.json().token).not.toBe(pendingToken);
     expect(res.cookies).toHaveLength(0);
-    const [pending] = await t.db.select().from(sessions).where(eq(sessions.tokenHash, sha256Hex(pendingToken)));
+    const [pending] = await t.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.tokenHash, sha256Hex(pendingToken)));
     expect(pending!.revokedAt).not.toBeNull();
-    const [full] = await t.db.select().from(sessions).where(eq(sessions.tokenHash, sha256Hex(ios.token!)));
+    const [full] = await t.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.tokenHash, sha256Hex(ios.token!)));
     expect(full).toMatchObject({ mfaPending: false, platform: 'ios' });
     expect((full!.expiresAt.getTime() - Date.now()) / 86_400_000).toBeGreaterThan(29.9);
   });
@@ -147,7 +181,12 @@ describe('first sign-in of an owner: enrollment', () => {
     const owner = await staffWithPassword(t, 'owner');
     const web = client(t);
     await login(web, owner);
-    const res = await t.app.inject({ method: 'POST', url: SETUP, payload: {}, cookies: { ias_session: web.cookie! } });
+    const res = await t.app.inject({
+      method: 'POST',
+      url: SETUP,
+      payload: {},
+      cookies: { ias_session: web.cookie! },
+    });
     expect(res.statusCode).toBe(403);
   });
 });
@@ -185,7 +224,10 @@ describe('sign-in with two-step verification', () => {
     // Older step: also refused.
     expect((await other.post(VERIFY, { code: codeForStep(secret, step) })).statusCode).toBe(400);
 
-    const audit = await t.db.select().from(auditLog).where(eq(auditLog.action, 'auth.mfa_verified'));
+    const audit = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, 'auth.mfa_verified'));
     expect(audit[0]!.metadata).toMatchObject({ method: 'totp' });
   });
 
@@ -197,7 +239,10 @@ describe('sign-in with two-step verification', () => {
     const res = await web.post(VERIFY, { recoveryCode: recoveryCodes[3]!.toUpperCase() });
     expect(res.statusCode).toBe(200);
     expect(res.json().who.mfa.recoveryCodesLeft).toBe(9);
-    const audit = await t.db.select().from(auditLog).where(eq(auditLog.action, 'auth.mfa_verified'));
+    const audit = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, 'auth.mfa_verified'));
     expect(audit[0]!.metadata).toMatchObject({ method: 'recovery_code', recoveryCodesLeft: 9 });
 
     const again = client(t);
@@ -222,7 +267,10 @@ describe('sign-in with two-step verification', () => {
     const { recoveryCodes, secret } = await enroll(owner);
     const web = client(t);
     await login(web, owner);
-    const both = await web.post(VERIFY, { code: codeForStep(secret, currentStep()), recoveryCode: recoveryCodes[0] });
+    const both = await web.post(VERIFY, {
+      code: codeForStep(secret, currentStep()),
+      recoveryCode: recoveryCodes[0],
+    });
     expect(both.statusCode).toBe(400);
     expect((await web.post(VERIFY, {})).statusCode).toBe(400);
   });
@@ -243,7 +291,10 @@ describe('sign-in with two-step verification', () => {
     // Locked: even the right password is refused now.
     const again = await client(t).post(LOGIN, { email: owner.email, password: owner.password });
     expect(again.statusCode).toBe(429);
-    const lockouts = await t.db.select().from(auditLog).where(and(eq(auditLog.action, 'auth.lockout'), eq(auditLog.entityId, owner.id)));
+    const lockouts = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'auth.lockout'), eq(auditLog.entityId, owner.id)));
     expect(lockouts[0]!.metadata).toMatchObject({ stage: 'mfa' });
   });
 

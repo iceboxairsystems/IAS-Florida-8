@@ -9,7 +9,13 @@ import type { AppDeps } from '../../context';
 import type { Database, DbOrTx } from '../../db/client';
 import { autopayAttempts, invoices, savedPaymentMethods } from '../../db/schema';
 import { auditSystem } from '../../lib/audit';
-import { getStripe, isStripeConfigured, isStripeError, isStripeTransientError, type Stripe } from '../../lib/stripe';
+import {
+  getStripe,
+  isStripeConfigured,
+  isStripeError,
+  isStripeTransientError,
+  type Stripe,
+} from '../../lib/stripe';
 import {
   cancelIntent,
   ensureStripeCustomer,
@@ -42,10 +48,20 @@ const BATCH_SIZE = 25;
  */
 export async function queueAutopayForInvoice(db: DbOrTx, invoiceId: string): Promise<void> {
   const [invoice] = await db
-    .select({ id: invoices.id, customerId: invoices.customerId, status: invoices.status, totalCents: invoices.totalCents })
+    .select({
+      id: invoices.id,
+      customerId: invoices.customerId,
+      status: invoices.status,
+      totalCents: invoices.totalCents,
+    })
     .from(invoices)
     .where(eq(invoices.id, invoiceId));
-  if (!invoice || (invoice.status !== 'open' && invoice.status !== 'partially_paid') || invoice.totalCents <= 0) return;
+  if (
+    !invoice ||
+    (invoice.status !== 'open' && invoice.status !== 'partially_paid') ||
+    invoice.totalCents <= 0
+  )
+    return;
   const [method] = await db
     .select({ id: savedPaymentMethods.id })
     .from(savedPaymentMethods)
@@ -78,7 +94,10 @@ async function claimDueAttempts(db: Database, now: Date): Promise<AttemptRow[]> 
       .where(
         or(
           and(eq(autopayAttempts.status, 'queued'), lte(autopayAttempts.nextAttemptAt, now)),
-          and(eq(autopayAttempts.status, 'processing'), lt(autopayAttempts.lockedAt, new Date(now.getTime() - STALE_LOCK_MS))),
+          and(
+            eq(autopayAttempts.status, 'processing'),
+            lt(autopayAttempts.lockedAt, new Date(now.getTime() - STALE_LOCK_MS)),
+          ),
         ),
       )
       .orderBy(asc(autopayAttempts.nextAttemptAt))
@@ -98,7 +117,12 @@ async function claimDueAttempts(db: Database, now: Date): Promise<AttemptRow[]> 
   });
 }
 
-async function finish(db: Database, attempt: AttemptRow, status: 'skipped', reason: string): Promise<void> {
+async function finish(
+  db: Database,
+  attempt: AttemptRow,
+  status: 'skipped',
+  reason: string,
+): Promise<void> {
   await db
     .update(autopayAttempts)
     .set({ status, finishedAt: new Date(), lockedAt: null, inFlightKey: null, lastError: reason })
@@ -114,7 +138,12 @@ async function finish(db: Database, attempt: AttemptRow, status: 'skipped', reas
 async function recheckLater(db: Database, attempt: AttemptRow, reason: string): Promise<void> {
   await db
     .update(autopayAttempts)
-    .set({ status: 'queued', nextAttemptAt: new Date(Date.now() + RECHECK_MS), lockedAt: null, lastError: reason })
+    .set({
+      status: 'queued',
+      nextAttemptAt: new Date(Date.now() + RECHECK_MS),
+      lockedAt: null,
+      lastError: reason,
+    })
     .where(eq(autopayAttempts.id, attempt.id));
 }
 
@@ -143,10 +172,12 @@ async function chargeAttempt(deps: AppDeps, stripe: Stripe, attempt: AttemptRow)
 
   const stripeCustomerId = await ensureStripeCustomer(db, stripe, invoice.customerId);
   // A payment screen left open in the app must not be paid on top of this charge.
-  for (const open of await refreshOpenIntents(db, stripe, invoice.id)) await cancelIntent(db, stripe, open);
+  for (const open of await refreshOpenIntents(db, stripe, invoice.id))
+    await cancelIntent(db, stripe, open);
   const balance = await invoiceBalance(db, invoice.id, invoice.totalCents);
   if (balance.payableCents <= 0) {
-    if (balance.processingCents > 0) await recheckLater(db, attempt, 'A bank payment is still clearing');
+    if (balance.processingCents > 0)
+      await recheckLater(db, attempt, 'A bank payment is still clearing');
     else await finish(db, attempt, 'skipped', 'Already paid');
     return false;
   }
@@ -205,7 +236,12 @@ async function chargeAttempt(deps: AppDeps, stripe: Stripe, attempt: AttemptRow)
 
   await db.transaction(async (tx) => {
     const synced = await syncPaymentFromIntent(tx, pi, { method: details });
-    const outcome = pi.status === 'succeeded' ? 'succeeded' : pi.status === 'processing' ? 'processing' : 'failed';
+    const outcome =
+      pi.status === 'succeeded'
+        ? 'succeeded'
+        : pi.status === 'processing'
+          ? 'processing'
+          : 'failed';
     await settleAutopayAttempt(tx, attempt.id, attemptNumber, outcome, {
       paymentId: synced?.payment.id ?? null,
       message: outcome === 'failed' ? 'The payment needs the customer to confirm it' : null,

@@ -91,7 +91,10 @@ export type TeamDeepFreezeSignupInput = z.infer<typeof teamDeepFreezeSignupSchem
 const visitsPerYearSchema = z
   .number()
   .int()
-  .refine((v) => (VISITS_PER_YEAR_OPTIONS as readonly number[]).includes(v), 'Choose 1, 2, 3, 4, 6 or 12 visits a year');
+  .refine(
+    (v) => (VISITS_PER_YEAR_OPTIONS as readonly number[]).includes(v),
+    'Choose 1, 2, 3, 4, 6 or 12 visits a year',
+  );
 
 export const glacierCreateSchema = z
   .object({

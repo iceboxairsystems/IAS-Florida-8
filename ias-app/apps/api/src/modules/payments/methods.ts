@@ -16,7 +16,14 @@ import type { Database, DbOrTx } from '../../db/client';
 import { customers, memberships, savedPaymentMethods } from '../../db/schema';
 import { audit, auditSystem } from '../../lib/audit';
 import { conflict, notFound } from '../../lib/errors';
-import { getPublishableKey, getStripe, isStripeError, isStripeMissing, toFriendlyStripeError, type Stripe } from '../../lib/stripe';
+import {
+  getPublishableKey,
+  getStripe,
+  isStripeError,
+  isStripeMissing,
+  toFriendlyStripeError,
+  type Stripe,
+} from '../../lib/stripe';
 import { ensureStripeCustomer, idOf, methodKind } from './core';
 import { toSavedPaymentMethodDto } from './dto';
 
@@ -38,7 +45,10 @@ export async function createSetupIntent(
         usage: 'off_session',
         payment_method_types: ['card', 'us_bank_account'],
         payment_method_options: {
-          us_bank_account: { verification_method: 'automatic', financial_connections: { permissions: ['payment_method'] } },
+          us_bank_account: {
+            verification_method: 'automatic',
+            financial_connections: { permissions: ['payment_method'] },
+          },
         },
         metadata: { customerId, ...(portalUserId ? { portalUserId } : {}) },
       },
@@ -102,7 +112,10 @@ export async function saveStripePaymentMethod(
     .onConflictDoNothing({ target: savedPaymentMethods.stripePaymentMethodId })
     .returning();
   if (!row) {
-    const [again] = await tx.select().from(savedPaymentMethods).where(eq(savedPaymentMethods.stripePaymentMethodId, pm.id));
+    const [again] = await tx
+      .select()
+      .from(savedPaymentMethods)
+      .where(eq(savedPaymentMethods.stripePaymentMethodId, pm.id));
     return again && again.customerId === customerId ? again : null;
   }
   const entry = {
@@ -117,9 +130,15 @@ export async function saveStripePaymentMethod(
 }
 
 /** Our customer id for a Stripe customer id. */
-export async function customerIdForStripe(db: DbOrTx, stripeCustomerId: string | null): Promise<string | null> {
+export async function customerIdForStripe(
+  db: DbOrTx,
+  stripeCustomerId: string | null,
+): Promise<string | null> {
   if (!stripeCustomerId) return null;
-  const [row] = await db.select({ id: customers.id }).from(customers).where(eq(customers.stripeCustomerId, stripeCustomerId));
+  const [row] = await db
+    .select({ id: customers.id })
+    .from(customers)
+    .where(eq(customers.stripeCustomerId, stripeCustomerId));
   return row?.id ?? null;
 }
 
@@ -141,7 +160,12 @@ export async function markMethodDetached(tx: DbOrTx, stripePaymentMethodId: stri
   const [row] = await tx
     .update(savedPaymentMethods)
     .set({ detachedAt: new Date(), autopayEnabled: false, isDefault: false })
-    .where(and(eq(savedPaymentMethods.stripePaymentMethodId, stripePaymentMethodId), isNull(savedPaymentMethods.detachedAt)))
+    .where(
+      and(
+        eq(savedPaymentMethods.stripePaymentMethodId, stripePaymentMethodId),
+        isNull(savedPaymentMethods.detachedAt),
+      ),
+    )
     .returning();
   if (!row) return;
   await promoteDefault(tx, row.customerId);
@@ -178,18 +202,27 @@ export async function confirmSetupIntent(
     throw notFound('Payment method setup');
   }
   if (intent.status === 'processing') {
-    throw conflict('Your bank is confirming the account. We will add it as soon as it is verified.');
+    throw conflict(
+      'Your bank is confirming the account. We will add it as soon as it is verified.',
+    );
   }
-  if (intent.status === 'requires_action') throw conflict('Please finish verifying your bank account to add it.');
-  if (intent.status !== 'succeeded') throw conflict('The payment method was not saved. Please try again.');
+  if (intent.status === 'requires_action')
+    throw conflict('Please finish verifying your bank account to add it.');
+  if (intent.status !== 'succeeded')
+    throw conflict('The payment method was not saved. Please try again.');
   const pmId = idOf(intent.payment_method);
   if (!pmId) throw conflict('The payment method was not saved. Please try again.');
   try {
-    pm = typeof intent.payment_method === 'object' && intent.payment_method ? intent.payment_method : await stripe.paymentMethods.retrieve(pmId);
+    pm =
+      typeof intent.payment_method === 'object' && intent.payment_method
+        ? intent.payment_method
+        : await stripe.paymentMethods.retrieve(pmId);
   } catch (error) {
     throw toFriendlyStripeError(error);
   }
-  const row = await db.transaction((tx) => saveStripePaymentMethod(tx, customerId, pm!, { request }));
+  const row = await db.transaction((tx) =>
+    saveStripePaymentMethod(tx, customerId, pm!, { request }),
+  );
   if (!row) throw conflict('This type of payment method is not accepted');
   const used = await methodsUsedByMemberships(db, [row.id]);
   return toSavedPaymentMethodDto(row, used.has(row.id));
@@ -211,11 +244,16 @@ async function methodsUsedByMemberships(db: DbOrTx, methodIds: string[]): Promis
   return new Set(rows.map((r) => r.id).filter((id): id is string => id !== null));
 }
 
-export async function listSavedMethods(db: DbOrTx, customerId: string): Promise<SavedPaymentMethodDto[]> {
+export async function listSavedMethods(
+  db: DbOrTx,
+  customerId: string,
+): Promise<SavedPaymentMethodDto[]> {
   const rows = await db
     .select()
     .from(savedPaymentMethods)
-    .where(and(eq(savedPaymentMethods.customerId, customerId), isNull(savedPaymentMethods.detachedAt)))
+    .where(
+      and(eq(savedPaymentMethods.customerId, customerId), isNull(savedPaymentMethods.detachedAt)),
+    )
     .orderBy(desc(savedPaymentMethods.isDefault), desc(savedPaymentMethods.createdAt));
   const used = await methodsUsedByMemberships(
     db,
@@ -224,7 +262,11 @@ export async function listSavedMethods(db: DbOrTx, customerId: string): Promise<
   return rows.map((r) => toSavedPaymentMethodDto(r, used.has(r.id)));
 }
 
-async function activeMethod(db: DbOrTx, customerId: string, methodId: string): Promise<SavedMethodRow> {
+async function activeMethod(
+  db: DbOrTx,
+  customerId: string,
+  methodId: string,
+): Promise<SavedMethodRow> {
   const [row] = await db
     .select()
     .from(savedPaymentMethods)
@@ -243,10 +285,15 @@ async function promoteDefault(tx: DbOrTx, customerId: string): Promise<void> {
   const active = await tx
     .select({ id: savedPaymentMethods.id, isDefault: savedPaymentMethods.isDefault })
     .from(savedPaymentMethods)
-    .where(and(eq(savedPaymentMethods.customerId, customerId), isNull(savedPaymentMethods.detachedAt)))
+    .where(
+      and(eq(savedPaymentMethods.customerId, customerId), isNull(savedPaymentMethods.detachedAt)),
+    )
     .orderBy(desc(savedPaymentMethods.createdAt));
   if (active.length === 0 || active.some((m) => m.isDefault)) return;
-  await tx.update(savedPaymentMethods).set({ isDefault: true }).where(eq(savedPaymentMethods.id, active[0]!.id));
+  await tx
+    .update(savedPaymentMethods)
+    .set({ isDefault: true })
+    .where(eq(savedPaymentMethods.id, active[0]!.id));
 }
 
 /** Removes a saved method (detached in Stripe too). Not allowed while it pays a running membership. */
@@ -260,14 +307,17 @@ export async function removeSavedMethod(
   const method = await activeMethod(db, customerId, methodId);
   const used = await methodsUsedByMemberships(db, [method.id]);
   if (used.has(method.id)) {
-    throw conflict('This payment method pays your Deep Freeze membership. Choose another one for the membership first.');
+    throw conflict(
+      'This payment method pays your Deep Freeze membership. Choose another one for the membership first.',
+    );
   }
   const stripe = getStripe(deps.config);
   try {
     await stripe.paymentMethods.detach(method.stripePaymentMethodId);
   } catch (error) {
     // Already gone or already detached in Stripe: just finish here.
-    if (!isStripeError(error) || (error.statusCode !== 404 && error.statusCode !== 400)) throw toFriendlyStripeError(error);
+    if (!isStripeError(error) || (error.statusCode !== 404 && error.statusCode !== 400))
+      throw toFriendlyStripeError(error);
   }
   await db.transaction(async (tx) => {
     await tx
@@ -301,7 +351,12 @@ export async function setAutopay(
       await tx
         .update(savedPaymentMethods)
         .set({ autopayEnabled: false })
-        .where(and(eq(savedPaymentMethods.customerId, customerId), ne(savedPaymentMethods.id, method.id)));
+        .where(
+          and(
+            eq(savedPaymentMethods.customerId, customerId),
+            ne(savedPaymentMethods.id, method.id),
+          ),
+        );
       await tx
         .update(savedPaymentMethods)
         .set({
@@ -318,7 +373,10 @@ export async function setAutopay(
         metadata: { paymentMethodId: method.id, termsVersion: AUTOPAY_TERMS_VERSION },
       });
     } else {
-      await tx.update(savedPaymentMethods).set({ autopayEnabled: false }).where(eq(savedPaymentMethods.id, method.id));
+      await tx
+        .update(savedPaymentMethods)
+        .set({ autopayEnabled: false })
+        .where(eq(savedPaymentMethods.id, method.id));
       await audit(tx, request, {
         action: 'autopay.disabled',
         entityType: 'customer',
@@ -331,7 +389,11 @@ export async function setAutopay(
 }
 
 /** The customer's method for autopay, if autopay is on. */
-export async function autopayMethodFor(db: DbOrTx, customerId: string, preferredId: string | null): Promise<SavedMethodRow | null> {
+export async function autopayMethodFor(
+  db: DbOrTx,
+  customerId: string,
+  preferredId: string | null,
+): Promise<SavedMethodRow | null> {
   const rows = await db
     .select()
     .from(savedPaymentMethods)
@@ -347,6 +409,9 @@ export async function autopayMethodFor(db: DbOrTx, customerId: string, preferred
 
 /** Whether a customer exists (team routes answer 404 for unknown customers). */
 export async function assertCustomerExists(db: DbOrTx, customerId: string): Promise<void> {
-  const [row] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId));
+  const [row] = await db
+    .select({ id: customers.id })
+    .from(customers)
+    .where(eq(customers.id, customerId));
   if (!row) throw notFound('Customer');
 }

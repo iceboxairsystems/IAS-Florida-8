@@ -54,12 +54,19 @@ function codeHash(hmacKey: string, destination: string, code: string): string {
 }
 
 /** The portal user who can sign in with this phone or email, if any. */
-async function findSignInUser(db: DbOrTx, contact: { phone?: string | undefined; email?: string | undefined }) {
-  const match = contact.phone ? eq(portalUsers.phone, contact.phone) : eq(portalUsers.email, contact.email!);
+async function findSignInUser(
+  db: DbOrTx,
+  contact: { phone?: string | undefined; email?: string | undefined },
+) {
+  const match = contact.phone
+    ? eq(portalUsers.phone, contact.phone)
+    : eq(portalUsers.email, contact.email!);
   const [user] = await db
     .select()
     .from(portalUsers)
-    .where(and(match, isNull(portalUsers.deletedAt), inArray(portalUsers.status, [...SIGN_IN_STATUSES])))
+    .where(
+      and(match, isNull(portalUsers.deletedAt), inArray(portalUsers.status, [...SIGN_IN_STATUSES])),
+    )
     .limit(1);
   return user ?? null;
 }
@@ -71,15 +78,27 @@ async function findSignInUser(db: DbOrTx, contact: { phone?: string | undefined;
 async function issueCode(
   db: DbOrTx,
   ctx: PortalAuthContext,
-  input: { user: PortalUserRow; destination: string; channel: 'sms' | 'email'; purpose: 'portal_login' | 'portal_signup' },
+  input: {
+    user: PortalUserRow;
+    destination: string;
+    channel: 'sms' | 'email';
+    purpose: 'portal_login' | 'portal_signup';
+  },
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     // One request at a time per destination, so the hourly cap holds under parallel requests.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`otp:${input.destination}`}, 0))`);
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`otp:${input.destination}`}, 0))`,
+    );
     const [recent] = await tx
       .select({ n: count() })
       .from(otpCodes)
-      .where(and(eq(otpCodes.destination, input.destination), gt(otpCodes.createdAt, new Date(Date.now() - 60 * 60 * 1000))));
+      .where(
+        and(
+          eq(otpCodes.destination, input.destination),
+          gt(otpCodes.createdAt, new Date(Date.now() - 60 * 60 * 1000)),
+        ),
+      );
     if ((recent?.n ?? 0) >= OTP_MAX_PER_DESTINATION_PER_HOUR) {
       await auditAuth(tx, ctx.request, {
         action: 'portal.code_throttled',
@@ -104,7 +123,10 @@ async function issueCode(
     });
     await notify(tx, {
       key: 'login_code',
-      to: input.channel === 'sms' ? { phone: input.destination, language: input.user.language } : { email: input.destination, language: input.user.language },
+      to:
+        input.channel === 'sms'
+          ? { phone: input.destination, language: input.user.language }
+          : { email: input.destination, language: input.user.language },
       channels: [input.channel],
       vars: { code, minutes: OTP_TTL_MS / 60_000 },
     });
@@ -119,7 +141,10 @@ async function issueCode(
 }
 
 /** POST /auth/portal/request-code. Sends a code only if a portal account can sign in with that contact. */
-export async function requestPortalCode(ctx: PortalAuthContext, contact: { phone?: string | undefined; email?: string | undefined }): Promise<void> {
+export async function requestPortalCode(
+  ctx: PortalAuthContext,
+  contact: { phone?: string | undefined; email?: string | undefined },
+): Promise<void> {
   const { destination, channel } = destinationOf(contact);
   const user = await findSignInUser(ctx.db, contact);
   if (!user) return;
@@ -140,7 +165,10 @@ export interface PortalRegisterInput {
  * the phone or email already has an account, nothing is changed and, like
  * request-code, a sign-in code is sent to that account instead.
  */
-export async function registerPortalUser(ctx: PortalAuthContext, input: PortalRegisterInput): Promise<void> {
+export async function registerPortalUser(
+  ctx: PortalAuthContext,
+  input: PortalRegisterInput,
+): Promise<void> {
   const { db, request } = ctx;
   const { destination, channel } = destinationOf(input);
 
@@ -192,20 +220,28 @@ export async function registerPortalUser(ctx: PortalAuthContext, input: PortalRe
           actor: { type: 'customer', id: user.id },
           entityType: 'portal_user',
           entityId: user.id,
-          metadata: { source: 'client_app', phone: input.phone, userAgent: request.headers['user-agent']?.slice(0, 200) ?? null },
+          metadata: {
+            source: 'client_app',
+            phone: input.phone,
+            userAgent: request.headers['user-agent']?.slice(0, 200) ?? null,
+          },
         });
       }
       return user;
     });
-    if (created) await issueCode(db, ctx, { user: created, destination, channel, purpose: 'portal_signup' });
+    if (created)
+      await issueCode(db, ctx, { user: created, destination, channel, purpose: 'portal_signup' });
     return;
   }
 
   // Someone already uses this phone or email: never update that account from an anonymous request.
   const owner = existing.find(
-    (u) => (input.phone ? u.phone === input.phone : u.email === input.email) && (SIGN_IN_STATUSES as readonly string[]).includes(u.status),
+    (u) =>
+      (input.phone ? u.phone === input.phone : u.email === input.email) &&
+      (SIGN_IN_STATUSES as readonly string[]).includes(u.status),
   );
-  if (owner) await issueCode(db, ctx, { user: owner, destination, channel, purpose: 'portal_login' });
+  if (owner)
+    await issueCode(db, ctx, { user: owner, destination, channel, purpose: 'portal_login' });
   await auditAuth(db, request, {
     action: 'portal.register_existing_contact',
     entityType: 'portal_user',
@@ -230,12 +266,20 @@ export async function verifyPortalCode(
   const [otp] = await db
     .select()
     .from(otpCodes)
-    .where(and(eq(otpCodes.destination, destination), inArray(otpCodes.purpose, ['portal_login', 'portal_signup'])))
+    .where(
+      and(
+        eq(otpCodes.destination, destination),
+        inArray(otpCodes.purpose, ['portal_login', 'portal_signup']),
+      ),
+    )
     .orderBy(desc(otpCodes.createdAt))
     .limit(1);
   const now = new Date();
   if (!otp || otp.consumedAt || otp.expiresAt <= now || otp.attempts >= OTP_MAX_ATTEMPTS) {
-    await auditAuth(db, request, { action: 'portal.login_failed', metadata: { reason: otp ? 'code_unusable' : 'no_code' } });
+    await auditAuth(db, request, {
+      action: 'portal.login_failed',
+      metadata: { reason: otp ? 'code_unusable' : 'no_code' },
+    });
     throw invalidCode();
   }
 
@@ -272,7 +316,11 @@ export async function verifyPortalCode(
     const user = await findSignInUser(tx, input);
     if (!user) throw invalidCode();
     const firstSignIn = user.lastLoginAt === null;
-    const [fresh] = await tx.update(portalUsers).set({ lastLoginAt: new Date() }).where(eq(portalUsers.id, user.id)).returning();
+    const [fresh] = await tx
+      .update(portalUsers)
+      .set({ lastLoginAt: new Date() })
+      .where(eq(portalUsers.id, user.id))
+      .returning();
     if (request.auth) await revokeSession(tx, request.auth.sessionId);
     const session = await createSession(tx, request, { subjectType: 'portal', subjectId: user.id });
     await auditAuth(tx, request, {
@@ -312,10 +360,18 @@ const DELETED_MESSAGES: Record<Language, string> = {
  * every session and push device removed. Business records (jobs, estimates,
  * invoices, payments) belong to the customer record and are kept.
  */
-export async function deletePortalAccount(ctx: PortalAuthContext, auth: PortalAuth): Promise<{ message: string }> {
+export async function deletePortalAccount(
+  ctx: PortalAuthContext,
+  auth: PortalAuth,
+): Promise<{ message: string }> {
   const { db, request } = ctx;
   return db.transaction(async (tx) => {
-    const [user] = await tx.select().from(portalUsers).where(eq(portalUsers.id, auth.portalUser.id)).for('update').limit(1);
+    const [user] = await tx
+      .select()
+      .from(portalUsers)
+      .where(eq(portalUsers.id, auth.portalUser.id))
+      .for('update')
+      .limit(1);
     if (!user || user.deletedAt) throw unauthorized();
     const now = new Date();
     const contacts = [user.phone, user.email].filter((v): v is string => Boolean(v));
@@ -336,7 +392,9 @@ export async function deletePortalAccount(ctx: PortalAuthContext, auth: PortalAu
       })
       .where(eq(portalUsers.id, user.id));
     const sessionsRevoked = await revokeAllSessions(tx, 'portal', user.id);
-    await tx.delete(pushDevices).where(and(eq(pushDevices.subjectType, 'portal'), eq(pushDevices.subjectId, user.id)));
+    await tx
+      .delete(pushDevices)
+      .where(and(eq(pushDevices.subjectType, 'portal'), eq(pushDevices.subjectId, user.id)));
     if (contacts.length) {
       await tx
         .update(otpCodes)

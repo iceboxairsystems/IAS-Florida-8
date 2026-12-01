@@ -65,14 +65,20 @@ export function loadAuthLimits(env: NodeJS.ProcessEnv = process.env): AuthLimits
   const rate: AuthRateLimits = { ...DEFAULT_AUTH_RATE_LIMITS };
   const raw = env.AUTH_RATE_LIMITS?.trim();
   if (raw) {
-    for (const entry of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
+    for (const entry of raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)) {
       const match = /^([A-Za-z]+)=(\d+)\/(\d+)$/.exec(entry);
       if (!match || !Object.hasOwn(DEFAULT_AUTH_RATE_LIMITS, match[1]!)) {
-        throw new Error(`AUTH_RATE_LIMITS: invalid entry "${entry}" (expected name=max/windowSeconds)`);
+        throw new Error(
+          `AUTH_RATE_LIMITS: invalid entry "${entry}" (expected name=max/windowSeconds)`,
+        );
       }
       const max = Number(match[2]);
       const windowSeconds = Number(match[3]);
-      if (max < 1 || windowSeconds < 1) throw new Error(`AUTH_RATE_LIMITS: "${entry}" must be positive`);
+      if (max < 1 || windowSeconds < 1)
+        throw new Error(`AUTH_RATE_LIMITS: "${entry}" must be positive`);
       rate[match[1] as AuthRateLimitName] = { max, windowMs: windowSeconds * 1000 };
     }
   }
@@ -100,7 +106,8 @@ export class UnknownAccountThrottle {
   reserve(key: string, now = Date.now()): boolean {
     let entry = this.entries.get(key);
     if (entry && entry.lockedUntil > now) return false;
-    if (!entry || (entry.lockedUntil !== 0 && entry.lockedUntil <= now)) entry = { count: 0, lockedUntil: 0 };
+    if (!entry || (entry.lockedUntil !== 0 && entry.lockedUntil <= now))
+      entry = { count: 0, lockedUntil: 0 };
     entry.count += 1;
     if (entry.count >= LOCKOUT_THRESHOLD) {
       entry.lockedUntil = now + LOCKOUT_MS;

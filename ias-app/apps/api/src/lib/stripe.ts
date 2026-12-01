@@ -53,7 +53,8 @@ export function getStripe(config: AppConfig): Stripe {
 
 /** Publishable key the apps need to confirm payments with Stripe.js. */
 export function getPublishableKey(config: AppConfig): string {
-  if (!config.STRIPE_SECRET_KEY || !config.STRIPE_PUBLISHABLE_KEY) throw serviceUnavailable(PAYMENTS_UNAVAILABLE_MESSAGE);
+  if (!config.STRIPE_SECRET_KEY || !config.STRIPE_PUBLISHABLE_KEY)
+    throw serviceUnavailable(PAYMENTS_UNAVAILABLE_MESSAGE);
   return config.STRIPE_PUBLISHABLE_KEY;
 }
 
@@ -66,7 +67,11 @@ export function getWebhookSecret(config: AppConfig): string {
  * Verifies the `Stripe-Signature` header against the raw request body and
  * returns the event. Throws a 400 when the signature is missing or wrong.
  */
-export function constructWebhookEvent(rawBody: Buffer, signature: string | undefined, secret: string): Stripe.Event {
+export function constructWebhookEvent(
+  rawBody: Buffer,
+  signature: string | undefined,
+  secret: string,
+): Stripe.Event {
   if (!signature) throw badRequest('Missing Stripe signature');
   try {
     return Stripe.webhooks.constructEvent(rawBody, signature, secret);
@@ -102,11 +107,20 @@ export function isStripeTransientError(error: unknown): boolean {
  * Turns a Stripe SDK error into an error that is safe to show to the user.
  * Unknown errors are returned unchanged (they become a generic 500 and are logged).
  */
-export function toFriendlyStripeError(error: unknown, fallback = 'The payment could not be processed'): unknown {
+export function toFriendlyStripeError(
+  error: unknown,
+  fallback = 'The payment could not be processed',
+): unknown {
   if (error instanceof AppError) return error;
   if (isStripeCardError(error)) return paymentFailed(error.message || fallback);
-  if (isStripeTransientError(error)) return serviceUnavailable('Our payment provider is not responding. Please try again in a moment.');
-  if (error instanceof Stripe.errors.StripeAuthenticationError || error instanceof Stripe.errors.StripePermissionError) {
+  if (isStripeTransientError(error))
+    return serviceUnavailable(
+      'Our payment provider is not responding. Please try again in a moment.',
+    );
+  if (
+    error instanceof Stripe.errors.StripeAuthenticationError ||
+    error instanceof Stripe.errors.StripePermissionError
+  ) {
     return serviceUnavailable(PAYMENTS_UNAVAILABLE_MESSAGE);
   }
   if (isStripeError(error)) return badRequest(fallback);

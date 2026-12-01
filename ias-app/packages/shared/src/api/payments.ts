@@ -98,7 +98,12 @@ export type RefundInput = z.infer<typeof refundSchema>;
 
 /** After stripe.confirmSetup() in the app: save the new card/bank without waiting for the webhook. */
 export const confirmSetupSchema = z
-  .object({ setupIntentId: z.string().regex(/^seti_[A-Za-z0-9]+$/, 'Invalid setup id').max(100) })
+  .object({
+    setupIntentId: z
+      .string()
+      .regex(/^seti_[A-Za-z0-9]+$/, 'Invalid setup id')
+      .max(100),
+  })
   .strict();
 export type ConfirmSetupInput = z.infer<typeof confirmSetupSchema>;
 
@@ -112,13 +117,19 @@ export const autopaySchema = z
   .strict()
   .superRefine((value, ctx) => {
     if (value.enabled && value.acceptTerms !== true) {
-      ctx.addIssue({ code: 'custom', path: ['acceptTerms'], message: 'Please accept the autopay authorization' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['acceptTerms'],
+        message: 'Please accept the autopay authorization',
+      });
     }
   });
 export type AutopayInput = z.infer<typeof autopaySchema>;
 
 /** Office can only turn autopay off for a customer (turning it on needs the customer's own authorization). */
-export const teamAutopaySchema = z.object({ paymentMethodId: idSchema, enabled: z.literal(false) }).strict();
+export const teamAutopaySchema = z
+  .object({ paymentMethodId: idSchema, enabled: z.literal(false) })
+  .strict();
 export type TeamAutopayInput = z.infer<typeof teamAutopaySchema>;
 
 export const paymentListQuerySchema = pageQuerySchema.extend({

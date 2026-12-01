@@ -18,13 +18,42 @@ describe('purgeExpiredAuthRecords', () => {
     const staff = await t.staff('technician');
     await t.db.insert(sessions).values([
       { tokenHash: 'old-expired', subjectType: 'staff', subjectId: staff.id, expiresAt: ago(31) },
-      { tokenHash: 'old-revoked', subjectType: 'staff', subjectId: staff.id, expiresAt: ago(-5), revokedAt: ago(40) },
-      { tokenHash: 'long-idle', subjectType: 'portal', subjectId: staff.id, expiresAt: ago(-90), lastSeenAt: ago(91) },
-      { tokenHash: 'recently-revoked', subjectType: 'staff', subjectId: staff.id, expiresAt: ago(-5), revokedAt: ago(2) },
+      {
+        tokenHash: 'old-revoked',
+        subjectType: 'staff',
+        subjectId: staff.id,
+        expiresAt: ago(-5),
+        revokedAt: ago(40),
+      },
+      {
+        tokenHash: 'long-idle',
+        subjectType: 'portal',
+        subjectId: staff.id,
+        expiresAt: ago(-90),
+        lastSeenAt: ago(91),
+      },
+      {
+        tokenHash: 'recently-revoked',
+        subjectType: 'staff',
+        subjectId: staff.id,
+        expiresAt: ago(-5),
+        revokedAt: ago(2),
+      },
     ]);
     await t.db.insert(otpCodes).values([
-      { purpose: 'portal_login', destination: '+13055550101', codeHash: 'a', expiresAt: ago(2), createdAt: ago(2) },
-      { purpose: 'portal_login', destination: '+13055550101', codeHash: 'b', expiresAt: ago(-0.01) },
+      {
+        purpose: 'portal_login',
+        destination: '+13055550101',
+        codeHash: 'a',
+        expiresAt: ago(2),
+        createdAt: ago(2),
+      },
+      {
+        purpose: 'portal_login',
+        destination: '+13055550101',
+        codeHash: 'b',
+        expiresAt: ago(-0.01),
+      },
     ]);
     await t.db.insert(actionTokens).values([
       { tokenHash: 'x1', purpose: 'staff_invite', staffUserId: staff.id, expiresAt: ago(31) },

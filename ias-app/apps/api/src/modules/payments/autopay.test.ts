@@ -4,13 +4,14 @@ import { setupTestApp, type TestContext } from '../../../test/helpers';
 import { autopayAttempts, invoices, payments } from '../../db/schema';
 import { Stripe, setStripeForTests } from '../../lib/stripe';
 import { notify } from '../notifications/service';
+import type * as NotificationsService from '../notifications/service';
 import { AUTOPAY_FIRST_ATTEMPT_DELAY_MS } from './autopay';
 import { onInvoiceIssued, processAutopayQueue } from './service';
 import { FakeStripe } from './testing/fake-stripe';
 import { createInvoice, deliverWebhook, saveMethod, STRIPE_TEST_ENV } from './testing/fixtures';
 
 vi.mock('../notifications/service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../notifications/service')>();
+  const actual = await importOriginal<typeof NotificationsService>();
   return { ...actual, notify: vi.fn(actual.notify) };
 });
 
@@ -35,12 +36,18 @@ afterAll(async () => {
 const notifiedKeys = () => vi.mocked(notify).mock.calls.map((c) => c[1].key);
 
 async function attemptFor(invoiceId: string) {
-  const [row] = await t.db.select().from(autopayAttempts).where(eq(autopayAttempts.invoiceId, invoiceId));
+  const [row] = await t.db
+    .select()
+    .from(autopayAttempts)
+    .where(eq(autopayAttempts.invoiceId, invoiceId));
   return row;
 }
 
 async function makeDue(invoiceId: string) {
-  await t.db.update(autopayAttempts).set({ nextAttemptAt: new Date(Date.now() - 1000) }).where(eq(autopayAttempts.invoiceId, invoiceId));
+  await t.db
+    .update(autopayAttempts)
+    .set({ nextAttemptAt: new Date(Date.now() - 1000) })
+    .where(eq(autopayAttempts.invoiceId, invoiceId));
 }
 
 async function invoiceState(id: string) {
@@ -51,8 +58,14 @@ async function invoiceState(id: string) {
 /** A customer with autopay on and an issued invoice queued for autopay, due now. */
 async function queued(options: { type?: 'card' | 'us_bank_account'; totalCents?: number } = {}) {
   const customer = await t.customer();
-  const method = await saveMethod(t.db, fake, customer.id, { autopay: true, type: options.type ?? 'card' });
-  const invoice = await createInvoice(t.db, { customerId: customer.id, totalCents: options.totalCents ?? 15000 });
+  const method = await saveMethod(t.db, fake, customer.id, {
+    autopay: true,
+    type: options.type ?? 'card',
+  });
+  const invoice = await createInvoice(t.db, {
+    customerId: customer.id,
+    totalCents: options.totalCents ?? 15000,
+  });
   await onInvoiceIssued(t.db, invoice.id);
   await makeDue(invoice.id);
   return { customer, method, invoice };
@@ -68,8 +81,14 @@ describe('onInvoiceIssued', () => {
     await onInvoiceIssued(t.db, invoice.id);
     const rows = await t.db.select().from(autopayAttempts);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ status: 'queued', savedPaymentMethodId: method.id, attempts: 0 });
-    expect(rows[0]!.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(before + AUTOPAY_FIRST_ATTEMPT_DELAY_MS - 1000);
+    expect(rows[0]).toMatchObject({
+      status: 'queued',
+      savedPaymentMethodId: method.id,
+      attempts: 0,
+    });
+    expect(rows[0]!.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(
+      before + AUTOPAY_FIRST_ATTEMPT_DELAY_MS - 1000,
+    );
     expect(fake.calls).toHaveLength(0);
   });
 
@@ -136,7 +155,11 @@ describe('processAutopayQueue', () => {
       const before = Date.now();
       await processAutopayQueue(t.app.deps);
       const attempt = await attemptFor(invoice.id);
-      expect(attempt).toMatchObject({ status: 'queued', attempts: i, lastError: 'Your card was declined.' });
+      expect(attempt).toMatchObject({
+        status: 'queued',
+        attempts: i,
+        lastError: 'Your card was declined.',
+      });
       delays.push(Math.round((attempt!.nextAttemptAt.getTime() - before) / DAY_MS));
       await makeDue(invoice.id);
     }
@@ -172,8 +195,14 @@ describe('processAutopayQueue', () => {
       payload: { paymentMethodId: off.method.id, enabled: false },
     });
     await processAutopayQueue(t.app.deps);
-    expect(await attemptFor(paid.invoice.id)).toMatchObject({ status: 'skipped', lastError: 'Already paid' });
-    expect(await attemptFor(off.invoice.id)).toMatchObject({ status: 'skipped', lastError: 'Autopay was turned off' });
+    expect(await attemptFor(paid.invoice.id)).toMatchObject({
+      status: 'skipped',
+      lastError: 'Already paid',
+    });
+    expect(await attemptFor(off.invoice.id)).toMatchObject({
+      status: 'skipped',
+      lastError: 'Autopay was turned off',
+    });
     expect(fake.callsTo('paymentIntents.create')).toHaveLength(0);
   });
 
@@ -196,20 +225,33 @@ describe('processAutopayQueue', () => {
     await processAutopayQueue(t.app.deps);
     expect(await attemptFor(clears.invoice.id)).toMatchObject({ status: 'awaiting_payment' });
     const pi = fake.lastIntent();
-    await deliverWebhook(t.app, fake.event('payment_intent.succeeded', fake.setIntent(pi.id, { status: 'succeeded' })));
+    await deliverWebhook(
+      t.app,
+      fake.event('payment_intent.succeeded', fake.setIntent(pi.id, { status: 'succeeded' })),
+    );
     expect(await attemptFor(clears.invoice.id)).toMatchObject({ status: 'succeeded' });
-    expect(await invoiceState(clears.invoice.id)).toEqual({ status: 'paid', amountPaidCents: 15000 });
+    expect(await invoiceState(clears.invoice.id)).toEqual({
+      status: 'paid',
+      amountPaidCents: 15000,
+    });
 
     const bounces = await queued({ type: 'us_bank_account' });
     await processAutopayQueue(t.app.deps);
     const bounced = fake.setIntent(fake.lastIntent().id, {
       status: 'requires_payment_method',
-      last_payment_error: { type: 'card_error', message: 'Insufficient funds' } as Stripe.PaymentIntent.LastPaymentError,
+      last_payment_error: {
+        type: 'card_error',
+        message: 'Insufficient funds',
+      } as Stripe.PaymentIntent.LastPaymentError,
     });
     vi.mocked(notify).mockClear();
     await deliverWebhook(t.app, fake.event('payment_intent.payment_failed', bounced));
     const attempt = await attemptFor(bounces.invoice.id);
-    expect(attempt).toMatchObject({ status: 'queued', attempts: 1, lastError: 'Insufficient funds' });
+    expect(attempt).toMatchObject({
+      status: 'queued',
+      attempts: 1,
+      lastError: 'Insufficient funds',
+    });
     expect(notifiedKeys()).toEqual([]);
   });
 

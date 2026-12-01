@@ -5,7 +5,14 @@ import type { NotifyInput } from '../notifications/service';
 import { auditLog, sessions, staffUsers } from '../../db/schema';
 import { sha256Hex } from '../../lib/crypto';
 import { setupTestApp, type TestContext } from '../../../test/helpers';
-import { client, errorShape, nextIp, staffRow, staffWithPassword, STRONG_PASSWORD } from './test-support';
+import {
+  client,
+  errorShape,
+  nextIp,
+  staffRow,
+  staffWithPassword,
+  STRONG_PASSWORD,
+} from './test-support';
 
 const outbox = vi.hoisted(() => [] as NotifyInput[]);
 vi.mock('../notifications/service', async (importOriginal) => ({
@@ -37,7 +44,12 @@ describe('POST /auth/staff/login', () => {
     const body = res.json();
     expect(body.token).toBeUndefined();
     expect(body.next).toBe('done');
-    expect(body.who).toMatchObject({ kind: 'staff', id: tech.id, role: 'technician', mfa: { required: false, enabled: false, pending: false } });
+    expect(body.who).toMatchObject({
+      kind: 'staff',
+      id: tech.id,
+      role: 'technician',
+      mfa: { required: false, enabled: false, pending: false },
+    });
     expect(body.who.permissions).toContain('jobs.work');
     expect(JSON.stringify(body)).not.toContain('passwordHash');
 
@@ -48,8 +60,17 @@ describe('POST /auth/staff/login', () => {
     expect(cookie.secure).toBeFalsy(); // COOKIE_SECURE is false outside production
     expect(cookie.value.length).toBeGreaterThanOrEqual(43);
     // Only the hash is stored.
-    const [row] = await t.db.select().from(sessions).where(eq(sessions.tokenHash, sha256Hex(cookie.value)));
-    expect(row).toMatchObject({ subjectType: 'staff', subjectId: tech.id, mfaPending: false, platform: 'web', ip: web.ip });
+    const [row] = await t.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.tokenHash, sha256Hex(cookie.value)));
+    expect(row).toMatchObject({
+      subjectType: 'staff',
+      subjectId: tech.id,
+      mfaPending: false,
+      platform: 'web',
+      ip: web.ip,
+    });
     const stored = await t.db.select().from(sessions);
     expect(JSON.stringify(stored)).not.toContain(cookie.value);
     // Web session: absolute 7 days.
@@ -76,16 +97,22 @@ describe('POST /auth/staff/login', () => {
     const me = await ios.get('/api/v1/team/me');
     expect(me.statusCode).toBe(200);
     expect(me.json().id).toBe(tech.id);
-    const [row] = await t.db.select().from(sessions).where(eq(sessions.tokenHash, sha256Hex(token)));
+    const [row] = await t.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.tokenHash, sha256Hex(token)));
     expect(row!.platform).toBe('ios');
   });
 
   it('never hands a token to a browser page that claims to be the native app', async () => {
     const tech = await staffWithPassword(t, 'technician');
-    const res = await client(t, { platform: 'android', origin: 'http://localhost:5174' }).post(LOGIN, {
-      email: tech.email,
-      password: tech.password,
-    });
+    const res = await client(t, { platform: 'android', origin: 'http://localhost:5174' }).post(
+      LOGIN,
+      {
+        email: tech.email,
+        password: tech.password,
+      },
+    );
     expect(res.statusCode).toBe(200);
     expect(res.json().token).toBeUndefined();
     expect(res.cookies.find((c) => c.name === 'ias_session')).toBeDefined();
@@ -97,7 +124,10 @@ describe('POST /auth/staff/login', () => {
       const web = client(t);
       const res = await web.post(LOGIN, { email: person.email, password: person.password });
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toMatchObject({ next: 'mfa_setup', who: { mfa: { required: true, enabled: false, pending: true } } });
+      expect(res.json()).toMatchObject({
+        next: 'mfa_setup',
+        who: { mfa: { required: true, enabled: false, pending: true } },
+      });
       const minutes = (new Date(res.json().expiresAt).getTime() - Date.now()) / 60_000;
       expect(minutes).toBeLessThanOrEqual(15);
       expect(minutes).toBeGreaterThan(14);
@@ -117,12 +147,18 @@ describe('POST /auth/staff/login', () => {
     const inactive = await staffWithPassword(t, 'technician', { active: false });
     const responses = [
       await client(t).post(LOGIN, { email: tech.email, password: 'wrong password 123' }),
-      await client(t).post(LOGIN, { email: 'nobody@iasflorida.com', password: 'wrong password 123' }),
+      await client(t).post(LOGIN, {
+        email: 'nobody@iasflorida.com',
+        password: 'wrong password 123',
+      }),
       await client(t).post(LOGIN, { email: invited.email, password: 'wrong password 123' }),
       await client(t).post(LOGIN, { email: inactive.email, password: inactive.password }),
     ];
     const shapes = responses.map(errorShape);
-    expect(shapes[0]).toEqual({ status: 401, body: { error: { code: 'unauthorized', message: 'Email or password is incorrect' } } });
+    expect(shapes[0]).toEqual({
+      status: 401,
+      body: { error: { code: 'unauthorized', message: 'Email or password is incorrect' } },
+    });
     for (const shape of shapes) expect(shape).toEqual(shapes[0]);
     for (const res of responses) expect(res.cookies).toHaveLength(0);
   });
@@ -159,11 +195,17 @@ describe('POST /auth/staff/login', () => {
     expect(locked.json().error.message).toMatch(/15 minutes/);
     const row = await staffRow(t, tech.id);
     expect(row.lockedUntil!.getTime() - Date.now()).toBeGreaterThan(14 * 60_000);
-    const audits = await t.db.select().from(auditLog).where(and(eq(auditLog.action, 'auth.lockout'), eq(auditLog.entityId, tech.id)));
+    const audits = await t.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'auth.lockout'), eq(auditLog.entityId, tech.id)));
     expect(audits).toHaveLength(1);
 
     // When the lock expires the right password works and the counter starts over.
-    await t.db.update(staffUsers).set({ lockedUntil: new Date(Date.now() - 1000) }).where(eq(staffUsers.id, tech.id));
+    await t.db
+      .update(staffUsers)
+      .set({ lockedUntil: new Date(Date.now() - 1000) })
+      .where(eq(staffUsers.id, tech.id));
     const ok = await client(t).post(LOGIN, { email: tech.email, password: tech.password });
     expect(ok.statusCode).toBe(200);
     expect(await staffRow(t, tech.id)).toMatchObject({ failedLoginCount: 0, lockedUntil: null });
@@ -172,7 +214,9 @@ describe('POST /auth/staff/login', () => {
   it('counts parallel guesses: no more than 5 are checked before the lock', async () => {
     const tech = await staffWithPassword(t, 'technician');
     const results = await Promise.all(
-      Array.from({ length: 8 }, (_, i) => client(t).post(LOGIN, { email: tech.email, password: `parallel guess ${i}` })),
+      Array.from({ length: 8 }, (_, i) =>
+        client(t).post(LOGIN, { email: tech.email, password: `parallel guess ${i}` }),
+      ),
     );
     const statuses = results.map((r) => r.statusCode).sort();
     expect(statuses.filter((s) => s === 401)).toHaveLength(5);
@@ -184,8 +228,17 @@ describe('POST /auth/staff/login', () => {
     const real: unknown[] = [];
     const fake: unknown[] = [];
     for (let i = 0; i < 6; i++) {
-      real.push(errorShape(await client(t).post(LOGIN, { email: tech.email, password: `nope nope ${i}` })));
-      fake.push(errorShape(await client(t).post(LOGIN, { email: 'ghost@iasflorida.com', password: `nope nope ${i}` })));
+      real.push(
+        errorShape(await client(t).post(LOGIN, { email: tech.email, password: `nope nope ${i}` })),
+      );
+      fake.push(
+        errorShape(
+          await client(t).post(LOGIN, {
+            email: 'ghost@iasflorida.com',
+            password: `nope nope ${i}`,
+          }),
+        ),
+      );
     }
     expect(fake).toEqual(real);
     expect((real[5] as { status: number }).status).toBe(429);
@@ -205,7 +258,9 @@ describe('POST /auth/staff/login', () => {
     const res = await client(t).post(LOGIN, { email: 'not-an-email', password: '' });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.code).toBe('validation_failed');
-    expect(Object.keys(res.json().error.fields)).toEqual(expect.arrayContaining(['email', 'password']));
+    expect(Object.keys(res.json().error.fields)).toEqual(
+      expect.arrayContaining(['email', 'password']),
+    );
   });
 
   it('refuses requests without the app header or from another site (login CSRF)', async () => {
@@ -217,7 +272,10 @@ describe('POST /auth/staff/login', () => {
       remoteAddress: nextIp(),
     });
     expect(noHeader.statusCode).toBe(403);
-    const evil = await client(t, { origin: 'https://evil.example' }).post(LOGIN, { email: tech.email, password: tech.password });
+    const evil = await client(t, { origin: 'https://evil.example' }).post(LOGIN, {
+      email: tech.email,
+      password: tech.password,
+    });
     expect(evil.statusCode).toBe(403);
     expect(evil.cookies).toHaveLength(0);
   });
@@ -230,7 +288,10 @@ describe('POST /auth/staff/login', () => {
     const first = web.cookie!;
     await web.post(LOGIN, { email: b.email, password: b.password });
     expect(web.cookie).not.toBe(first);
-    const [old] = await t.db.select().from(sessions).where(eq(sessions.tokenHash, sha256Hex(first)));
+    const [old] = await t.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.tokenHash, sha256Hex(first)));
     expect(old!.revokedAt).not.toBeNull();
   });
 
@@ -278,7 +339,11 @@ describe('sessions', () => {
     expect((await staffRow(t, tech.id)).name).not.toBe('Hacked Name');
 
     // Reads are fine, and so are writes with the header from an allowed origin.
-    const read = await t.app.inject({ method: 'GET', url: '/api/v1/team/me', cookies: { ias_session: cookie } });
+    const read = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/team/me',
+      cookies: { ias_session: cookie },
+    });
     expect(read.statusCode).toBe(200);
     const write = await t.app.inject({
       method: 'PATCH',
@@ -311,7 +376,11 @@ describe('sessions', () => {
     const out = await web.post('/api/v1/auth/logout');
     expect(out.statusCode).toBe(204);
     expect(web.cookie).toBeUndefined();
-    const after = await t.app.inject({ method: 'GET', url: '/api/v1/auth/me', cookies: { ias_session: cookie } });
+    const after = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/me',
+      cookies: { ias_session: cookie },
+    });
     expect(after.statusCode).toBe(401);
     // Logging out without a session is harmless.
     expect((await client(t).post('/api/v1/auth/logout')).statusCode).toBe(204);
@@ -343,7 +412,11 @@ describe('sessions', () => {
     const res = await t.app.inject({ method: 'GET', url: '/api/v1/auth/me' });
     expect(res.statusCode).toBe(401);
     expect(res.json().error.code).toBe('unauthorized');
-    const garbage = await t.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: { authorization: `Bearer ${'x'.repeat(43)}` } });
+    const garbage = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/me',
+      headers: { authorization: `Bearer ${'x'.repeat(43)}` },
+    });
     expect(garbage.statusCode).toBe(401);
   });
 
@@ -381,27 +454,44 @@ describe('production-like config', () => {
   beforeAll(async () => {
     prod = await setupTestApp({
       COOKIE_SECURE: 'true',
-      CORS_ORIGINS: 'https://team.iasflorida.com,https://app.iasflorida.com,capacitor://localhost,https://localhost',
+      CORS_ORIGINS:
+        'https://team.iasflorida.com,https://app.iasflorida.com,capacitor://localhost,https://localhost',
     });
   });
   afterAll(async () => prod.close());
 
   it('sets the Secure flag when COOKIE_SECURE is on', async () => {
-    const tech = await staffWithPassword(prod, 'technician', { email: 'secure-tech@test.iasflorida.com' });
-    const res = await client(prod, { origin: 'https://team.iasflorida.com' }).post(LOGIN, { email: tech.email, password: tech.password });
+    const tech = await staffWithPassword(prod, 'technician', {
+      email: 'secure-tech@test.iasflorida.com',
+    });
+    const res = await client(prod, { origin: 'https://team.iasflorida.com' }).post(LOGIN, {
+      email: tech.email,
+      password: tech.password,
+    });
     expect(res.statusCode).toBe(200);
     expect(res.cookies.find((c) => c.name === 'ias_session')!.secure).toBe(true);
   });
 
   it('gives a token to the Capacitor apps (iOS and Android origins) but not to the web app origin', async () => {
-    const tech = await staffWithPassword(prod, 'technician', { email: 'native-tech@test.iasflorida.com' });
-    const ios = await client(prod, { platform: 'ios', origin: 'capacitor://localhost' }).post(LOGIN, { email: tech.email, password: tech.password });
+    const tech = await staffWithPassword(prod, 'technician', {
+      email: 'native-tech@test.iasflorida.com',
+    });
+    const ios = await client(prod, { platform: 'ios', origin: 'capacitor://localhost' }).post(
+      LOGIN,
+      { email: tech.email, password: tech.password },
+    );
     expect(ios.statusCode).toBe(200);
     expect(ios.json().token).toBeTruthy();
     expect(ios.cookies).toHaveLength(0);
-    const android = await client(prod, { platform: 'android', origin: 'https://localhost' }).post(LOGIN, { email: tech.email, password: tech.password });
+    const android = await client(prod, { platform: 'android', origin: 'https://localhost' }).post(
+      LOGIN,
+      { email: tech.email, password: tech.password },
+    );
     expect(android.json().token).toBeTruthy();
-    const web = await client(prod, { platform: 'ios', origin: 'https://team.iasflorida.com' }).post(LOGIN, { email: tech.email, password: tech.password });
+    const web = await client(prod, { platform: 'ios', origin: 'https://team.iasflorida.com' }).post(
+      LOGIN,
+      { email: tech.email, password: tech.password },
+    );
     expect(web.statusCode).toBe(200);
     expect(web.json().token).toBeUndefined();
   });
@@ -410,7 +500,10 @@ describe('production-like config', () => {
 describe('response headers', () => {
   it('marks auth responses as not cacheable', async () => {
     const tech = await staffWithPassword(t, 'technician');
-    const res = await client(t, { platform: 'ios' }).post(LOGIN, { email: tech.email, password: tech.password });
+    const res = await client(t, { platform: 'ios' }).post(LOGIN, {
+      email: tech.email,
+      password: tech.password,
+    });
     expect(res.headers['cache-control']).toBe('no-store');
     const err = await client(t).post(LOGIN, { email: 'x@y.com', password: 'nope nope nope' });
     expect(err.headers['cache-control']).toBe('no-store');

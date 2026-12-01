@@ -21,7 +21,13 @@ import type { Database, DbOrTx } from '../../db/client';
 import { invoices, payments, savedPaymentMethods } from '../../db/schema';
 import { audit, auditSystem } from '../../lib/audit';
 import { badRequest, conflict, notFound } from '../../lib/errors';
-import { getPublishableKey, getStripe, isStripeConfigured, toFriendlyStripeError, type Stripe } from '../../lib/stripe';
+import {
+  getPublishableKey,
+  getStripe,
+  isStripeConfigured,
+  toFriendlyStripeError,
+  type Stripe,
+} from '../../lib/stripe';
 import { recalculateInvoicePaymentStatus } from '../invoices/service';
 import {
   assertPayable,
@@ -48,6 +54,9 @@ export interface CreateIntentInput {
   invoice: InvoiceForPayment;
   channel: 'portal' | 'team';
   savedPaymentMethodId?: string | undefined;
+  /** Who is paying: the portal user (customer app) or the staff member collecting on site. */
+  portalUserId?: string | null;
+  staffId?: string | null;
 }
 
 /**
@@ -55,7 +64,10 @@ export interface CreateIntentInput {
  * of the same channel when the amount still matches; intents created for an
  * older balance are canceled so the customer can never pay twice.
  */
-export async function createInvoicePaymentIntent(deps: AppDeps, input: CreateIntentInput): Promise<PaymentIntentResponse> {
+export async function createInvoicePaymentIntent(
+  deps: AppDeps,
+  input: CreateIntentInput,
+): Promise<PaymentIntentResponse> {
   const { db, config } = deps;
   const stripe = getStripe(config);
   const publishableKey = getPublishableKey(config);
@@ -75,9 +87,15 @@ export async function createInvoicePaymentIntent(deps: AppDeps, input: CreateInt
         ),
       );
     if (!saved || saved.detachedAt) throw notFound('Payment method');
-    if (!methodTypes.includes(saved.type)) throw badRequest('This payment method cannot be used here');
+    if (!methodTypes.includes(saved.type))
+      throw badRequest('This payment method cannot be used here');
     savedStripeId = saved.stripePaymentMethodId;
   }
+
+  const payer = {
+    paidByPortalUserId: input.portalUserId ?? null,
+    receivedById: input.staffId ?? null,
+  };
 
   try {
     const stripeCustomerId = await ensureStripeCustomer(db, stripe, invoice.customerId);
@@ -96,7 +114,9 @@ export async function createInvoicePaymentIntent(deps: AppDeps, input: CreateInt
     for (const o of open) if (o !== reusable) await cancelIntent(db, stripe, o);
     if (balance.payableCents <= 0) {
       throw conflict(
-        balance.processingCents > 0 ? 'A payment for this invoice is already being processed' : 'This invoice is already paid',
+        balance.processingCents > 0
+          ? 'A payment for this invoice is already being processed'
+          : 'This invoice is already paid',
       );
     }
 
@@ -107,24 +127,35 @@ export async function createInvoicePaymentIntent(deps: AppDeps, input: CreateInt
       }
       await db
         .update(payments)
-        .set({ status: 'pending', failureMessage: null, amountCents: pi.amount })
+        .set({ status: 'pending', failureMessage: null, amountCents: pi.amount, ...payer })
         .where(eq(payments.id, reusable.row.id));
       return intentResponse(reusable.row.id, pi, publishableKey);
     }
 
-    const [{ n } = { n: 0 }] = await db.select({ n: count() }).from(payments).where(eq(payments.invoiceId, invoice.id));
+    const [{ n } = { n: 0 }] = await db
+      .select({ n: count() })
+      .from(payments)
+      .where(eq(payments.invoiceId, invoice.id));
     const params: Stripe.PaymentIntentCreateParams = {
       amount: balance.payableCents,
       currency: 'usd',
       customer: stripeCustomerId,
       payment_method_types: methodTypes,
       description: `Invoice INV-${invoice.number}`,
-      metadata: { invoiceId: invoice.id, customerId: invoice.customerId, channel, invoiceNumber: String(invoice.number) },
+      metadata: {
+        invoiceId: invoice.id,
+        customerId: invoice.customerId,
+        channel,
+        invoiceNumber: String(invoice.number),
+      },
       ...(savedStripeId ? { payment_method: savedStripeId } : {}),
       ...(channel === 'portal'
         ? {
             payment_method_options: {
-              us_bank_account: { verification_method: 'automatic', financial_connections: { permissions: ['payment_method'] } },
+              us_bank_account: {
+                verification_method: 'automatic',
+                financial_connections: { permissions: ['payment_method'] },
+              },
             },
           }
         : {}),
@@ -142,12 +173,18 @@ export async function createInvoicePaymentIntent(deps: AppDeps, input: CreateInt
         status: 'pending',
         amountCents: pi.amount,
         stripePaymentIntentId: pi.id,
+        ...payer,
       })
       .onConflictDoNothing({ target: payments.stripePaymentIntentId })
       .returning({ id: payments.id });
     const paymentId =
       inserted?.id ??
-      (await db.select({ id: payments.id }).from(payments).where(eq(payments.stripePaymentIntentId, pi.id)))[0]?.id;
+      (
+        await db
+          .select({ id: payments.id })
+          .from(payments)
+          .where(eq(payments.stripePaymentIntentId, pi.id))
+      )[0]?.id;
     if (!paymentId) throw new Error('Payment row missing after insert');
     return intentResponse(paymentId, pi, publishableKey);
   } catch (error) {
@@ -155,7 +192,11 @@ export async function createInvoicePaymentIntent(deps: AppDeps, input: CreateInt
   }
 }
 
-function intentResponse(paymentId: string, pi: Stripe.PaymentIntent, publishableKey: string): PaymentIntentResponse {
+function intentResponse(
+  paymentId: string,
+  pi: Stripe.PaymentIntent,
+  publishableKey: string,
+): PaymentIntentResponse {
   if (!pi.client_secret) throw new Error('PaymentIntent without client secret');
   return {
     paymentId,
@@ -275,15 +316,26 @@ export async function refundPayment(
       entityId: payment.id,
       metadata: { amountCents: amount, refundId: refund.id, reason: input.reason ?? null },
     });
-    const status = refund.status === 'succeeded' ? 'succeeded' : refund.status === 'failed' || refund.status === 'canceled' ? 'failed' : 'pending';
-    return { payment: toTeamPaymentDto(payment, invoiceNumber), refund: { amountCents: amount, status } };
+    const status =
+      refund.status === 'succeeded'
+        ? 'succeeded'
+        : refund.status === 'failed' || refund.status === 'canceled'
+          ? 'failed'
+          : 'pending';
+    return {
+      payment: toTeamPaymentDto(payment, invoiceNumber),
+      refund: { amountCents: amount, status },
+    };
   }
 
   const updated = await db.transaction(async (tx) => {
     const refundedCents = payment.refundedCents + amount;
     const [row] = await tx
       .update(payments)
-      .set({ refundedCents, status: refundedCents >= payment.amountCents ? 'refunded' : 'succeeded' })
+      .set({
+        refundedCents,
+        status: refundedCents >= payment.amountCents ? 'refunded' : 'succeeded',
+      })
       .where(and(eq(payments.id, payment.id), eq(payments.refundedCents, payment.refundedCents)))
       .returning();
     if (!row) throw conflict('This payment just changed. Please reload and try again.');
@@ -296,7 +348,10 @@ export async function refundPayment(
     });
     return row;
   });
-  return { payment: toTeamPaymentDto(updated, invoiceNumber), refund: { amountCents: amount, status: 'succeeded' } };
+  return {
+    payment: toTeamPaymentDto(updated, invoiceNumber),
+    refund: { amountCents: amount, status: 'succeeded' },
+  };
 }
 
 /** charge.refunded: record what Stripe refunded (cumulative) and recalculate the invoice. */
@@ -305,9 +360,14 @@ export async function applyChargeRefund(tx: DbOrTx, charge: Stripe.Charge): Prom
   const [payment] = await tx
     .select()
     .from(payments)
-    .where(piId ? eq(payments.stripePaymentIntentId, piId) : eq(payments.stripeChargeId, charge.id));
+    .where(
+      piId ? eq(payments.stripePaymentIntentId, piId) : eq(payments.stripeChargeId, charge.id),
+    );
   if (!payment) return;
-  const refundedCents = Math.min(payment.amountCents, Math.max(payment.refundedCents, charge.amount_refunded));
+  const refundedCents = Math.min(
+    payment.amountCents,
+    Math.max(payment.refundedCents, charge.amount_refunded),
+  );
   if (refundedCents === payment.refundedCents) return;
   const status = refundedCents >= payment.amountCents ? 'refunded' : payment.status;
   await tx.update(payments).set({ refundedCents, status }).where(eq(payments.id, payment.id));
@@ -322,7 +382,10 @@ export async function applyChargeRefund(tx: DbOrTx, charge: Stripe.Charge): Prom
 
 async function invoiceNumberFor(db: DbOrTx, invoiceId: string | null): Promise<number | null> {
   if (!invoiceId) return null;
-  const [row] = await db.select({ number: invoices.number }).from(invoices).where(eq(invoices.id, invoiceId));
+  const [row] = await db
+    .select({ number: invoices.number })
+    .from(invoices)
+    .where(eq(invoices.id, invoiceId));
   return row?.number ?? null;
 }
 
@@ -338,7 +401,8 @@ function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string
   if (!cursor) return null;
   const [at, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
   const createdAt = new Date(at ?? '');
-  if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/.test(id)) throw badRequest('Invalid cursor');
+  if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/.test(id))
+    throw badRequest('Invalid cursor');
   return { createdAt, id };
 }
 
@@ -350,7 +414,10 @@ async function pagePayments(
   const cursor = decodeCursor(query.cursor);
   if (cursor) {
     where.push(
-      or(lt(payments.createdAt, cursor.createdAt), and(eq(payments.createdAt, cursor.createdAt), lt(payments.id, cursor.id)))!,
+      or(
+        lt(payments.createdAt, cursor.createdAt),
+        and(eq(payments.createdAt, cursor.createdAt), lt(payments.id, cursor.id)),
+      )!,
     );
   }
   const rows = await db
@@ -360,7 +427,9 @@ async function pagePayments(
     .where(and(...where))
     .orderBy(desc(payments.createdAt), desc(payments.id))
     .limit(query.limit + 1);
-  const page = rows.slice(0, query.limit).map((r) => ({ ...r.payment, invoiceNumber: r.invoiceNumber ?? null }));
+  const page = rows
+    .slice(0, query.limit)
+    .map((r) => ({ ...r.payment, invoiceNumber: r.invoiceNumber ?? null }));
   const last = page[page.length - 1];
   return { rows: page, nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null };
 }
@@ -373,13 +442,19 @@ export async function listPortalPayments(
 ): Promise<Page<PaymentDto>> {
   const { rows, nextCursor } = await pagePayments(
     db,
-    [eq(payments.customerId, customerId), inArray(payments.status, ['succeeded', 'processing', 'failed', 'refunded'])],
+    [
+      eq(payments.customerId, customerId),
+      inArray(payments.status, ['succeeded', 'processing', 'failed', 'refunded']),
+    ],
     query,
   );
   return { items: rows.map((r) => toPaymentDto(r, r.invoiceNumber)), nextCursor };
 }
 
-export async function listTeamPayments(db: Database, query: PaymentListQuery): Promise<Page<TeamPaymentDto>> {
+export async function listTeamPayments(
+  db: Database,
+  query: PaymentListQuery,
+): Promise<Page<TeamPaymentDto>> {
   const where: SQL[] = [];
   if (query.invoiceId) where.push(eq(payments.invoiceId, query.invoiceId));
   if (query.customerId) where.push(eq(payments.customerId, query.customerId));

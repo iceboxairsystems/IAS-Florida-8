@@ -4,11 +4,12 @@ import { setupTestApp, type TestContext } from '../../../test/helpers';
 import { customers, invoices, payments, savedPaymentMethods, stripeEvents } from '../../db/schema';
 import { setStripeForTests, type Stripe } from '../../lib/stripe';
 import { notify } from '../notifications/service';
+import type * as NotificationsService from '../notifications/service';
 import { FakeStripe, signedWebhook } from './testing/fake-stripe';
 import { createInvoice, deliverWebhook, saveMethod, STRIPE_TEST_ENV } from './testing/fixtures';
 
 vi.mock('../notifications/service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../notifications/service')>();
+  const actual = await importOriginal<typeof NotificationsService>();
   return { ...actual, notify: vi.fn(actual.notify) };
 });
 
@@ -58,9 +59,26 @@ async function payment(id: string) {
 
 describe('POST /webhooks/stripe signature', () => {
   it('accepts a correctly signed event', async () => {
-    const res = await deliverWebhook(t.app, fake.event('customer.created', { id: 'cus_1', object: 'customer' }));
+    const res = await deliverWebhook(
+      t.app,
+      fake.event('customer.created', { id: 'cus_1', object: 'customer' }),
+    );
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ received: true, outcome: 'ignored' });
+  });
+
+  it('accepts the charset parameter Stripe sends with the content type', async () => {
+    const { payload, headers } = signedWebhook(
+      fake.event('customer.created', { id: 'cus_1' }),
+      STRIPE_TEST_ENV.STRIPE_WEBHOOK_SECRET,
+    );
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/webhooks/stripe',
+      headers: { ...headers, 'content-type': 'application/json; charset=utf-8' },
+      payload,
+    });
+    expect(res.statusCode).toBe(200);
   });
 
   it('rejects a wrong secret, a tampered body and a missing signature', async () => {
@@ -69,7 +87,16 @@ describe('POST /webhooks/stripe signature', () => {
 
     const { payload, headers } = signedWebhook(event, STRIPE_TEST_ENV.STRIPE_WEBHOOK_SECRET);
     const tampered = payload.replace('cus_1', 'cus_2');
-    expect((await t.app.inject({ method: 'POST', url: '/api/v1/webhooks/stripe', headers, payload: tampered })).statusCode).toBe(400);
+    expect(
+      (
+        await t.app.inject({
+          method: 'POST',
+          url: '/api/v1/webhooks/stripe',
+          headers,
+          payload: tampered,
+        })
+      ).statusCode,
+    ).toBe(400);
 
     const unsigned = await t.app.inject({
       method: 'POST',
@@ -100,7 +127,11 @@ describe('payment_intent events', () => {
     expect(await invoiceState(invoice.id)).toEqual({ status: 'paid', amountPaidCents: 30000 });
     expect(notifiedKeys()).toEqual(['payment_receipt']);
     const vars = vi.mocked(notify).mock.calls[0]![1].vars;
-    expect(vars).toMatchObject({ amount: '$300.00', invoiceNumber: `INV-${invoice.number}`, paymentMethod: 'Mastercard ending in 4444' });
+    expect(vars).toMatchObject({
+      amount: '$300.00',
+      invoiceNumber: `INV-${invoice.number}`,
+      paymentMethod: 'Mastercard ending in 4444',
+    });
   });
 
   it('processes a duplicate delivery only once', async () => {
@@ -120,9 +151,16 @@ describe('payment_intent events', () => {
   it('tracks a bank payment that clears and one that bounces later', async () => {
     const first = await openIntent(12000);
     const bank = fake.addPaymentMethod('us_bank_account');
-    const processing = fake.setIntent(first.piId, { status: 'processing', payment_method: bank.id });
+    const processing = fake.setIntent(first.piId, {
+      status: 'processing',
+      payment_method: bank.id,
+    });
     await deliverWebhook(t.app, fake.event('payment_intent.processing', processing));
-    expect(await payment(first.paymentId)).toMatchObject({ status: 'processing', method: 'us_bank_account', methodLast4: '6789' });
+    expect(await payment(first.paymentId)).toMatchObject({
+      status: 'processing',
+      method: 'us_bank_account',
+      methodLast4: '6789',
+    });
     expect(await invoiceState(first.invoice.id)).toEqual({ status: 'open', amountPaidCents: 0 });
     const cleared = fake.setIntent(first.piId, { status: 'succeeded' });
     await deliverWebhook(t.app, fake.event('payment_intent.succeeded', cleared));
@@ -134,20 +172,32 @@ describe('payment_intent events', () => {
     await deliverWebhook(t.app, fake.event('payment_intent.processing', fake.intent(second.piId)));
     const bounced = fake.setIntent(second.piId, {
       status: 'requires_payment_method',
-      last_payment_error: { type: 'card_error', message: 'The account has insufficient funds' } as Stripe.PaymentIntent.LastPaymentError,
+      last_payment_error: {
+        type: 'card_error',
+        message: 'The account has insufficient funds',
+      } as Stripe.PaymentIntent.LastPaymentError,
     });
     await deliverWebhook(t.app, fake.event('payment_intent.payment_failed', bounced));
-    expect(await payment(second.paymentId)).toMatchObject({ status: 'failed', failureMessage: 'The account has insufficient funds' });
+    expect(await payment(second.paymentId)).toMatchObject({
+      status: 'failed',
+      failureMessage: 'The account has insufficient funds',
+    });
     expect(notifiedKeys()).toEqual(['payment_failed']);
   });
 
   it('does not message the customer for a decline they just saw on screen', async () => {
     const { paymentId, piId } = await openIntent();
     const declined = fake.setIntent(piId, {
-      last_payment_error: { type: 'card_error', message: 'Your card was declined.' } as Stripe.PaymentIntent.LastPaymentError,
+      last_payment_error: {
+        type: 'card_error',
+        message: 'Your card was declined.',
+      } as Stripe.PaymentIntent.LastPaymentError,
     });
     await deliverWebhook(t.app, fake.event('payment_intent.payment_failed', declined));
-    expect(await payment(paymentId)).toMatchObject({ status: 'failed', failureMessage: 'Your card was declined.' });
+    expect(await payment(paymentId)).toMatchObject({
+      status: 'failed',
+      failureMessage: 'Your card was declined.',
+    });
     expect(notifiedKeys()).toEqual([]);
   });
 
@@ -169,7 +219,9 @@ describe('payment_intent events', () => {
     const foreign = { ...fake.intent(piId), id: 'pi_foreign', metadata: {}, status: 'succeeded' };
     const res = await deliverWebhook(t.app, fake.event('payment_intent.succeeded', foreign));
     expect(res.statusCode).toBe(200);
-    expect(await t.db.select().from(payments).where(eq(payments.stripePaymentIntentId, 'pi_foreign'))).toHaveLength(0);
+    expect(
+      await t.db.select().from(payments).where(eq(payments.stripePaymentIntentId, 'pi_foreign')),
+    ).toHaveLength(0);
   });
 
   it('rebuilds a missing payment row from the intent metadata', async () => {
@@ -184,25 +236,54 @@ describe('payment_intent events', () => {
       metadata: { invoiceId: invoice.id, customerId: customer.id, channel: 'team' },
     };
     await deliverWebhook(t.app, fake.event('payment_intent.succeeded', pi));
-    const [row] = await t.db.select().from(payments).where(eq(payments.stripePaymentIntentId, 'pi_lost_row'));
-    expect(row).toMatchObject({ status: 'succeeded', amountCents: 7000, channel: 'team', invoiceId: invoice.id });
+    const [row] = await t.db
+      .select()
+      .from(payments)
+      .where(eq(payments.stripePaymentIntentId, 'pi_lost_row'));
+    expect(row).toMatchObject({
+      status: 'succeeded',
+      amountCents: 7000,
+      channel: 'team',
+      invoiceId: invoice.id,
+    });
 
-    const wrongCustomer = { ...pi, id: 'pi_wrong', metadata: { invoiceId: invoice.id, customerId: (await t.customer()).id } };
+    const wrongCustomer = {
+      ...pi,
+      id: 'pi_wrong',
+      metadata: { invoiceId: invoice.id, customerId: (await t.customer()).id },
+    };
     await deliverWebhook(t.app, fake.event('payment_intent.succeeded', wrongCustomer));
-    expect(await t.db.select().from(payments).where(eq(payments.stripePaymentIntentId, 'pi_wrong'))).toHaveLength(0);
+    expect(
+      await t.db.select().from(payments).where(eq(payments.stripePaymentIntentId, 'pi_wrong')),
+    ).toHaveLength(0);
   });
 });
 
 describe('charge.refunded', () => {
   it('records partial and full refunds and reopens the invoice', async () => {
     const { invoice, paymentId, piId } = await openIntent(20000);
-    await deliverWebhook(t.app, fake.event('payment_intent.succeeded', fake.setIntent(piId, { status: 'succeeded' })));
-    const charge = { id: 'ch_1', object: 'charge', payment_intent: piId, amount: 20000, amount_refunded: 5000 };
+    await deliverWebhook(
+      t.app,
+      fake.event('payment_intent.succeeded', fake.setIntent(piId, { status: 'succeeded' })),
+    );
+    const charge = {
+      id: 'ch_1',
+      object: 'charge',
+      payment_intent: piId,
+      amount: 20000,
+      amount_refunded: 5000,
+    };
     await deliverWebhook(t.app, fake.event('charge.refunded', charge));
     expect(await payment(paymentId)).toMatchObject({ status: 'succeeded', refundedCents: 5000 });
-    expect(await invoiceState(invoice.id)).toEqual({ status: 'partially_paid', amountPaidCents: 15000 });
+    expect(await invoiceState(invoice.id)).toEqual({
+      status: 'partially_paid',
+      amountPaidCents: 15000,
+    });
 
-    await deliverWebhook(t.app, fake.event('charge.refunded', { ...charge, amount_refunded: 20000 }));
+    await deliverWebhook(
+      t.app,
+      fake.event('charge.refunded', { ...charge, amount_refunded: 20000 }),
+    );
     expect(await payment(paymentId)).toMatchObject({ status: 'refunded', refundedCents: 20000 });
     expect(await invoiceState(invoice.id)).toEqual({ status: 'open', amountPaidCents: 0 });
   });
@@ -211,7 +292,10 @@ describe('charge.refunded', () => {
 describe('saved payment method events', () => {
   async function stripeCustomer() {
     const customer = await t.customer();
-    await t.db.update(customers).set({ stripeCustomerId: `cus_for_${customer.id.slice(0, 8)}` }).where(eq(customers.id, customer.id));
+    await t.db
+      .update(customers)
+      .set({ stripeCustomerId: `cus_for_${customer.id.slice(0, 8)}` })
+      .where(eq(customers.id, customer.id));
     return { ...customer, stripeCustomerId: `cus_for_${customer.id.slice(0, 8)}` };
   }
 
@@ -227,12 +311,27 @@ describe('saved payment method events', () => {
       metadata: { customerId: customer.id },
     };
     await deliverWebhook(t.app, fake.event('setup_intent.succeeded', si));
-    const rows = await t.db.select().from(savedPaymentMethods).where(eq(savedPaymentMethods.customerId, customer.id));
+    const rows = await t.db
+      .select()
+      .from(savedPaymentMethods)
+      .where(eq(savedPaymentMethods.customerId, customer.id));
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ type: 'card', brand: 'amex', last4: '0005', expMonth: 12, expYear: 2030, isDefault: true });
+    expect(rows[0]).toMatchObject({
+      type: 'card',
+      brand: 'amex',
+      last4: '0005',
+      expMonth: 12,
+      expYear: 2030,
+      isDefault: true,
+    });
 
     const other = await t.customer();
-    const mismatched = { ...si, id: 'seti_2', payment_method: fake.addPaymentMethod('card').id, metadata: { customerId: other.id } };
+    const mismatched = {
+      ...si,
+      id: 'seti_2',
+      payment_method: fake.addPaymentMethod('card').id,
+      metadata: { customerId: other.id },
+    };
     await deliverWebhook(t.app, fake.event('setup_intent.succeeded', mismatched));
     expect(await t.db.select().from(savedPaymentMethods)).toHaveLength(1);
   });
@@ -240,8 +339,17 @@ describe('saved payment method events', () => {
   it('turns autopay off when the method is detached in Stripe', async () => {
     const customer = await t.customer();
     const method = await saveMethod(t.db, fake, customer.id, { autopay: true });
-    await deliverWebhook(t.app, fake.event('payment_method.detached', { id: method.stripePaymentMethodId, object: 'payment_method' }));
-    const [row] = await t.db.select().from(savedPaymentMethods).where(eq(savedPaymentMethods.id, method.id));
+    await deliverWebhook(
+      t.app,
+      fake.event('payment_method.detached', {
+        id: method.stripePaymentMethodId,
+        object: 'payment_method',
+      }),
+    );
+    const [row] = await t.db
+      .select()
+      .from(savedPaymentMethods)
+      .where(eq(savedPaymentMethods.id, method.id));
     expect(row!.detachedAt).toBeInstanceOf(Date);
     expect(row!.autopayEnabled).toBe(false);
   });
@@ -250,7 +358,10 @@ describe('saved payment method events', () => {
 describe('failures', () => {
   it('answers 500 and keeps the error so Stripe retries, then succeeds on retry', async () => {
     const customer = await t.customer();
-    await t.db.update(customers).set({ stripeCustomerId: 'cus_retry' }).where(eq(customers.id, customer.id));
+    await t.db
+      .update(customers)
+      .set({ stripeCustomerId: 'cus_retry' })
+      .where(eq(customers.id, customer.id));
     const pm = fake.addPaymentMethod('card');
     const event = fake.event('setup_intent.succeeded', {
       id: 'seti_retry',

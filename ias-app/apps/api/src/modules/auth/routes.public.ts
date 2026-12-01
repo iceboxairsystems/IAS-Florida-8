@@ -38,7 +38,13 @@ import {
   staffAuthOf,
 } from './guards';
 import { loadAuthLimits, responseFloor, UnknownAccountThrottle, type RateRule } from './limits';
-import { deletePortalAccount, portalSignInPayload, registerPortalUser, requestPortalCode, verifyPortalCode } from './portal.service';
+import {
+  deletePortalAccount,
+  portalSignInPayload,
+  registerPortalUser,
+  requestPortalCode,
+  verifyPortalCode,
+} from './portal.service';
 import { clearSessionCookie, deliverSession, revokeAllSessions, revokeSession } from './sessions';
 import {
   acceptInvite,
@@ -53,7 +59,11 @@ import {
 
 /** Per-IP limit for one route (separate counter per route, in memory). */
 const perIp = (rule: RateRule) => ({
-  rateLimit: { max: rule.max, timeWindow: rule.windowMs, keyGenerator: (request: FastifyRequest) => `ip:${request.ip}` },
+  rateLimit: {
+    max: rule.max,
+    timeWindow: rule.windowMs,
+    keyGenerator: (request: FastifyRequest) => `ip:${request.ip}`,
+  },
 });
 
 export const authPublicRoutes: FastifyPluginAsync = async (app) => {
@@ -78,13 +88,20 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply): Promise<AuthSessionResponse> => {
       const input = parse(staffLoginSchema, request.body);
       const result = await staffLogin({ ...ctx(request), throttle }, input);
-      return { who: result.who, next: result.next, ...deliverSession(reply, app.deps.config, result.session) };
+      return {
+        who: result.who,
+        next: result.next,
+        ...deliverSession(reply, app.deps.config, result.session),
+      };
     },
   );
 
   app.post(
     '/auth/staff/mfa/setup',
-    { config: perIp(limits.rate.staffMfa), preHandler: [requireAppRequest, requireStaffSession({ allowMfaPending: true })] },
+    {
+      config: perIp(limits.rate.staffMfa),
+      preHandler: [requireAppRequest, requireStaffSession({ allowMfaPending: true })],
+    },
     async (request): Promise<MfaSetupResponse> => {
       const input = parse(mfaSetupSchema, request.body ?? {});
       return mfaSetup(ctx(request), staffAuthOf(request), input);
@@ -93,7 +110,10 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/auth/staff/mfa/enable',
-    { config: perIp(limits.rate.staffMfa), preHandler: [requireAppRequest, requireStaffSession({ allowMfaPending: true })] },
+    {
+      config: perIp(limits.rate.staffMfa),
+      preHandler: [requireAppRequest, requireStaffSession({ allowMfaPending: true })],
+    },
     async (request, reply): Promise<MfaEnableResponse> => {
       const input = parse(mfaEnableSchema, request.body);
       const result = await mfaEnable(ctx(request), staffAuthOf(request), input);
@@ -108,20 +128,32 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/auth/staff/mfa/verify',
-    { config: perIp(limits.rate.staffMfa), preHandler: [requireAppRequest, requireStaffSession({ allowMfaPending: true })] },
+    {
+      config: perIp(limits.rate.staffMfa),
+      preHandler: [requireAppRequest, requireStaffSession({ allowMfaPending: true })],
+    },
     async (request, reply): Promise<AuthSessionResponse> => {
       const input = parse(mfaVerifySchema, request.body);
       const result = await mfaVerify(ctx(request), staffAuthOf(request), input);
-      return { who: result.who, next: result.next, ...deliverSession(reply, app.deps.config, result.session) };
+      return {
+        who: result.who,
+        next: result.next,
+        ...deliverSession(reply, app.deps.config, result.session),
+      };
     },
   );
 
   app.post(
     '/auth/staff/mfa/recovery-codes',
-    { config: perIp(limits.rate.staffMfa), preHandler: [requireAppRequest, requireStaffSession({ allowMfaPending: false })] },
+    {
+      config: perIp(limits.rate.staffMfa),
+      preHandler: [requireAppRequest, requireStaffSession({ allowMfaPending: false })],
+    },
     async (request): Promise<RecoveryCodesResponse> => {
       const input = parse(recoveryCodesRegenerateSchema, request.body);
-      return { recoveryCodes: await regenerateRecoveryCodes(ctx(request), staffAuthOf(request), input) };
+      return {
+        recoveryCodes: await regenerateRecoveryCodes(ctx(request), staffAuthOf(request), input),
+      };
     },
   );
 
@@ -131,7 +163,11 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply): Promise<AuthSessionResponse> => {
       const input = parse(acceptInviteSchema, request.body);
       const result = await acceptInvite(ctx(request), input);
-      return { who: result.who, next: result.next, ...deliverSession(reply, app.deps.config, result.session) };
+      return {
+        who: result.who,
+        next: result.next,
+        ...deliverSession(reply, app.deps.config, result.session),
+      };
     },
   );
 
@@ -200,7 +236,10 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete(
     '/auth/portal/account',
-    { config: perIp(limits.rate.accountActions), preHandler: [requireAppRequest, requirePortalSession] },
+    {
+      config: perIp(limits.rate.accountActions),
+      preHandler: [requireAppRequest, requirePortalSession],
+    },
     async (request, reply): Promise<AccountDeletedResponse> => {
       const { message } = await deletePortalAccount(ctx(request), portalAuthOf(request));
       clearSessionCookie(reply, app.deps.config);
@@ -215,12 +254,20 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
   app.get('/auth/me', { preHandler: requireAnySession }, async (request): Promise<MeResponse> => {
     const auth = request.auth!;
     if (auth.kind === 'staff') {
-      const [staff] = await app.deps.db.select().from(staffUsers).where(eq(staffUsers.id, auth.staff.id)).limit(1);
+      const [staff] = await app.deps.db
+        .select()
+        .from(staffUsers)
+        .where(eq(staffUsers.id, auth.staff.id))
+        .limit(1);
       if (!staff) throw unauthorized();
       const session = { mfaPending: auth.mfaPending };
       return { who: toStaffWho(staff, session), next: staffNextStep(staff, session) };
     }
-    const [user] = await app.deps.db.select().from(portalUsers).where(eq(portalUsers.id, auth.portalUser.id)).limit(1);
+    const [user] = await app.deps.db
+      .select()
+      .from(portalUsers)
+      .where(eq(portalUsers.id, auth.portalUser.id))
+      .limit(1);
     if (!user) throw unauthorized();
     return { who: toPortalWho(user), next: portalNextStep(user) };
   });
@@ -231,7 +278,8 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
       await auditAuth(app.deps.db, request, {
         action: 'auth.logout',
         entityType: request.auth.kind === 'staff' ? 'staff_user' : 'portal_user',
-        entityId: request.auth.kind === 'staff' ? request.auth.staff.id : request.auth.portalUser.id,
+        entityId:
+          request.auth.kind === 'staff' ? request.auth.staff.id : request.auth.portalUser.id,
       });
     }
     clearSessionCookie(reply, app.deps.config);
@@ -240,7 +288,10 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/auth/logout-all',
-    { config: perIp(limits.rate.accountActions), preHandler: [requireAppRequest, requireAnySession] },
+    {
+      config: perIp(limits.rate.accountActions),
+      preHandler: [requireAppRequest, requireAnySession],
+    },
     async (request, reply) => {
       const auth = request.auth!;
       // Someone who only knows the password (two-step still pending) can't sign the owner out everywhere.

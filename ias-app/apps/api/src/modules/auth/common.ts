@@ -6,7 +6,12 @@
 import { randomInt } from 'node:crypto';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
-import { STAFF_ACCEPT_INVITE_PATH, STAFF_INVITE_TTL_HOURS, STAFF_RESET_PASSWORD_PATH, STAFF_RESET_TTL_MINUTES } from '@ias/shared';
+import {
+  STAFF_ACCEPT_INVITE_PATH,
+  STAFF_INVITE_TTL_HOURS,
+  STAFF_RESET_PASSWORD_PATH,
+  STAFF_RESET_TTL_MINUTES,
+} from '@ias/shared';
 import type { AppConfig } from '../../config';
 import type { DbOrTx } from '../../db/client';
 import { actionTokens, auditLog, staffUsers } from '../../db/schema';
@@ -18,9 +23,14 @@ import { LOCKOUT_MS, LOCKOUT_THRESHOLD } from './limits';
 // Errors (generic on purpose: they never say which part was wrong)
 // ---------------------------------------------------------------------------
 
-export const invalidCredentials = () => new AppError(401, 'unauthorized', 'Email or password is incorrect');
+export const invalidCredentials = () =>
+  new AppError(401, 'unauthorized', 'Email or password is incorrect');
 export const accountLocked = () =>
-  new AppError(429, 'rate_limited', 'Too many failed attempts. Try again in 15 minutes or reset your password.');
+  new AppError(
+    429,
+    'rate_limited',
+    'Too many failed attempts. Try again in 15 minutes or reset your password.',
+  );
 export const invalidMfaCode = () =>
   badRequest('That code is not valid. Check the time on your phone and try the newest code.', {
     code: ['That code is not valid'],
@@ -40,7 +50,11 @@ export interface AuthAuditEntry {
   metadata?: Record<string, unknown>;
 }
 
-export async function auditAuth(db: DbOrTx, request: FastifyRequest | null, entry: AuthAuditEntry): Promise<void> {
+export async function auditAuth(
+  db: DbOrTx,
+  request: FastifyRequest | null,
+  entry: AuthAuditEntry,
+): Promise<void> {
   const auth = request?.auth ?? null;
   const actor =
     entry.actor ??
@@ -77,7 +91,10 @@ export interface AttemptReservation {
  * guesses can't slip past the limit. A successful check calls
  * `clearFailedAttempts`; a failed one leaves the count as is.
  */
-export async function reserveStaffAttempt(db: DbOrTx, staffUserId: string): Promise<AttemptReservation> {
+export async function reserveStaffAttempt(
+  db: DbOrTx,
+  staffUserId: string,
+): Promise<AttemptReservation> {
   const nextCount = sql`(CASE WHEN ${staffUsers.lockedUntil} IS NOT NULL AND ${staffUsers.lockedUntil} <= now() THEN 1 ELSE ${staffUsers.failedLoginCount} + 1 END)`;
   const rows = await db
     .update(staffUsers)
@@ -97,7 +114,10 @@ export async function reserveStaffAttempt(db: DbOrTx, staffUserId: string): Prom
 }
 
 export async function clearFailedAttempts(db: DbOrTx, staffUserId: string): Promise<void> {
-  await db.update(staffUsers).set({ failedLoginCount: 0, lockedUntil: null }).where(eq(staffUsers.id, staffUserId));
+  await db
+    .update(staffUsers)
+    .set({ failedLoginCount: 0, lockedUntil: null })
+    .where(eq(staffUsers.id, staffUserId));
 }
 
 // ---------------------------------------------------------------------------
@@ -124,10 +144,18 @@ export async function createActionToken(
   await db
     .update(actionTokens)
     .set({ consumedAt: now })
-    .where(and(eq(actionTokens.staffUserId, staffUserId), eq(actionTokens.purpose, purpose), isNull(actionTokens.consumedAt)));
+    .where(
+      and(
+        eq(actionTokens.staffUserId, staffUserId),
+        eq(actionTokens.purpose, purpose),
+        isNull(actionTokens.consumedAt),
+      ),
+    );
   const token = randomToken(32);
   const expiresAt = new Date(now.getTime() + ACTION_TTL_MS[purpose]);
-  await db.insert(actionTokens).values({ tokenHash: sha256Hex(token), purpose, staffUserId, expiresAt });
+  await db
+    .insert(actionTokens)
+    .values({ tokenHash: sha256Hex(token), purpose, staffUserId, expiresAt });
   return { token, expiresAt };
 }
 
@@ -157,12 +185,22 @@ export async function findActionToken(db: DbOrTx, token: string, purpose: Action
 }
 
 /** Marks the token used (atomically: only one request can win) and voids the person's other open links. */
-export async function consumeActionToken(db: DbOrTx, tokenId: string, staffUserId: string): Promise<boolean> {
+export async function consumeActionToken(
+  db: DbOrTx,
+  tokenId: string,
+  staffUserId: string,
+): Promise<boolean> {
   const now = new Date();
   const won = await db
     .update(actionTokens)
     .set({ consumedAt: now })
-    .where(and(eq(actionTokens.id, tokenId), isNull(actionTokens.consumedAt), gt(actionTokens.expiresAt, now)))
+    .where(
+      and(
+        eq(actionTokens.id, tokenId),
+        isNull(actionTokens.consumedAt),
+        gt(actionTokens.expiresAt, now),
+      ),
+    )
     .returning({ id: actionTokens.id });
   if (!won.length) return false;
   await db

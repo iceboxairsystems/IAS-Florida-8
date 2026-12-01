@@ -56,7 +56,8 @@ async function prefetch(stripe: Stripe, event: Stripe.Event): Promise<Prefetched
       break;
     case 'setup_intent.succeeded': {
       const pm = event.data.object.payment_method;
-      if (pm) out.paymentMethod = typeof pm === 'string' ? await stripe.paymentMethods.retrieve(pm) : pm;
+      if (pm)
+        out.paymentMethod = typeof pm === 'string' ? await stripe.paymentMethods.retrieve(pm) : pm;
       break;
     }
     case 'invoice.paid': {
@@ -64,7 +65,9 @@ async function prefetch(stripe: Stripe, event: Stripe.Event): Promise<Prefetched
       if (!subscriptionIdOfInvoice(invoice) || invoice.amount_paid <= 0) break;
       const payments =
         invoice.payments?.data ??
-        (invoice.id ? (await stripe.invoices.retrieve(invoice.id, { expand: ['payments'] })).payments?.data : undefined) ??
+        (invoice.id
+          ? (await stripe.invoices.retrieve(invoice.id, { expand: ['payments'] })).payments?.data
+          : undefined) ??
         [];
       const paid = payments.find((p) => p.status === 'paid') ?? payments[0];
       out.invoicePaymentIntentId = idOf(paid?.payment.payment_intent ?? null);
@@ -95,7 +98,10 @@ async function dispatch(tx: DbOrTx, event: Stripe.Event, extra: Prefetched): Pro
       await markMethodDetached(tx, event.data.object.id);
       return;
     case 'invoice.paid':
-      await onSubscriptionInvoicePaid(tx, event.data.object, { eventAt, paymentIntentId: extra.invoicePaymentIntentId });
+      await onSubscriptionInvoicePaid(tx, event.data.object, {
+        eventAt,
+        paymentIntentId: extra.invoicePaymentIntentId,
+      });
       return;
     case 'invoice.payment_failed':
       await onSubscriptionInvoiceFailed(tx, event.data.object, { eventAt });
@@ -114,20 +120,37 @@ async function dispatch(tx: DbOrTx, event: Stripe.Event, extra: Prefetched): Pro
 export type WebhookOutcome = 'processed' | 'duplicate' | 'ignored';
 
 /** Processes one verified Stripe event exactly once. Throws (-> 500, Stripe retries) on failure. */
-export async function processStripeEvent(deps: AppDeps, stripe: Stripe, event: Stripe.Event): Promise<WebhookOutcome> {
+export async function processStripeEvent(
+  deps: AppDeps,
+  stripe: Stripe,
+  event: Stripe.Event,
+): Promise<WebhookOutcome> {
   const { db } = deps;
-  const [seen] = await db.select({ processedAt: stripeEvents.processedAt }).from(stripeEvents).where(eq(stripeEvents.id, event.id));
+  const [seen] = await db
+    .select({ processedAt: stripeEvents.processedAt })
+    .from(stripeEvents)
+    .where(eq(stripeEvents.id, event.id));
   if (seen?.processedAt) return 'duplicate';
-  if (!seen) await db.insert(stripeEvents).values({ id: event.id, type: event.type }).onConflictDoNothing();
+  if (!seen)
+    await db.insert(stripeEvents).values({ id: event.id, type: event.type }).onConflictDoNothing();
   const handled = (HANDLED_STRIPE_EVENTS as readonly string[]).includes(event.type);
 
   try {
-    const extra = handled ? await prefetch(stripe, event) : { method: null, paymentMethod: null, invoicePaymentIntentId: null };
+    const extra = handled
+      ? await prefetch(stripe, event)
+      : { method: null, paymentMethod: null, invoicePaymentIntentId: null };
     return await db.transaction(async (tx) => {
-      const [row] = await tx.select().from(stripeEvents).where(eq(stripeEvents.id, event.id)).for('update');
+      const [row] = await tx
+        .select()
+        .from(stripeEvents)
+        .where(eq(stripeEvents.id, event.id))
+        .for('update');
       if (row?.processedAt) return 'duplicate' as const;
       if (handled) await dispatch(tx, event, extra);
-      await tx.update(stripeEvents).set({ processedAt: new Date(), error: null }).where(eq(stripeEvents.id, event.id));
+      await tx
+        .update(stripeEvents)
+        .set({ processedAt: new Date(), error: null })
+        .where(eq(stripeEvents.id, event.id));
       return handled ? ('processed' as const) : ('ignored' as const);
     });
   } catch (error) {
@@ -141,4 +164,3 @@ export async function processStripeEvent(deps: AppDeps, stripe: Stripe, event: S
     throw error;
   }
 }
-

@@ -24,11 +24,24 @@ import {
 } from '@ias/shared';
 import type { AppDeps } from '../../context';
 import type { Database, DbOrTx } from '../../db/client';
-import { customers, memberships, membershipVisits, payments, properties, savedPaymentMethods } from '../../db/schema';
+import {
+  customers,
+  memberships,
+  membershipVisits,
+  payments,
+  properties,
+  savedPaymentMethods,
+} from '../../db/schema';
 import { audit, auditSystem } from '../../lib/audit';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { getSettings } from '../../lib/settings';
-import { getStripe, isStripeError, isStripeMissing, toFriendlyStripeError, type Stripe } from '../../lib/stripe';
+import {
+  getStripe,
+  isStripeError,
+  isStripeMissing,
+  toFriendlyStripeError,
+  type Stripe,
+} from '../../lib/stripe';
 import { notify } from '../notifications/service';
 import { ensureStripeCustomer, idOf, sendPaymentFailed, sendReceipt } from '../payments/core';
 import { clientLink, dateText, messageContext, money, planName } from '../payments/messages';
@@ -104,7 +117,8 @@ export async function ensureDeepFreezeProduct(stripe: Stripe): Promise<string> {
     return product.id;
   } catch (error) {
     // Created by a parallel sign-up a moment ago.
-    if (isStripeError(error) && error.code === 'resource_already_exists') return DEEP_FREEZE_PRODUCT_ID;
+    if (isStripeError(error) && error.code === 'resource_already_exists')
+      return DEEP_FREEZE_PRODUCT_ID;
     throw error;
   }
 }
@@ -142,7 +156,9 @@ export async function signUpDeepFreeze(
   const [customer] = await db.select().from(customers).where(eq(customers.id, input.customerId));
   if (!customer || customer.status !== 'active') throw notFound('Customer');
   if (customer.type !== 'residential') {
-    throw badRequest('Deep Freeze is our plan for homes. Please contact our office about Glacier for businesses.');
+    throw badRequest(
+      'Deep Freeze is our plan for homes. Please contact our office about Glacier for businesses.',
+    );
   }
   const [property] = await db
     .select()
@@ -152,7 +168,12 @@ export async function signUpDeepFreeze(
   const [method] = await db
     .select()
     .from(savedPaymentMethods)
-    .where(and(eq(savedPaymentMethods.id, input.paymentMethodId), eq(savedPaymentMethods.customerId, customer.id)));
+    .where(
+      and(
+        eq(savedPaymentMethods.id, input.paymentMethodId),
+        eq(savedPaymentMethods.customerId, customer.id),
+      ),
+    );
   if (!method || method.detachedAt) throw notFound('Payment method');
 
   const now = new Date();
@@ -215,7 +236,12 @@ export async function signUpDeepFreeze(
         proration_behavior: 'none',
         payment_settings: { payment_method_types: ['card', 'us_bank_account'] },
         description: 'Deep Freeze membership',
-        metadata: { membershipId: pending.id, customerId: customer.id, propertyId: property.id, plan: 'deep_freeze' },
+        metadata: {
+          membershipId: pending.id,
+          customerId: customer.id,
+          propertyId: property.id,
+          plan: 'deep_freeze',
+        },
       },
       { idempotencyKey: `ias-membership-${pending.id}` },
     );
@@ -266,7 +292,8 @@ export async function createGlacier(
   const settings = await getSettings(db);
   const [customer] = await db.select().from(customers).where(eq(customers.id, input.customerId));
   if (!customer || customer.status !== 'active') throw notFound('Customer');
-  if (customer.type !== 'commercial') throw badRequest('Glacier is the commercial plan. Use Deep Freeze for homes.');
+  if (customer.type !== 'commercial')
+    throw badRequest('Glacier is the commercial plan. Use Deep Freeze for homes.');
   if (input.propertyId) {
     const [property] = await db
       .select({ id: properties.id })
@@ -275,9 +302,13 @@ export async function createGlacier(
     if (!property) throw notFound('Property');
   }
   const now = new Date();
-  const startedAt = input.startDate ? localDateTimeToUtc(input.startDate, 0, settings.timezone) : now;
+  const startedAt = input.startDate
+    ? localDateTimeToUtc(input.startDate, 0, settings.timezone)
+    : now;
   if (input.firstVisitDue && input.startDate && input.firstVisitDue < input.startDate) {
-    throw badRequest('The first visit cannot be before the start date', { firstVisitDue: ['Must be on or after the start date'] });
+    throw badRequest('The first visit cannot be before the start date', {
+      firstVisitDue: ['Must be on or after the start date'],
+    });
   }
 
   return db.transaction(async (tx) => {
@@ -297,7 +328,9 @@ export async function createGlacier(
       })
       .returning();
     if (input.firstVisitDue) {
-      await tx.insert(membershipVisits).values({ membershipId: row!.id, dueDate: input.firstVisitDue });
+      await tx
+        .insert(membershipVisits)
+        .values({ membershipId: row!.id, dueDate: input.firstVisitDue });
     }
     await ensureVisitSchedule(tx, row!.id, now);
     const [fresh] = await tx.select().from(memberships).where(eq(memberships.id, row!.id));
@@ -325,7 +358,9 @@ export async function updateGlacier(
   input: GlacierUpdateInput,
 ): Promise<MembershipRow> {
   if (m.plan !== 'glacier') {
-    throw badRequest('Deep Freeze price and schedule follow the plan. Cancel and sign up again to change them.');
+    throw badRequest(
+      'Deep Freeze price and schedule follow the plan. Cancel and sign up again to change them.',
+    );
   }
   if (m.status === 'canceled') throw conflict('This membership has ended');
   if (input.propertyId) {
@@ -344,7 +379,9 @@ export async function updateGlacier(
         ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
         ...(input.billingInterval !== undefined ? { billingInterval: input.billingInterval } : {}),
         ...(input.visitsPerYear !== undefined ? { visitsPerYear: input.visitsPerYear } : {}),
-        ...(input.agreementNotes !== undefined ? { agreementNotes: input.agreementNotes || null } : {}),
+        ...(input.agreementNotes !== undefined
+          ? { agreementNotes: input.agreementNotes || null }
+          : {}),
       })
       .where(eq(memberships.id, m.id))
       .returning();
@@ -368,7 +405,10 @@ export async function updateGlacier(
 // Cancellation
 // ---------------------------------------------------------------------------
 
-export function cancelReasonText(reason: MembershipCancelReason | undefined, comment: string | undefined): string | null {
+export function cancelReasonText(
+  reason: MembershipCancelReason | undefined,
+  comment: string | undefined,
+): string | null {
   const parts = [
     reason && (MEMBERSHIP_CANCEL_REASONS as readonly string[]).includes(reason) ? reason : null,
     comment?.trim() || null,
@@ -377,7 +417,12 @@ export function cancelReasonText(reason: MembershipCancelReason | undefined, com
 }
 
 /** Ends a membership now: status canceled, future open visits removed, written confirmation. */
-async function finalizeCancellation(tx: DbOrTx, m: MembershipRow, at: Date, reason: string | null): Promise<MembershipRow> {
+async function finalizeCancellation(
+  tx: DbOrTx,
+  m: MembershipRow,
+  at: Date,
+  reason: string | null,
+): Promise<MembershipRow> {
   const { timezone } = await getSettings(tx);
   const [row] = await tx
     .update(memberships)
@@ -411,19 +456,28 @@ export async function cancelMembership(
   const { db } = deps;
   if (m.status === 'canceled') throw conflict('This membership is already canceled');
   const now = new Date();
-  const immediate = options.mode === 'immediate' || m.status === 'pending' || !m.stripeSubscriptionId;
+  // Never started (first charge not paid yet): nothing to wait for, end it now at no cost.
+  const immediate =
+    options.mode === 'immediate' ||
+    m.status === 'pending' ||
+    !m.startedAt ||
+    !m.stripeSubscriptionId;
 
   if (m.stripeSubscriptionId) {
     const stripe = getStripe(deps.config);
     try {
       if (immediate) {
-        await stripe.subscriptions.cancel(m.stripeSubscriptionId, { prorate: false, invoice_now: false });
+        await stripe.subscriptions.cancel(m.stripeSubscriptionId, {
+          prorate: false,
+          invoice_now: false,
+        });
       } else if (!m.cancelAtPeriodEnd) {
         await stripe.subscriptions.update(m.stripeSubscriptionId, { cancel_at_period_end: true });
       }
     } catch (error) {
       // Already gone in Stripe: finish the cancellation here.
-      if (!isStripeMissing(error)) throw toFriendlyStripeError(error, 'We could not cancel the membership. Please try again.');
+      if (!isStripeMissing(error))
+        throw toFriendlyStripeError(error, 'We could not cancel the membership. Please try again.');
     }
   }
 
@@ -434,7 +488,11 @@ export async function cancelMembership(
     } else {
       const [updated] = await tx
         .update(memberships)
-        .set({ cancelAtPeriodEnd: true, cancelRequestedAt: m.cancelRequestedAt ?? now, cancelReason: options.reason ?? m.cancelReason })
+        .set({
+          cancelAtPeriodEnd: true,
+          cancelRequestedAt: m.cancelRequestedAt ?? now,
+          cancelReason: options.reason ?? m.cancelReason,
+        })
         .where(eq(memberships.id, m.id))
         .returning();
       row = updated!;
@@ -444,7 +502,11 @@ export async function cancelMembership(
       action: immediate ? 'membership.canceled' : 'membership.cancel_scheduled',
       entityType: 'membership',
       entityId: m.id,
-      metadata: { plan: m.plan, mode: immediate ? 'immediate' : 'period_end', endsAt: (row.canceledAt ?? row.currentPeriodEnd)?.toISOString() ?? null },
+      metadata: {
+        plan: m.plan,
+        mode: immediate ? 'immediate' : 'period_end',
+        endsAt: (row.canceledAt ?? row.currentPeriodEnd)?.toISOString() ?? null,
+      },
     });
     return row;
   });
@@ -463,11 +525,18 @@ export async function changeMembershipPaymentMethod(
   const [method] = await db
     .select()
     .from(savedPaymentMethods)
-    .where(and(eq(savedPaymentMethods.id, paymentMethodId), eq(savedPaymentMethods.customerId, m.customerId)));
+    .where(
+      and(
+        eq(savedPaymentMethods.id, paymentMethodId),
+        eq(savedPaymentMethods.customerId, m.customerId),
+      ),
+    );
   if (!method || method.detachedAt) throw notFound('Payment method');
   const stripe = getStripe(deps.config);
   try {
-    await stripe.subscriptions.update(m.stripeSubscriptionId, { default_payment_method: method.stripePaymentMethodId });
+    await stripe.subscriptions.update(m.stripeSubscriptionId, {
+      default_payment_method: method.stripePaymentMethodId,
+    });
   } catch (error) {
     throw toFriendlyStripeError(error, 'We could not update the payment method. Please try again.');
   }
@@ -500,14 +569,26 @@ async function membershipForSubscription(
   subscriptionId: string,
   metadataMembershipId?: string | null,
 ): Promise<MembershipRow | null> {
-  const [bySub] = await tx.select().from(memberships).where(eq(memberships.stripeSubscriptionId, subscriptionId)).for('update');
+  const [bySub] = await tx
+    .select()
+    .from(memberships)
+    .where(eq(memberships.stripeSubscriptionId, subscriptionId))
+    .for('update');
   if (bySub) return bySub;
   if (!metadataMembershipId) return null;
   // The webhook can beat our own update after subscriptions.create.
-  const [byMeta] = await tx.select().from(memberships).where(eq(memberships.id, metadataMembershipId)).for('update');
-  if (!byMeta || (byMeta.stripeSubscriptionId && byMeta.stripeSubscriptionId !== subscriptionId)) return null;
+  const [byMeta] = await tx
+    .select()
+    .from(memberships)
+    .where(eq(memberships.id, metadataMembershipId))
+    .for('update');
+  if (!byMeta || (byMeta.stripeSubscriptionId && byMeta.stripeSubscriptionId !== subscriptionId))
+    return null;
   if (!byMeta.stripeSubscriptionId) {
-    await tx.update(memberships).set({ stripeSubscriptionId: subscriptionId }).where(eq(memberships.id, byMeta.id));
+    await tx
+      .update(memberships)
+      .set({ stripeSubscriptionId: subscriptionId })
+      .where(eq(memberships.id, byMeta.id));
   }
   return { ...byMeta, stripeSubscriptionId: subscriptionId };
 }
@@ -525,7 +606,10 @@ function invoicePeriodEnd(invoice: Stripe.Invoice): Date | null {
 
 async function membershipMethod(tx: DbOrTx, m: MembershipRow) {
   if (!m.savedPaymentMethodId) return null;
-  const [method] = await tx.select().from(savedPaymentMethods).where(eq(savedPaymentMethods.id, m.savedPaymentMethodId));
+  const [method] = await tx
+    .select()
+    .from(savedPaymentMethods)
+    .where(eq(savedPaymentMethods.id, m.savedPaymentMethodId));
   return method ?? null;
 }
 
@@ -547,13 +631,21 @@ export async function onSubscriptionInvoicePaid(
     invoice.parent?.subscription_details?.metadata?.membershipId ?? null,
   );
   if (!m) return true;
-  const paidAt = invoice.status_transitions?.paid_at ? new Date(invoice.status_transitions.paid_at * 1000) : ctx.eventAt;
+  const paidAt = invoice.status_transitions?.paid_at
+    ? new Date(invoice.status_transitions.paid_at * 1000)
+    : ctx.eventAt;
 
   if (invoice.amount_paid > 0) {
     const method = await membershipMethod(tx, m);
-    const [existing] = await tx.select().from(payments).where(eq(payments.stripeInvoiceId, invoice.id));
+    const [existing] = await tx
+      .select()
+      .from(payments)
+      .where(eq(payments.stripeInvoiceId, invoice.id));
     const [piTaken] = ctx.paymentIntentId
-      ? await tx.select({ id: payments.id }).from(payments).where(eq(payments.stripePaymentIntentId, ctx.paymentIntentId))
+      ? await tx
+          .select({ id: payments.id })
+          .from(payments)
+          .where(eq(payments.stripePaymentIntentId, ctx.paymentIntentId))
       : [];
     const values = {
       status: 'succeeded' as const,
@@ -561,9 +653,15 @@ export async function onSubscriptionInvoicePaid(
       receivedAt: paidAt,
       failureMessage: null,
       ...(method
-        ? { method: method.type, methodBrand: method.type === 'card' ? method.brand : method.bankName, methodLast4: method.last4 }
+        ? {
+            method: method.type,
+            methodBrand: method.type === 'card' ? method.brand : method.bankName,
+            methodLast4: method.last4,
+          }
         : {}),
-      ...(ctx.paymentIntentId && (!piTaken || piTaken.id === existing?.id) ? { stripePaymentIntentId: ctx.paymentIntentId } : {}),
+      ...(ctx.paymentIntentId && (!piTaken || piTaken.id === existing?.id)
+        ? { stripePaymentIntentId: ctx.paymentIntentId }
+        : {}),
     };
     let receipt = null;
     if (!existing) {
@@ -580,7 +678,11 @@ export async function onSubscriptionInvoicePaid(
         .returning();
       receipt = row ?? null;
     } else if (existing.status !== 'succeeded' && existing.status !== 'refunded') {
-      const [row] = await tx.update(payments).set(values).where(eq(payments.id, existing.id)).returning();
+      const [row] = await tx
+        .update(payments)
+        .set(values)
+        .where(eq(payments.id, existing.id))
+        .returning();
       receipt = row ?? null;
     }
     if (receipt) {
@@ -589,7 +691,11 @@ export async function onSubscriptionInvoicePaid(
         action: 'payment.succeeded',
         entityType: 'payment',
         entityId: receipt.id,
-        metadata: { membershipId: m.id, amountCents: invoice.amount_paid, stripeInvoiceId: invoice.id },
+        metadata: {
+          membershipId: m.id,
+          amountCents: invoice.amount_paid,
+          stripeInvoiceId: invoice.id,
+        },
       });
     }
   }
@@ -600,7 +706,8 @@ export async function onSubscriptionInvoicePaid(
 
   const periodEnd = invoicePeriodEnd(invoice);
   const patch: Partial<typeof memberships.$inferInsert> = {};
-  if (periodEnd && (!m.currentPeriodEnd || periodEnd > m.currentPeriodEnd)) patch.currentPeriodEnd = periodEnd;
+  if (periodEnd && (!m.currentPeriodEnd || periodEnd > m.currentPeriodEnd))
+    patch.currentPeriodEnd = periodEnd;
   const activating = !m.startedAt;
   if (activating) {
     Object.assign(patch, { status: 'active', startedAt: paidAt, pastDueSince: null });
@@ -608,8 +715,9 @@ export async function onSubscriptionInvoicePaid(
     Object.assign(patch, { status: 'active', pastDueSince: null });
   }
   if (isNewer(m, ctx.eventAt)) patch.stripeSyncedAt = ctx.eventAt;
-  if (Object.keys(patch).length > 0) await tx.update(memberships).set(patch).where(eq(memberships.id, m.id));
-  await ensureVisitSchedule(tx, m.id, ctx.eventAt > new Date() ? ctx.eventAt : new Date());
+  if (Object.keys(patch).length > 0)
+    await tx.update(memberships).set(patch).where(eq(memberships.id, m.id));
+  await ensureVisitSchedule(tx, m.id);
   if (activating) {
     const [fresh] = await tx.select().from(memberships).where(eq(memberships.id, m.id));
     await sendMembershipStarted(tx, fresh!);
@@ -620,7 +728,11 @@ export async function onSubscriptionInvoicePaid(
       metadata: { startedAt: paidAt.toISOString() },
     });
   } else if (patch.status === 'active') {
-    await auditSystem(tx, 'stripe', { action: 'membership.reactivated', entityType: 'membership', entityId: m.id });
+    await auditSystem(tx, 'stripe', {
+      action: 'membership.reactivated',
+      entityType: 'membership',
+      entityId: m.id,
+    });
   }
   return true;
 }
@@ -645,7 +757,10 @@ export async function onSubscriptionInvoiceFailed(
   if (!m || invoice.amount_due <= 0) return true;
 
   const failureMessage = 'The automatic membership payment did not go through';
-  const [existing] = await tx.select().from(payments).where(eq(payments.stripeInvoiceId, invoice.id));
+  const [existing] = await tx
+    .select()
+    .from(payments)
+    .where(eq(payments.stripeInvoiceId, invoice.id));
   let payment = existing ?? null;
   if (!existing) {
     const method = await membershipMethod(tx, m);
@@ -688,22 +803,40 @@ export async function onSubscriptionInvoiceFailed(
     action: 'membership.payment_failed',
     entityType: 'membership',
     entityId: m.id,
-    metadata: { stripeInvoiceId: invoice.id, amountCents: invoice.amount_due, attempt: invoice.attempt_count },
+    metadata: {
+      stripeInvoiceId: invoice.id,
+      amountCents: invoice.amount_due,
+      attempt: invoice.attempt_count,
+    },
   });
   return true;
 }
 
 /** customer.subscription.updated: period, price, payment method, scheduled cancellation and status. */
-export async function onSubscriptionUpdated(tx: DbOrTx, sub: Stripe.Subscription, ctx: { eventAt: Date }): Promise<void> {
+export async function onSubscriptionUpdated(
+  tx: DbOrTx,
+  sub: Stripe.Subscription,
+  ctx: { eventAt: Date },
+): Promise<void> {
   const m = await membershipForSubscription(tx, sub.id, sub.metadata?.membershipId ?? null);
   if (!m || m.status === 'canceled') return;
   if (sub.status === 'canceled' || sub.status === 'incomplete_expired') {
-    await finalizeCancellation(tx, m, sub.ended_at ? new Date(sub.ended_at * 1000) : ctx.eventAt, null);
+    await finalizeCancellation(
+      tx,
+      m,
+      sub.ended_at ? new Date(sub.ended_at * 1000) : ctx.eventAt,
+      null,
+    );
     return;
   }
   const patch: Partial<typeof memberships.$inferInsert> = {};
   const periodEnd = periodEndOf(sub);
-  if (periodEnd) patch.currentPeriodEnd = periodEnd;
+  if (
+    periodEnd &&
+    (!m.currentPeriodEnd || periodEnd > m.currentPeriodEnd || m.status === 'pending')
+  ) {
+    patch.currentPeriodEnd = periodEnd;
+  }
   const unitAmount = sub.items?.data?.[0]?.price?.unit_amount;
   if (typeof unitAmount === 'number') patch.priceCents = unitAmount;
   const pmId = idOf(sub.default_payment_method);
@@ -711,7 +844,12 @@ export async function onSubscriptionUpdated(tx: DbOrTx, sub: Stripe.Subscription
     const [method] = await tx
       .select({ id: savedPaymentMethods.id })
       .from(savedPaymentMethods)
-      .where(and(eq(savedPaymentMethods.stripePaymentMethodId, pmId), eq(savedPaymentMethods.customerId, m.customerId)));
+      .where(
+        and(
+          eq(savedPaymentMethods.stripePaymentMethodId, pmId),
+          eq(savedPaymentMethods.customerId, m.customerId),
+        ),
+      );
     if (method) patch.savedPaymentMethodId = method.id;
   }
   const cancelScheduled = sub.cancel_at_period_end || sub.cancel_at !== null;
@@ -724,7 +862,11 @@ export async function onSubscriptionUpdated(tx: DbOrTx, sub: Stripe.Subscription
     if ((sub.status === 'past_due' || sub.status === 'unpaid') && m.status === 'active') {
       patch.status = 'past_due';
       patch.pastDueSince = m.pastDueSince ?? ctx.eventAt;
-    } else if (sub.status === 'active' && m.startedAt && (m.status === 'past_due' || m.status === 'paused')) {
+    } else if (
+      sub.status === 'active' &&
+      m.startedAt &&
+      (m.status === 'past_due' || m.status === 'paused')
+    ) {
       patch.status = 'active';
       patch.pastDueSince = null;
     } else if (sub.status === 'paused' && m.status !== 'pending') {
@@ -733,11 +875,16 @@ export async function onSubscriptionUpdated(tx: DbOrTx, sub: Stripe.Subscription
   }
   const [row] = await tx.update(memberships).set(patch).where(eq(memberships.id, m.id)).returning();
   // Canceled from the Stripe dashboard: confirm in writing like any cancellation.
-  if (cancelScheduled && !m.cancelAtPeriodEnd && row) await sendMembershipCanceled(tx, row, row.currentPeriodEnd ?? ctx.eventAt);
+  if (cancelScheduled && !m.cancelAtPeriodEnd && row)
+    await sendMembershipCanceled(tx, row, row.currentPeriodEnd ?? ctx.eventAt);
 }
 
 /** customer.subscription.deleted: the membership has ended. */
-export async function onSubscriptionDeleted(tx: DbOrTx, sub: Stripe.Subscription, ctx: { eventAt: Date }): Promise<void> {
+export async function onSubscriptionDeleted(
+  tx: DbOrTx,
+  sub: Stripe.Subscription,
+  ctx: { eventAt: Date },
+): Promise<void> {
   const m = await membershipForSubscription(tx, sub.id, sub.metadata?.membershipId ?? null);
   if (!m || m.status === 'canceled') return;
   const endedAt = sub.ended_at ? new Date(sub.ended_at * 1000) : ctx.eventAt;
@@ -749,4 +896,3 @@ export async function onSubscriptionDeleted(tx: DbOrTx, sub: Stripe.Subscription
     metadata: { endedAt: endedAt.toISOString() },
   });
 }
-

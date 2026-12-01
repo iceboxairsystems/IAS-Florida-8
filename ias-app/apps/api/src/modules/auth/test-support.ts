@@ -29,10 +29,23 @@ export interface TestClient {
   platform: 'web' | 'ios' | 'android';
   cookie: string | undefined;
   token: string | undefined;
-  request(method: Method, url: string, body?: unknown, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
-  post(url: string, body?: unknown, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
+  request(
+    method: Method,
+    url: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<LightMyRequestResponse>;
+  post(
+    url: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<LightMyRequestResponse>;
   get(url: string, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
-  patch(url: string, body?: unknown, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
+  patch(
+    url: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<LightMyRequestResponse>;
   del(url: string, headers?: Record<string, string>): Promise<LightMyRequestResponse>;
 }
 
@@ -60,7 +73,9 @@ export function client(
         remoteAddress: c.ip,
       });
       const set = res.cookies.find((k) => k.name === 'ias_session');
-      if (set) c.cookie = set.value && (!set.expires || set.expires.getTime() > Date.now()) ? set.value : undefined;
+      if (set)
+        c.cookie =
+          set.value && (!set.expires || set.expires.getTime() > Date.now()) ? set.value : undefined;
       if (res.headers['content-type']?.toString().includes('application/json')) {
         const json = res.json() as { token?: unknown };
         if (typeof json?.token === 'string') c.token = json.token;

@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotifyInput } from '../notifications/service';
 import { setupTestApp, type TestContext } from '../../../test/helpers';
-import { DEFAULT_AUTH_RATE_LIMITS, loadAuthLimits, UnknownAccountThrottle, LOCKOUT_MS } from './limits';
+import {
+  DEFAULT_AUTH_RATE_LIMITS,
+  loadAuthLimits,
+  UnknownAccountThrottle,
+  LOCKOUT_MS,
+} from './limits';
 import { client, nextIp, staffWithPassword } from './test-support';
 
 vi.mock('../notifications/service', async (importOriginal) => ({
@@ -26,23 +31,49 @@ describe('per-IP rate limits on sign-in endpoints', () => {
     const ip = nextIp();
     const c = client(t, { ip });
     const statuses = [];
-    for (let i = 0; i < 3; i++) statuses.push((await c.post('/api/v1/auth/staff/login', { email: `x${i}@test.com`, password: 'nope nope nope' })).statusCode);
+    for (let i = 0; i < 3; i++)
+      statuses.push(
+        (
+          await c.post('/api/v1/auth/staff/login', {
+            email: `x${i}@test.com`,
+            password: 'nope nope nope',
+          })
+        ).statusCode,
+      );
     expect(statuses).toEqual([401, 401, 401]);
-    const blocked = await c.post('/api/v1/auth/staff/login', { email: a.email, password: a.password });
+    const blocked = await c.post('/api/v1/auth/staff/login', {
+      email: a.email,
+      password: a.password,
+    });
     expect(blocked.statusCode).toBe(429);
     expect(blocked.json().error).toMatchObject({ code: 'rate_limited' });
     expect(blocked.headers['retry-after']).toBeDefined();
     // Another IP is not affected.
-    expect((await client(t).post('/api/v1/auth/staff/login', { email: a.email, password: a.password })).statusCode).toBe(200);
+    expect(
+      (await client(t).post('/api/v1/auth/staff/login', { email: a.email, password: a.password }))
+        .statusCode,
+    ).toBe(200);
   });
 
   it.each([
     ['/api/v1/auth/portal/request-code', { phone: '+13055550101' }, 2],
     ['/api/v1/auth/portal/verify-code', { phone: '+13055550101', code: '123456' }, 2],
-    ['/api/v1/auth/portal/register', { name: 'Rate Test', email: 'rate@example.com', language: 'en' }, 1],
+    [
+      '/api/v1/auth/portal/register',
+      { name: 'Rate Test', email: 'rate@example.com', language: 'en' },
+      1,
+    ],
     ['/api/v1/auth/staff/forgot-password', { email: 'someone@example.com' }, 2],
-    ['/api/v1/auth/staff/reset-password', { token: 'A'.repeat(43), password: 'long enough password' }, 2],
-    ['/api/v1/auth/staff/accept-invite', { token: 'A'.repeat(43), password: 'long enough password' }, 2],
+    [
+      '/api/v1/auth/staff/reset-password',
+      { token: 'A'.repeat(43), password: 'long enough password' },
+      2,
+    ],
+    [
+      '/api/v1/auth/staff/accept-invite',
+      { token: 'A'.repeat(43), password: 'long enough password' },
+      2,
+    ],
     ['/api/v1/auth/staff/mfa/verify', { code: '123456' }, 2],
   ])('limits %s', async (url, body, allowed) => {
     const c = client(t);
@@ -55,9 +86,15 @@ describe('per-IP rate limits on sign-in endpoints', () => {
   it('keeps a separate counter per route', async () => {
     const ip = nextIp();
     const c = client(t, { ip });
-    for (let i = 0; i < 3; i++) await c.post('/api/v1/auth/portal/request-code', { phone: '+13055550101' });
-    expect((await c.post('/api/v1/auth/portal/request-code', { phone: '+13055550101' })).statusCode).toBe(429);
-    expect((await c.post('/api/v1/auth/portal/verify-code', { phone: '+13055550101', code: '123456' })).statusCode).toBe(400);
+    for (let i = 0; i < 3; i++)
+      await c.post('/api/v1/auth/portal/request-code', { phone: '+13055550101' });
+    expect(
+      (await c.post('/api/v1/auth/portal/request-code', { phone: '+13055550101' })).statusCode,
+    ).toBe(429);
+    expect(
+      (await c.post('/api/v1/auth/portal/verify-code', { phone: '+13055550101', code: '123456' }))
+        .statusCode,
+    ).toBe(400);
   });
 
   it('does not let a client dodge the limit with a forged X-Forwarded-For (no trusted proxy configured)', async () => {
@@ -66,12 +103,17 @@ describe('per-IP rate limits on sign-in endpoints', () => {
     const statuses: number[] = [];
     for (let i = 0; i < 4; i++) {
       statuses.push(
-        (await c.post('/api/v1/auth/portal/request-code', { phone: '+13055550101' }, { 'x-forwarded-for': `203.0.113.${i}` })).statusCode,
+        (
+          await c.post(
+            '/api/v1/auth/portal/request-code',
+            { phone: '+13055550101' },
+            { 'x-forwarded-for': `203.0.113.${i}` },
+          )
+        ).statusCode,
       );
     }
     expect(statuses).toEqual([202, 202, 429, 429]);
   });
-
 });
 
 describe('loadAuthLimits', () => {
@@ -80,16 +122,22 @@ describe('loadAuthLimits', () => {
   });
 
   it('parses overrides', () => {
-    const limits = loadAuthLimits({ AUTH_RATE_LIMITS: ' staffLogin=20/600 , portalVerifyCode=4/120', AUTH_RESPONSE_FLOOR_MS: '0' });
+    const limits = loadAuthLimits({
+      AUTH_RATE_LIMITS: ' staffLogin=20/600 , portalVerifyCode=4/120',
+      AUTH_RESPONSE_FLOOR_MS: '0',
+    });
     expect(limits.rate.staffLogin).toEqual({ max: 20, windowMs: 600_000 });
     expect(limits.rate.portalVerifyCode).toEqual({ max: 4, windowMs: 120_000 });
     expect(limits.rate.portalRegister).toEqual(DEFAULT_AUTH_RATE_LIMITS.portalRegister);
     expect(limits.responseFloorMs).toBe(0);
   });
 
-  it.each(['staffLogin=10', 'nope=1/60', 'staffLogin=0/60', 'staffLogin=abc/60', 'toString=1/60'])('rejects %s', (value) => {
-    expect(() => loadAuthLimits({ AUTH_RATE_LIMITS: value })).toThrow(/AUTH_RATE_LIMITS/);
-  });
+  it.each(['staffLogin=10', 'nope=1/60', 'staffLogin=0/60', 'staffLogin=abc/60', 'toString=1/60'])(
+    'rejects %s',
+    (value) => {
+      expect(() => loadAuthLimits({ AUTH_RATE_LIMITS: value })).toThrow(/AUTH_RATE_LIMITS/);
+    },
+  );
 
   it('rejects a bad response floor', () => {
     expect(() => loadAuthLimits({ AUTH_RESPONSE_FLOOR_MS: '-1' })).toThrow();
