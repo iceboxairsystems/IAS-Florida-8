@@ -1,9 +1,4 @@
-import Fastify, {
-  type FastifyError,
-  type FastifyInstance,
-  type FastifyRequest,
-  type FastifyServerOptions,
-} from 'fastify';
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
@@ -13,6 +8,7 @@ import { API_PREFIX, type ApiErrorBody } from '@ias/shared';
 import type { AppConfig } from './config';
 import type { Database } from './db/client';
 import { AppError } from './lib/errors';
+import { rateLimitKey } from './lib/rate-limit';
 import { createStorage, type Storage } from './lib/storage';
 import authPlugin from './plugins/auth';
 import { modules } from './modules';
@@ -31,14 +27,6 @@ const PG_ERRORS: Record<string, { status: number; code: ApiErrorBody['error']['c
   '23514': { status: 400, code: 'bad_request', message: 'A value is out of range' },
   '42501': { status: 409, code: 'conflict', message: 'This record is locked and cannot be changed' },
 };
-
-/**
- * Rate-limit bucket of a request: the signed-in session, else the client IP.
- * Route-level limits (`routeRateLimit`) use the same key.
- */
-export function rateLimitKey(request: FastifyRequest): string {
-  return request.auth ? `${request.auth.kind}:${request.auth.sessionId}` : `ip:${request.ip}`;
-}
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const { config, db } = options;
@@ -89,10 +77,8 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     global: true,
     max: 300,
     timeWindow: '1 minute',
-    // Per signed-in session when the credential is valid, else per IP. The auth plugin's root
-    // onRequest hook runs before this route-level hook, so `request.auth` is already resolved.
-    // (Keying on the raw Authorization header let anyone dodge the limit with made-up tokens.)
-    keyGenerator: (request) => rateLimitKey(request),
+    // Per signed-in session when the credential is valid, else per IP (see lib/rate-limit.ts).
+    keyGenerator: rateLimitKey,
     errorResponseBuilder: (_request, context) => {
       const body: ApiErrorBody & { statusCode: number } = {
         statusCode: context.statusCode,
