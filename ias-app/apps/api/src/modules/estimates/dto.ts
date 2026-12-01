@@ -9,7 +9,13 @@ import {
   type EstimateStatus,
   type EstimateSummaryDto,
 } from '@ias/shared';
-import { costAndMargin, type EstimateBundle, type EstimateDocPricing, type EstimateDocument, type EstimateRow } from './document';
+import {
+  costAndMargin,
+  type EstimateBundle,
+  type EstimateDocPricing,
+  type EstimateDocument,
+  type EstimateRow,
+} from './document';
 
 export interface EstimateDtoOptions {
   includeCosts: boolean;
@@ -24,8 +30,15 @@ export interface EstimateDtoOptions {
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
 /** Sent estimates past their validity show as expired right away. */
-export function effectiveStatus(row: Pick<EstimateRow, 'status' | 'validUntil'>, now: Date): EstimateStatus {
-  if ((row.status === 'sent' || row.status === 'viewed') && row.validUntil && row.validUntil.getTime() <= now.getTime())
+export function effectiveStatus(
+  row: Pick<EstimateRow, 'status' | 'validUntil'>,
+  now: Date,
+): EstimateStatus {
+  if (
+    (row.status === 'sent' || row.status === 'viewed') &&
+    row.validUntil &&
+    row.validUntil.getTime() <= now.getTime()
+  )
     return 'expired';
   return row.status;
 }
@@ -56,7 +69,11 @@ function pricingDto(
  * `document` supplies the customer-facing options, lines and prices: the
  * sealed snapshot for signed estimates, a live preview otherwise.
  */
-export function toEstimateDto(bundle: EstimateBundle, document: EstimateDocument, options: EstimateDtoOptions): EstimateDto {
+export function toEstimateDto(
+  bundle: EstimateBundle,
+  document: EstimateDocument,
+  options: EstimateDtoOptions,
+): EstimateDto {
   const { estimate, customer, property, job } = bundle;
   const status = effectiveStatus(estimate, options.now);
   const liveLines = new Map(bundle.options.flatMap((o) => o.lines.map((l) => [l.id, l] as const)));
@@ -113,7 +130,9 @@ export function toEstimateDto(bundle: EstimateBundle, document: EstimateDocument
         const rows = option.lines.map((l) => liveLines.get(l.id)).filter((l) => l !== undefined);
         const costs = options.includeCosts
           ? costAndMargin(
-              rows.length === option.lines.length ? rows : option.lines.map((l) => ({ ...l, unitCostCents: null })),
+              rows.length === option.lines.length
+                ? rows
+                : option.lines.map((l) => ({ ...l, unitCostCents: null })),
               option.pricing,
             )
           : null;
@@ -135,7 +154,9 @@ export function toEstimateDto(bundle: EstimateBundle, document: EstimateDocument
               quantity: l.quantity,
               unitPriceCents: l.unitPriceCents,
               amountCents: l.amountCents,
-              ...(options.includeCosts ? { unitCostCents: liveLines.get(l.id)?.unitCostCents ?? null } : {}),
+              ...(options.includeCosts
+                ? { unitCostCents: liveLines.get(l.id)?.unitCostCents ?? null }
+                : {}),
               taxable: l.taxable,
               memberDiscountEligible: l.memberDiscountEligible,
               sortOrder: l.sortOrder,

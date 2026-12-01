@@ -330,3 +330,31 @@ export async function sha256File(filePath: string): Promise<string> {
 export async function listBackupRuns(db: DbOrTx, limit = 30) {
   return db.select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(limit);
 }
+
+/**
+ * Restores a decrypted pg_dump archive into `targetUrl` with pg_restore
+ * (no owners/privileges, one transaction, stop on the first error).
+ * `clean` drops existing objects first: only for replacing a damaged database.
+ */
+export async function restoreDump(options: {
+  dumpFile: string;
+  targetUrl: string;
+  pgRestore: string;
+  clean?: boolean;
+}): Promise<void> {
+  const conn = connectionForCli(options.targetUrl);
+  const args = ['--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction', `--dbname=${conn.url}`];
+  if (options.clean) args.push('--clean', '--if-exists');
+  args.push(options.dumpFile);
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(options.pgRestore, args, { env: { ...process.env, ...conn.env }, stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (d: Buffer) => {
+      stderr = (stderr + d.toString('utf8')).slice(-4000);
+    });
+    child.on('error', (err) => reject(new Error(`Could not run ${options.pgRestore}: ${err.message}`)));
+    child.on('close', (code) =>
+      code === 0 ? resolve() : reject(new Error(redact(`pg_restore failed (exit ${code}): ${stderr.trim()}`, conn.password))),
+    );
+  });
+}

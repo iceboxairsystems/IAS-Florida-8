@@ -13,7 +13,10 @@ export const reportRangeQuerySchema = z
     /** Default: today. Inclusive. */
     to: dateSchema.optional(),
   })
-  .refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'The start date must be before the end date', path: ['from'] });
+  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+    message: 'The start date must be before the end date',
+    path: ['from'],
+  });
 export type ReportRangeQuery = z.input<typeof reportRangeQuerySchema>;
 
 export const REPORT_EXPORT_DATASETS = [
@@ -38,7 +41,10 @@ export const reportExportQuerySchema = z
       .transform((v) => v === 'true')
       .optional(),
   })
-  .refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'The start date must be before the end date', path: ['from'] });
+  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+    message: 'The start date must be before the end date',
+    path: ['from'],
+  });
 export type ReportExportQuery = z.input<typeof reportExportQuerySchema>;
 
 export const INVOICE_AGING_BUCKETS = ['0_30', '31_60', '61_90', '90_plus'] as const;

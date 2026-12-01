@@ -79,7 +79,10 @@ export function parseCsv(input: string): ParsedCsv {
         // After a closing quote only a separator or a line break may follow.
         const next = text[i];
         if (next !== undefined && next !== delimiter && next !== '\n' && next !== '\r') {
-          throw new CsvParseError(`Unexpected character after a closing quote on line ${line}`, line);
+          throw new CsvParseError(
+            `Unexpected character after a closing quote on line ${line}`,
+            line,
+          );
         }
         continue;
       }
@@ -116,7 +119,11 @@ export function parseCsv(input: string): ParsedCsv {
     field += ch;
     i += 1;
   }
-  if (inQuotes) throw new CsvParseError(`A quoted value that starts on line ${recordLine} is never closed`, recordLine);
+  if (inQuotes)
+    throw new CsvParseError(
+      `A quoted value that starts on line ${recordLine} is never closed`,
+      recordLine,
+    );
   if (field.length > 0 || fields.length > 0 || quotedField) endRecord();
   return { delimiter, records };
 }
@@ -151,7 +158,8 @@ function formatTimestamp(d: Date, timeZone: string): string {
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(d);
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
 }
 
@@ -172,7 +180,11 @@ export function centsToDollars(cents: number | null | undefined): string | null 
 }
 
 /** Builds a complete CSV document (BOM + header + rows, CRLF). */
-export function toCsv(header: readonly string[], rows: CsvCell[][], options: CsvFormatOptions): string {
+export function toCsv(
+  header: readonly string[],
+  rows: CsvCell[][],
+  options: CsvFormatOptions,
+): string {
   const lines = [header.map((h) => quote(escapeFormula(h))).join(',')];
   for (const row of rows) lines.push(row.map((cell) => formatCell(cell, options)).join(','));
   return `\uFEFF${lines.join('\r\n')}\r\n`;

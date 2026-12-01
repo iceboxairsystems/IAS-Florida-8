@@ -12,7 +12,7 @@ describe('parseCsv (RFC 4180)', () => {
   });
 
   it('accepts CRLF, a byte order mark, blank lines and a last line without a newline', () => {
-    const { records } = parseCsv('﻿a,b\r\n\r\n1,2\r\n3,');
+    const { records } = parseCsv('\uFEFFa,b\r\n\r\n1,2\r\n3,');
     expect(records.map((r) => r.fields)).toEqual([
       ['a', 'b'],
       ['1', '2'],
@@ -40,7 +40,9 @@ describe('toCsv', () => {
       [['Pérez, José', '105.93', true, new Date('2026-12-01T15:30:00Z'), null]],
       { timeZone: 'America/New_York' },
     );
-    expect(csv).toBe('﻿name,amount,ok,when,empty\r\n"Pérez, José",105.93,true,2026-12-01 10:30,\r\n');
+    expect(csv).toBe(
+      '\uFEFFname,amount,ok,when,empty\r\n"Pérez, José",105.93,true,2026-12-01 10:30,\r\n',
+    );
   });
 
   it('neutralizes formulas but leaves plain numbers alone', () => {
@@ -65,14 +67,25 @@ describe('toCsv', () => {
 
 describe('local dates', () => {
   it('converts local midnight in Miami to UTC across daylight saving time', () => {
-    expect(startOfLocalDay('2026-12-01', 'America/New_York').toISOString()).toBe('2026-12-01T05:00:00.000Z');
-    expect(startOfLocalDay('2026-07-01', 'America/New_York').toISOString()).toBe('2026-07-01T04:00:00.000Z');
-    expect(startOfLocalDay('2026-03-08', 'America/New_York').toISOString()).toBe('2026-03-08T05:00:00.000Z');
+    expect(startOfLocalDay('2026-12-01', 'America/New_York').toISOString()).toBe(
+      '2026-12-01T05:00:00.000Z',
+    );
+    expect(startOfLocalDay('2026-07-01', 'America/New_York').toISOString()).toBe(
+      '2026-07-01T04:00:00.000Z',
+    );
+    expect(startOfLocalDay('2026-03-08', 'America/New_York').toISOString()).toBe(
+      '2026-03-08T05:00:00.000Z',
+    );
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
   });
 
   it('defaults to the current month so far', () => {
-    const range = localRange('America/New_York', undefined, undefined, new Date('2026-12-15T12:00:00Z'));
+    const range = localRange(
+      'America/New_York',
+      undefined,
+      undefined,
+      new Date('2026-12-15T12:00:00Z'),
+    );
     expect(range.from).toBe('2026-12-01');
     expect(range.to).toBe('2026-12-15');
     expect(range.end.toISOString()).toBe('2026-12-16T05:00:00.000Z');

@@ -3,7 +3,21 @@
  * conversion and memberships, plus spreadsheet exports of everything.
  * Date ranges are local calendar dates in the business time zone.
  */
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, notInArray, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  notInArray,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from 'drizzle-orm';
 import {
   INVOICE_AGING_BUCKETS,
   type InvoiceAgingBucket,
@@ -96,7 +110,13 @@ export async function reportSummary(
       amountCents: bigint(sql`sum(${payments.amountCents} - ${payments.refundedCents})`),
     })
     .from(payments)
-    .where(and(inArray(payments.status, ['succeeded', 'refunded']), gte(receivedAt, range.start), lt(receivedAt, range.end)))
+    .where(
+      and(
+        inArray(payments.status, ['succeeded', 'refunded']),
+        gte(receivedAt, range.start),
+        lt(receivedAt, range.end),
+      ),
+    )
     .groupBy(payments.method)
     .orderBy(asc(payments.method));
 
@@ -120,7 +140,9 @@ export async function reportSummary(
   for (const inv of unpaid) {
     const balance = balanceOf(inv);
     if (balance <= 0) continue;
-    const bucket = aging.get(agingBucket(daysBetween(inv.dueAt ?? inv.issuedAt ?? inv.createdAt, now)))!;
+    const bucket = aging.get(
+      agingBucket(daysBetween(inv.dueAt ?? inv.issuedAt ?? inv.createdAt, now)),
+    )!;
     bucket.count += 1;
     bucket.balanceCents += balance;
     outstandingCount += 1;
@@ -167,7 +189,11 @@ export async function reportSummary(
 
   // Active memberships and monthly recurring revenue.
   const activeMemberships = await db
-    .select({ plan: memberships.plan, priceCents: memberships.priceCents, interval: memberships.billingInterval })
+    .select({
+      plan: memberships.plan,
+      priceCents: memberships.priceCents,
+      interval: memberships.billingInterval,
+    })
     .from(memberships)
     .where(eq(memberships.status, 'active'));
   const plans = new Map<MembershipPlan, { active: number; mrrCents: number }>();
@@ -192,7 +218,11 @@ export async function reportSummary(
     collected: {
       count: collectedRows.reduce((s, r) => s + r.count, 0),
       totalCents: collectedTotal,
-      byMethod: collectedRows.map((r) => ({ method: r.method as PaymentMethodKind, count: r.count, amountCents: r.amountCents })),
+      byMethod: collectedRows.map((r) => ({
+        method: r.method as PaymentMethodKind,
+        count: r.count,
+        amountCents: r.amountCents,
+      })),
     },
     outstanding: {
       count: outstandingCount,
@@ -202,7 +232,11 @@ export async function reportSummary(
     jobs: {
       completed: byType.reduce((s, r) => s + r.count, 0),
       byType: byType.map((r) => ({ type: r.type as JobType, count: r.count })),
-      byTechnician: byTechnician.map((r) => ({ staffUserId: r.staffUserId, name: r.name, count: r.count })),
+      byTechnician: byTechnician.map((r) => ({
+        staffUserId: r.staffUserId,
+        name: r.name,
+        count: r.count,
+      })),
     },
     estimates: {
       sent: sentRows.length,
@@ -214,7 +248,11 @@ export async function reportSummary(
     memberships: {
       active: activeMemberships.length,
       mrrCents: [...plans.values()].reduce((s, p) => s + p.mrrCents, 0),
-      byPlan: [...plans.entries()].map(([plan, v]) => ({ plan, active: v.active, mrrCents: v.mrrCents })),
+      byPlan: [...plans.entries()].map(([plan, v]) => ({
+        plan,
+        active: v.active,
+        mrrCents: v.mrrCents,
+      })),
     },
   });
 }
@@ -232,7 +270,11 @@ export interface ExportOptions {
 }
 
 /** Optional [start, end) bounds for a dataset's date column. */
-function bounds(timeZone: string, from?: string, to?: string): Pick<UtcRange, 'start' | 'end'> | null {
+function bounds(
+  timeZone: string,
+  from?: string,
+  to?: string,
+): Pick<UtcRange, 'start' | 'end'> | null {
   if (!from && !to) return null;
   return {
     start: from ? startOfLocalDay(from, timeZone) : new Date(0),
@@ -244,7 +286,10 @@ function within(column: SQL, range: Pick<UtcRange, 'start' | 'end'> | null): SQL
   return range ? and(gte(column, range.start), lt(column, range.end)) : undefined;
 }
 
-async function customersTable(db: DbOrTx, range: Pick<UtcRange, 'start' | 'end'> | null): Promise<CsvTable> {
+async function customersTable(
+  db: DbOrTx,
+  range: Pick<UtcRange, 'start' | 'end'> | null,
+): Promise<CsvTable> {
   const rows = await db
     .select()
     .from(customers)
@@ -270,13 +315,18 @@ async function customersTable(db: DbOrTx, range: Pick<UtcRange, 'start' | 'end'>
   );
 }
 
-async function jobsTable(db: DbOrTx, range: Pick<UtcRange, 'start' | 'end'> | null): Promise<CsvTable> {
+async function jobsTable(
+  db: DbOrTx,
+  range: Pick<UtcRange, 'start' | 'end'> | null,
+): Promise<CsvTable> {
   const rows = await db
     .select({ job: jobs, customerName: customers.displayName, property: properties })
     .from(jobs)
     .innerJoin(customers, eq(customers.id, jobs.customerId))
     .leftJoin(properties, eq(properties.id, jobs.propertyId))
-    .where(within(sql`coalesce(${jobs.completedAt}, ${jobs.scheduledStart}, ${jobs.createdAt})`, range))
+    .where(
+      within(sql`coalesce(${jobs.completedAt}, ${jobs.scheduledStart}, ${jobs.createdAt})`, range),
+    )
     .orderBy(asc(jobs.number));
   const techs = rows.length
     ? await db
@@ -301,7 +351,11 @@ async function jobsTable(db: DbOrTx, range: Pick<UtcRange, 'start' | 'end'> | nu
   );
 }
 
-async function estimatesTable(db: DbOrTx, range: Pick<UtcRange, 'start' | 'end'> | null, now: Date): Promise<CsvTable> {
+async function estimatesTable(
+  db: DbOrTx,
+  range: Pick<UtcRange, 'start' | 'end'> | null,
+  now: Date,
+): Promise<CsvTable> {
   const rows = await db
     .select({ estimate: estimates, customerName: customers.displayName, jobNumber: jobs.number })
     .from(estimates)
@@ -338,7 +392,10 @@ async function estimatesTable(db: DbOrTx, range: Pick<UtcRange, 'start' | 'end'>
   );
 }
 
-function invoiceConditions(range: Pick<UtcRange, 'start' | 'end'> | null, unpaid: boolean | undefined): SQL | undefined {
+function invoiceConditions(
+  range: Pick<UtcRange, 'start' | 'end'> | null,
+  unpaid: boolean | undefined,
+): SQL | undefined {
   return and(
     within(sql`coalesce(${invoices.issuedAt}, ${invoices.createdAt})`, range),
     unpaid ? inArray(invoices.status, ['open', 'partially_paid']) : undefined,
@@ -382,9 +439,16 @@ async function invoiceLinesTable(
   return invoiceLinesCsv(rows, { includeCosts: options.includeCosts });
 }
 
-async function paymentsTable(db: DbOrTx, range: Pick<UtcRange, 'start' | 'end'> | null): Promise<CsvTable> {
+async function paymentsTable(
+  db: DbOrTx,
+  range: Pick<UtcRange, 'start' | 'end'> | null,
+): Promise<CsvTable> {
   const rows = await db
-    .select({ payment: payments, customerName: customers.displayName, invoiceNumber: invoices.number })
+    .select({
+      payment: payments,
+      customerName: customers.displayName,
+      invoiceNumber: invoices.number,
+    })
     .from(payments)
     .innerJoin(customers, eq(customers.id, payments.customerId))
     .leftJoin(invoices, eq(invoices.id, payments.invoiceId))
@@ -394,11 +458,16 @@ async function paymentsTable(db: DbOrTx, range: Pick<UtcRange, 'start' | 'end'> 
 }
 
 /** One dataset as a CSV document (UTF-8 with BOM, formulas neutralized). */
-export async function exportDataset(db: DbOrTx, dataset: ReportExportDataset, options: ExportOptions): Promise<string> {
+export async function exportDataset(
+  db: DbOrTx,
+  dataset: ReportExportDataset,
+  options: ExportOptions,
+): Promise<string> {
   const settings = await getSettings(db);
   const timeZone = settings.timezone;
   const now = options.now ?? new Date();
-  if (dataset === 'pricebook') return exportPriceBookCsv(db, { includeCosts: options.includeCosts, active: 'all', timeZone });
+  if (dataset === 'pricebook')
+    return exportPriceBookCsv(db, { includeCosts: options.includeCosts, active: 'all', timeZone });
   const range = bounds(timeZone, options.from, options.to);
   let table: CsvTable;
   switch (dataset) {

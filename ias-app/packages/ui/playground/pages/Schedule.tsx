@@ -39,7 +39,7 @@ export function SchedulePage() {
           <Button variant="ghost" size="sm">
             {t('date.today')}
           </Button>
-          <span className="ml-2 font-display text-lg">{f.date(DEMO_NOW, 'full')}</span>
+          <span className="ml-2 font-display text-lg">{f.date(DEMO_NOW, 'weekday')}</span>
         </div>
       </PageHeader>
       <ScheduleGrid

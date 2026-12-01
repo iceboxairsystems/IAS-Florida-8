@@ -200,7 +200,8 @@ const LABELS = {
     viaTechnician: 'el dispositivo del técnico',
     viaApp: 'la app de IAS Florida',
     sealed: 'Copia sellada (SHA-256)',
-    sealedNote: 'Esta es la copia sellada del presupuesto tal como se firmó. No se puede modificar.',
+    sealedNote:
+      'Esta es la copia sellada del presupuesto tal como se firmó. No se puede modificar.',
     page: 'Página',
     of: 'de',
     paidStamp: 'PAGADA',
@@ -239,7 +240,12 @@ export function pdfSafeText(input: string): string {
     else if (code === 0x202f || code === 0x2007 || code === 0x2009 || code === 0x00a0) out += ' ';
     else if (code === 0x2212) out += '-';
     else if (code === 0x2022) out += '•';
-    else if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa1 && code <= 0xff) || WIN_ANSI_EXTRA.has(ch)) out += ch;
+    else if (
+      (code >= 0x20 && code <= 0x7e) ||
+      (code >= 0xa1 && code <= 0xff) ||
+      WIN_ANSI_EXTRA.has(ch)
+    )
+      out += ch;
     else if (code === 0x09) out += ' ';
     else if (code >= 0x20) out += '?';
   }
@@ -256,7 +262,10 @@ function formatQuantity(q: number): string {
 
 function formatDate(d: Date, lang: Language, timeZone: string): string {
   return pdfSafeText(
-    new Intl.DateTimeFormat(lang === 'es' ? 'es-US' : 'en-US', { timeZone, dateStyle: 'long' }).format(d),
+    new Intl.DateTimeFormat(lang === 'es' ? 'es-US' : 'en-US', {
+      timeZone,
+      dateStyle: 'long',
+    }).format(d),
   );
 }
 
@@ -282,8 +291,11 @@ function lineDescription(line: PdfLine, lang: Language): string {
 
 function ruleText(rule: AppliedRule, lang: Language, context: 'estimate' | 'invoice'): string {
   const label =
-    (context === 'estimate' ? ESTIMATE_RULE_LABELS[rule.code]?.[lang] : undefined) ?? APPLIED_RULE_LABELS[rule.code][lang];
-  return rule.amountCents !== undefined && rule.amountCents > 0 ? `${label} (${money(rule.amountCents, lang)})` : label;
+    (context === 'estimate' ? ESTIMATE_RULE_LABELS[rule.code]?.[lang] : undefined) ??
+    APPLIED_RULE_LABELS[rule.code][lang];
+  return rule.amountCents !== undefined && rule.amountCents > 0
+    ? `${label} (${money(rule.amountCents, lang)})`
+    : label;
 }
 
 const BLACK = '#000000';
@@ -343,7 +355,18 @@ class Writer {
     return false;
   }
 
-  text(value: string, options: { size?: number; bold?: boolean; x?: number; width?: number; align?: 'left' | 'right' | 'center'; gap?: number; mono?: boolean } = {}): void {
+  text(
+    value: string,
+    options: {
+      size?: number;
+      bold?: boolean;
+      x?: number;
+      width?: number;
+      align?: 'left' | 'right' | 'center';
+      gap?: number;
+      mono?: boolean;
+    } = {},
+  ): void {
     const size = options.size ?? 9.5;
     const font = options.mono ? 'Courier' : options.bold ? 'Helvetica-Bold' : 'Helvetica';
     const width = options.width ?? this.width;
@@ -386,10 +409,16 @@ class Writer {
 
     const rightX = this.left + 270;
     const rightWidth = this.width - 270;
-    doc.font('Helvetica-Bold').fontSize(18).text(pdfSafeText(title), rightX, top, { width: rightWidth, align: 'right' });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(18)
+      .text(pdfSafeText(title), rightX, top, { width: rightWidth, align: 'right' });
     doc.font('Helvetica').fontSize(9);
     for (const [label, value] of facts) {
-      doc.text(pdfSafeText(`${label}: ${value}`), rightX, doc.y, { width: rightWidth, align: 'right' });
+      doc.text(pdfSafeText(`${label}: ${value}`), rightX, doc.y, {
+        width: rightWidth,
+        align: 'right',
+      });
     }
     if (stamp) {
       doc.moveDown(0.3);
@@ -411,7 +440,10 @@ class Writer {
     const colWidth = (this.width - 20) / 2;
     const startY = this.y;
     const doc = this.doc;
-    doc.font('Helvetica-Bold').fontSize(8.5).text(this.t.customer.toUpperCase(), this.left, startY, { width: colWidth });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .text(this.t.customer.toUpperCase(), this.left, startY, { width: colWidth });
     doc.font('Helvetica').fontSize(9.5);
     const customerLines = [
       customer.name,
@@ -419,14 +451,20 @@ class Writer {
       customer.phone ?? null,
       customer.email ?? null,
     ].filter((v): v is string => Boolean(v));
-    for (const line of customerLines) doc.text(pdfSafeText(line), this.left, doc.y, { width: colWidth });
+    for (const line of customerLines)
+      doc.text(pdfSafeText(line), this.left, doc.y, { width: colWidth });
     const leftBottom = doc.y;
 
     const rightX = this.left + colWidth + 20;
-    doc.font('Helvetica-Bold').fontSize(8.5).text(this.t.serviceAddress.toUpperCase(), rightX, startY, { width: colWidth });
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .text(this.t.serviceAddress.toUpperCase(), rightX, startY, { width: colWidth });
     doc.font('Helvetica').fontSize(9.5);
-    for (const line of serviceAddress ?? ['-']) doc.text(pdfSafeText(line), rightX, doc.y, { width: colWidth });
-    for (const [label, value] of extra) doc.text(pdfSafeText(`${label}: ${value}`), rightX, doc.y, { width: colWidth });
+    for (const line of serviceAddress ?? ['-'])
+      doc.text(pdfSafeText(line), rightX, doc.y, { width: colWidth });
+    for (const [label, value] of extra)
+      doc.text(pdfSafeText(`${label}: ${value}`), rightX, doc.y, { width: colWidth });
     this.y = Math.max(leftBottom, doc.y);
     this.hr(8, 10);
   }
@@ -476,7 +514,10 @@ class Writer {
       this.doc.text(formatQuantity(line.quantity), c.qtyX, y, { width: c.qtyW, align: 'right' });
       const unit = line.amountCents < 0 ? -line.unitPriceCents : line.unitPriceCents;
       this.doc.text(money(unit, this.lang), c.unitX, y, { width: c.unitW, align: 'right' });
-      this.doc.text(money(line.amountCents, this.lang), c.amountX, y, { width: c.amountW, align: 'right' });
+      this.doc.text(money(line.amountCents, this.lang), c.amountX, y, {
+        width: c.amountW,
+        align: 'right',
+      });
       this.y = y + h + 3;
       this.doc
         .moveTo(this.left, this.y)
@@ -513,7 +554,8 @@ class Writer {
     this.y += 4;
     this.text(title, { bold: true, size: 9 });
     this.y += 2;
-    for (const item of items) this.text(`• ${item}`, { size: 8.5, x: this.left + 6, width: this.width - 6 });
+    for (const item of items)
+      this.text(`• ${item}`, { size: 8.5, x: this.left + 6, width: this.width - 6 });
   }
 
   /** Adds "Page X of Y" and the company line to every page. */
@@ -537,11 +579,16 @@ class Writer {
         width: this.width / 2,
         lineBreak: false,
       });
-      this.doc.text(`${this.t.page} ${i - range.start + 1} ${this.t.of} ${range.count}`, this.left + this.width / 2, y, {
-        width: this.width / 2,
-        align: 'right',
-        lineBreak: false,
-      });
+      this.doc.text(
+        `${this.t.page} ${i - range.start + 1} ${this.t.of} ${range.count}`,
+        this.left + this.width / 2,
+        y,
+        {
+          width: this.width / 2,
+          align: 'right',
+          lineBreak: false,
+        },
+      );
       this.doc.page.margins.bottom = bottomMargin;
     }
   }
@@ -553,12 +600,16 @@ class Writer {
   }
 }
 
-function totalsRows(totals: PdfTotals, t: Labels): { label: string; cents: number; bold?: boolean; negative?: boolean }[] {
+function totalsRows(
+  totals: PdfTotals,
+  t: Labels,
+): { label: string; cents: number; bold?: boolean; negative?: boolean }[] {
   const rows: { label: string; cents: number; bold?: boolean; negative?: boolean }[] = [
     { label: t.subtotal, cents: totals.itemsCents },
   ];
   if (totals.feesCents > 0) rows.push({ label: t.fees, cents: totals.feesCents });
-  if (totals.discountCents > 0) rows.push({ label: t.discounts, cents: totals.discountCents, negative: true });
+  if (totals.discountCents > 0)
+    rows.push({ label: t.discounts, cents: totals.discountCents, negative: true });
   rows.push({ label: `${t.tax} (${taxPercent(totals.taxRateBps)})`, cents: totals.taxCents });
   rows.push({ label: t.total, cents: totals.totalCents, bold: true });
   return rows;
@@ -598,10 +649,17 @@ export async function renderEstimatePdf(data: EstimatePdfData): Promise<Buffer> 
   data.options.forEach((option, index) => {
     w.y += 8;
     w.ensure(70);
-    const marks = [option.recommended ? `(${t.recommended})` : '', option.approved ? `- ${t.approved}` : '']
+    const marks = [
+      option.recommended ? `(${t.recommended})` : '',
+      option.approved ? `- ${t.approved}` : '',
+    ]
       .filter(Boolean)
       .join(' ');
-    w.text(`${t.option} ${index + 1}: ${option.name}${marks ? `  ${marks}` : ''}`, { bold: true, size: 11.5, gap: 2 });
+    w.text(`${t.option} ${index + 1}: ${option.name}${marks ? `  ${marks}` : ''}`, {
+      bold: true,
+      size: 11.5,
+      gap: 2,
+    });
     if (option.description) w.text(option.description, { size: 9, gap: 4 });
     w.y += 2;
     w.table(option.lines);
@@ -643,15 +701,26 @@ export async function renderEstimatePdf(data: EstimatePdfData): Promise<Buffer> 
     w.y += 4;
     w.text(`${t.signedBy}: ${sig.signerName}`, { size: 9.5 });
     w.text(`${t.signedAt}: ${formatDateTime(sig.signedAt, lang, data.timezone)}`, { size: 9.5 });
-    w.text(`${t.signedVia}: ${sig.signedVia === 'client_app' ? t.viaApp : t.viaTechnician}`, { size: 9.5, gap: 6 });
+    w.text(`${t.signedVia}: ${sig.signedVia === 'client_app' ? t.viaApp : t.viaTechnician}`, {
+      size: 9.5,
+      gap: 6,
+    });
     w.text(`${t.sealed}:`, { size: 8, bold: true });
     w.text(sig.snapshotSha256, { size: 7.5, mono: true, gap: 2 });
     w.text(t.sealedNote, { size: 8 });
   } else {
     w.y += 28;
     const y = w.y;
-    w.doc.moveTo(w.left, y).lineTo(w.left + 230, y).lineWidth(0.75).stroke();
-    w.doc.moveTo(w.left + 260, y).lineTo(w.left + w.width, y).lineWidth(0.75).stroke();
+    w.doc
+      .moveTo(w.left, y)
+      .lineTo(w.left + 230, y)
+      .lineWidth(0.75)
+      .stroke();
+    w.doc
+      .moveTo(w.left + 260, y)
+      .lineTo(w.left + w.width, y)
+      .lineWidth(0.75)
+      .stroke();
     w.doc.font('Helvetica').fontSize(8.5);
     w.doc.text(t.signHere, w.left, y + 3, { width: 230 });
     w.doc.text(`${t.printName} / ${t.date}`, w.left + 260, y + 3, { width: w.width - 260 });
@@ -667,9 +736,16 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
   const facts: [string, string][] = [['#', data.number]];
   if (data.issuedAt) facts.push([t.issued, formatDate(data.issuedAt, lang, data.timezone)]);
   if (data.dueAt) facts.push([t.due, formatDate(data.dueAt, lang, data.timezone)]);
-  if (data.paidAt && data.status === 'paid') facts.push([t.paidOn, formatDate(data.paidAt, lang, data.timezone)]);
+  if (data.paidAt && data.status === 'paid')
+    facts.push([t.paidOn, formatDate(data.paidAt, lang, data.timezone)]);
   const stamp =
-    data.status === 'paid' ? t.paidStamp : data.status === 'void' ? t.voidStamp : data.status === 'draft' ? t.draftStamp : null;
+    data.status === 'paid'
+      ? t.paidStamp
+      : data.status === 'void'
+        ? t.voidStamp
+        : data.status === 'draft'
+          ? t.draftStamp
+          : null;
   w.header(t.invoice, facts, stamp);
 
   const extra: [string, string][] = [];
@@ -677,12 +753,15 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
   if (data.estimateNumber) extra.push([t.estimateRef, data.estimateNumber]);
   w.parties(data.customer, data.serviceAddress, extra);
 
-  if (data.status === 'void' && data.voidReason) w.text(`${t.voidStamp} - ${t.voidReason}: ${data.voidReason}`, { bold: true, gap: 6 });
+  if (data.status === 'void' && data.voidReason)
+    w.text(`${t.voidStamp} - ${t.voidReason}: ${data.voidReason}`, { bold: true, gap: 6 });
 
   w.table(data.lines);
   const rows = totalsRows(data.totals, t);
-  if (data.totals.amountPaidCents > 0) rows.push({ label: t.paid, cents: data.totals.amountPaidCents, negative: true });
-  if (data.status !== 'void') rows.push({ label: t.balance, cents: Math.max(0, data.totals.balanceCents), bold: true });
+  if (data.totals.amountPaidCents > 0)
+    rows.push({ label: t.paid, cents: data.totals.amountPaidCents, negative: true });
+  if (data.status !== 'void')
+    rows.push({ label: t.balance, cents: Math.max(0, data.totals.balanceCents), bold: true });
   w.totals(rows);
   w.bullets(
     t.pricingNotes,
@@ -701,7 +780,10 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
 export function sendPdf(reply: FastifyReply, pdf: Buffer, filename: string): FastifyReply {
   return reply
     .header('content-type', 'application/pdf')
-    .header('content-disposition', `inline; filename="${filename.replace(/[^A-Za-z0-9._-]/g, '_')}"`)
+    .header(
+      'content-disposition',
+      `inline; filename="${filename.replace(/[^A-Za-z0-9._-]/g, '_')}"`,
+    )
     .header('cache-control', 'private, no-store')
     .send(pdf);
 }

@@ -9,8 +9,7 @@
  * discount. Lines are frozen by a database trigger once the invoice leaves draft.
  */
 import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
-import type {
-  invoiceListQuerySchema} from '@ias/shared';
+import type { invoiceListQuerySchema } from '@ias/shared';
 import {
   formatMoney,
   invoiceNumberLabel,
@@ -24,7 +23,7 @@ import {
   type PricingContext,
   type PricingLineInput,
   type PricingResult,
-  type StaffRole
+  type StaffRole,
 } from '@ias/shared';
 import type { z } from 'zod';
 import type { DbOrTx } from '../../db/client';
@@ -50,7 +49,13 @@ import { getPricingMembership } from '../memberships/service';
 import { notify } from '../notifications/service';
 import { onInvoiceIssued } from '../payments/service';
 import { startOfLocalDay, addDays } from '../reports/dates';
-import { balanceOf, toInvoiceDto, toInvoiceSummaryDto, type InvoiceBundle, type InvoiceRow } from './dto';
+import {
+  balanceOf,
+  toInvoiceDto,
+  toInvoiceSummaryDto,
+  type InvoiceBundle,
+  type InvoiceRow,
+} from './dto';
 
 type JobRow = typeof jobs.$inferSelect;
 
@@ -77,11 +82,22 @@ interface JobPricing {
  * Builds the pricing for a job from the sealed copies of its signed estimates
  * and the job's facts (diagnostic visit, after hours, emergency, membership).
  */
-async function priceJob(tx: DbOrTx, job: JobRow, overrides: InvoiceOverrides | undefined, now: Date): Promise<JobPricing> {
+async function priceJob(
+  tx: DbOrTx,
+  job: JobRow,
+  overrides: InvoiceOverrides | undefined,
+  now: Date,
+): Promise<JobPricing> {
   const signed = await tx
     .select()
     .from(estimates)
-    .where(and(eq(estimates.jobId, job.id), eq(estimates.status, 'approved'), eq(estimates.locked, true)))
+    .where(
+      and(
+        eq(estimates.jobId, job.id),
+        eq(estimates.status, 'approved'),
+        eq(estimates.locked, true),
+      ),
+    )
     .orderBy(asc(estimates.signedAt), asc(estimates.number));
 
   const inputs: PricingLineInput[] = [];
@@ -92,7 +108,9 @@ async function priceJob(tx: DbOrTx, job: JobRow, overrides: InvoiceOverrides | u
     const snapshot = asSnapshot(estimate.snapshot);
     if (!snapshot) continue;
     if (snapshotSha256(snapshot) !== estimate.snapshotSha256) {
-      throw conflict(`The sealed copy of estimate E-${estimate.number} does not match its seal. Contact the owner.`);
+      throw conflict(
+        `The sealed copy of estimate E-${estimate.number} does not match its seal. Contact the owner.`,
+      );
     }
     const option = snapshot.options.find((o) => o.id === snapshot.chosenOptionId);
     if (!option) continue;
@@ -122,11 +140,17 @@ async function priceJob(tx: DbOrTx, job: JobRow, overrides: InvoiceOverrides | u
         taxable: line.taxable,
         memberDiscountEligible: line.memberDiscountEligible,
       });
-      lineMeta.set(line.id, { priceBookItemId: line.priceBookItemId, memberDiscountEligible: line.memberDiscountEligible });
+      lineMeta.set(line.id, {
+        priceBookItemId: line.priceBookItemId,
+        memberDiscountEligible: line.memberDiscountEligible,
+      });
     }
   }
 
-  const [customer] = await tx.select({ type: customers.type }).from(customers).where(eq(customers.id, job.customerId));
+  const [customer] = await tx
+    .select({ type: customers.type })
+    .from(customers)
+    .where(eq(customers.id, job.customerId));
   if (!customer) throw notFound('Customer');
   const serviceDate = job.startedAt ?? job.completedAt ?? now;
   const context: PricingContext = {
@@ -137,7 +161,9 @@ async function priceJob(tx: DbOrTx, job: JobRow, overrides: InvoiceOverrides | u
     afterHours: job.afterHours,
     emergency: job.emergency,
     serviceDate,
-    ...(overrides && (overrides.waiveDiagnosticFee || overrides.waiveAfterHoursFee) ? { overrides } : {}),
+    ...(overrides && (overrides.waiveDiagnosticFee || overrides.waiveAfterHoursFee)
+      ? { overrides }
+      : {}),
   };
   const settings = await getSettings(tx);
   return {
@@ -171,7 +197,9 @@ function totalsOf(pricing: JobPricing) {
     taxCents: r.taxCents,
     totalCents: r.totalCents,
     costCents: r.costCents,
-    appliedRules: r.appliedRules.map((a) => (a.amountCents === undefined ? { code: a.code } : { code: a.code, amountCents: a.amountCents })),
+    appliedRules: r.appliedRules.map((a) =>
+      a.amountCents === undefined ? { code: a.code } : { code: a.code, amountCents: a.amountCents },
+    ),
   };
 }
 
@@ -220,7 +248,12 @@ async function auditAs(
  * Runs another module's hook inside a savepoint so a failure there can never
  * undo the invoice; the failure is recorded in the audit log instead.
  */
-async function isolated(tx: DbOrTx, invoiceId: string, hook: string, fn: (sp: DbOrTx) => Promise<void>): Promise<void> {
+async function isolated(
+  tx: DbOrTx,
+  invoiceId: string,
+  hook: string,
+  fn: (sp: DbOrTx) => Promise<void>,
+): Promise<void> {
   try {
     await tx.transaction(async (sp) => fn(sp));
   } catch (err) {
@@ -232,7 +265,10 @@ async function isolated(tx: DbOrTx, invoiceId: string, hook: string, fn: (sp: Db
 }
 
 function formatLocalDate(d: Date, language: Language, timeZone: string): string {
-  return new Intl.DateTimeFormat(language === 'es' ? 'es-US' : 'en-US', { timeZone, dateStyle: 'long' }).format(d);
+  return new Intl.DateTimeFormat(language === 'es' ? 'es-US' : 'en-US', {
+    timeZone,
+    dateStyle: 'long',
+  }).format(d);
 }
 
 /** Queues invoice_sent with a link to the invoice in the client app. */
@@ -240,22 +276,17 @@ async function notifyInvoiceSent(tx: DbOrTx, invoice: InvoiceRow, now: Date): Pr
   const [customer] = await tx.select().from(customers).where(eq(customers.id, invoice.customerId));
   const language: Language = customer?.language ?? 'en';
   const settings = await getSettings(tx);
-  const label = invoiceNumberLabel(invoice.number);
-  const link = invoiceLink(invoice.id);
   await isolated(tx, invoice.id, 'notify', (sp) =>
     notify(sp, {
       key: 'invoice_sent',
       customerId: invoice.customerId,
       vars: {
         customerName: customer?.displayName ?? '',
-        invoiceNumber: label,
-        number: label,
-        total: formatMoney(invoice.totalCents, language),
-        amount: formatMoney(invoice.totalCents, language),
-        balance: formatMoney(balanceOf(invoice), language),
+        invoiceNumber: invoiceNumberLabel(invoice.number),
+        // Amount due now (the whole total on a new invoice).
+        amount: formatMoney(balanceOf(invoice), language),
         dueDate: invoice.dueAt ? formatLocalDate(invoice.dueAt, language, settings.timezone) : '',
-        link,
-        url: link,
+        link: invoiceLink(invoice.id),
       },
       related: { type: 'invoice', id: invoice.id },
     }),
@@ -272,7 +303,8 @@ async function issueInTx(tx: DbOrTx, invoiceId: string, now: Date): Promise<void
   await recalculateInvoicePaymentStatus(tx, invoiceId);
   const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId));
   if (!invoice) return;
-  if (balanceOf(invoice) > 0) await isolated(tx, invoiceId, 'onInvoiceIssued', (sp) => onInvoiceIssued(sp, invoiceId));
+  if (balanceOf(invoice) > 0)
+    await isolated(tx, invoiceId, 'onInvoiceIssued', (sp) => onInvoiceIssued(sp, invoiceId));
   await notifyInvoiceSent(tx, invoice, now);
 }
 
@@ -332,7 +364,9 @@ export async function buildInvoiceForJob(
       jobId: job.id,
       totalCents: pricing.result.totalCents,
       rules: pricing.result.appliedRules.map((r) => r.code),
-      ...(options.overrides ? { overrides: options.overrides, reason: options.overrideReason ?? null } : {}),
+      ...(options.overrides
+        ? { overrides: options.overrides, reason: options.overrideReason ?? null }
+        : {}),
     });
     if (options.issue && pricing.result.totalCents > 0) await issueInTx(tx, invoiceId, now);
     return { invoiceId, created: true };
@@ -360,19 +394,31 @@ export async function createInvoiceForCompletedJob(
  * refunded). Recomputes amountPaidCents from the payments table and moves the
  * invoice between open / partially_paid / paid, setting paidAt.
  */
-export async function recalculateInvoicePaymentStatus(db: DbOrTx, invoiceId: string): Promise<void> {
+export async function recalculateInvoicePaymentStatus(
+  db: DbOrTx,
+  invoiceId: string,
+): Promise<void> {
   await db.transaction(async (tx) => {
-    const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).for('update');
+    const [invoice] = await tx
+      .select()
+      .from(invoices)
+      .where(eq(invoices.id, invoiceId))
+      .for('update');
     if (!invoice || invoice.status === 'void') return;
     const [sum] = await tx
       .select({
-        paid: sql<number>`coalesce(sum(${payments.amountCents} - ${payments.refundedCents}), 0)::int`.mapWith(Number),
-        lastPaidAt: sql<Date | null>`max(coalesce(${payments.receivedAt}, ${payments.createdAt}))`.mapWith(
-          (v: unknown) => (v ? new Date(v as string) : null),
+        paid: sql<number>`coalesce(sum(${payments.amountCents} - ${payments.refundedCents}), 0)::int`.mapWith(
+          Number,
         ),
+        lastPaidAt:
+          sql<Date | null>`max(coalesce(${payments.receivedAt}, ${payments.createdAt}))`.mapWith(
+            (v: unknown) => (v ? new Date(v as string) : null),
+          ),
       })
       .from(payments)
-      .where(and(eq(payments.invoiceId, invoiceId), inArray(payments.status, ['succeeded', 'refunded'])));
+      .where(
+        and(eq(payments.invoiceId, invoiceId), inArray(payments.status, ['succeeded', 'refunded'])),
+      );
     const amountPaidCents = Math.max(0, sum?.paid ?? 0);
     let status = invoice.status;
     let paidAt = invoice.paidAt;
@@ -390,7 +436,10 @@ export async function recalculateInvoicePaymentStatus(db: DbOrTx, invoiceId: str
       status !== invoice.status ||
       (paidAt?.getTime() ?? null) !== (invoice.paidAt?.getTime() ?? null)
     ) {
-      await tx.update(invoices).set({ amountPaidCents, status, paidAt }).where(eq(invoices.id, invoiceId));
+      await tx
+        .update(invoices)
+        .set({ amountPaidCents, status, paidAt })
+        .where(eq(invoices.id, invoiceId));
     }
   });
 }
@@ -401,7 +450,8 @@ export async function recalculateInvoicePaymentStatus(db: DbOrTx, invoiceId: str
 
 async function assertInScope(db: DbOrTx, invoice: InvoiceRow, scope: InvoiceScope): Promise<void> {
   if (scope.kind === 'portal') {
-    if (invoice.customerId !== scope.customerId || invoice.status === 'draft') throw notFound('Invoice');
+    if (invoice.customerId !== scope.customerId || invoice.status === 'draft')
+      throw notFound('Invoice');
     return;
   }
   if (scope.role === 'technician') {
@@ -409,12 +459,19 @@ async function assertInScope(db: DbOrTx, invoice: InvoiceRow, scope: InvoiceScop
     const [assigned] = await db
       .select({ jobId: jobAssignments.jobId })
       .from(jobAssignments)
-      .where(and(eq(jobAssignments.jobId, invoice.jobId), eq(jobAssignments.staffUserId, scope.staffId)));
+      .where(
+        and(eq(jobAssignments.jobId, invoice.jobId), eq(jobAssignments.staffUserId, scope.staffId)),
+      );
     if (!assigned) throw notFound('Invoice');
   }
 }
 
-async function selectInvoice(db: DbOrTx, id: string, scope: InvoiceScope, lock = false): Promise<InvoiceRow> {
+async function selectInvoice(
+  db: DbOrTx,
+  id: string,
+  scope: InvoiceScope,
+  lock = false,
+): Promise<InvoiceRow> {
   const query = db.select().from(invoices).where(eq(invoices.id, id));
   const [invoice] = lock ? await query.for('update') : await query;
   if (!invoice) throw notFound('Invoice');
@@ -422,7 +479,11 @@ async function selectInvoice(db: DbOrTx, id: string, scope: InvoiceScope, lock =
   return invoice;
 }
 
-export async function loadInvoiceBundle(db: DbOrTx, id: string, scope: InvoiceScope): Promise<InvoiceBundle> {
+export async function loadInvoiceBundle(
+  db: DbOrTx,
+  id: string,
+  scope: InvoiceScope,
+): Promise<InvoiceBundle> {
   const invoice = await selectInvoice(db, id, scope);
   const lines = await db
     .select()
@@ -435,10 +496,16 @@ export async function loadInvoiceBundle(db: DbOrTx, id: string, scope: InvoiceSc
     ? ((await db.select().from(properties).where(eq(properties.id, invoice.propertyId)))[0] ?? null)
     : null;
   const job = invoice.jobId
-    ? ((await db.select({ number: jobs.number }).from(jobs).where(eq(jobs.id, invoice.jobId)))[0] ?? null)
+    ? ((await db.select({ number: jobs.number }).from(jobs).where(eq(jobs.id, invoice.jobId)))[0] ??
+      null)
     : null;
   const estimate = invoice.estimateId
-    ? ((await db.select({ number: estimates.number }).from(estimates).where(eq(estimates.id, invoice.estimateId)))[0] ?? null)
+    ? ((
+        await db
+          .select({ number: estimates.number })
+          .from(estimates)
+          .where(eq(estimates.id, invoice.estimateId))
+      )[0] ?? null)
     : null;
   return {
     invoice,
@@ -450,7 +517,12 @@ export async function loadInvoiceBundle(db: DbOrTx, id: string, scope: InvoiceSc
   };
 }
 
-export async function getInvoiceDto(db: DbOrTx, id: string, scope: InvoiceScope, now = new Date()): Promise<InvoiceDto> {
+export async function getInvoiceDto(
+  db: DbOrTx,
+  id: string,
+  scope: InvoiceScope,
+  now = new Date(),
+): Promise<InvoiceDto> {
   const bundle = await loadInvoiceBundle(db, id, scope);
   return toInvoiceDto(bundle, {
     includeCosts: scope.kind === 'staff' && scope.includeCosts,
@@ -474,7 +546,10 @@ export async function listInvoices(
     conditions.push(
       inArray(
         invoices.jobId,
-        db.select({ id: jobAssignments.jobId }).from(jobAssignments).where(eq(jobAssignments.staffUserId, scope.staffId)),
+        db
+          .select({ id: jobAssignments.jobId })
+          .from(jobAssignments)
+          .where(eq(jobAssignments.staffUserId, scope.staffId)),
       ),
     );
   }
@@ -484,8 +559,12 @@ export async function listInvoices(
   if (query.jobId) conditions.push(eq(invoices.jobId, query.jobId));
   if (query.from || query.to) {
     const settings = await getSettings(db);
-    if (query.from) conditions.push(gte(invoices.issuedAt, startOfLocalDay(query.from, settings.timezone)));
-    if (query.to) conditions.push(lt(invoices.issuedAt, startOfLocalDay(addDays(query.to, 1), settings.timezone)));
+    if (query.from)
+      conditions.push(gte(invoices.issuedAt, startOfLocalDay(query.from, settings.timezone)));
+    if (query.to)
+      conditions.push(
+        lt(invoices.issuedAt, startOfLocalDay(addDays(query.to, 1), settings.timezone)),
+      );
   }
   if (query.q) {
     const numberMatch = /^(?:inv-?)?(\d{1,9})$/i.exec(query.q);
@@ -494,7 +573,8 @@ export async function listInvoices(
     if (numberMatch) matches.push(eq(invoices.number, Number(numberMatch[1])));
     conditions.push(matches.length ? or(...matches)! : sql`false`);
   }
-  if (query.cursor && /^\d{1,9}$/.test(query.cursor)) conditions.push(lt(invoices.number, Number(query.cursor)));
+  if (query.cursor && /^\d{1,9}$/.test(query.cursor))
+    conditions.push(lt(invoices.number, Number(query.cursor)));
 
   const rows = await db
     .select({ invoice: invoices, customerName: customers.displayName, jobNumber: jobs.number })
@@ -528,7 +608,9 @@ export async function repriceInvoice(
   return db.transaction(async (tx) => {
     const invoice = await selectInvoice(tx, id, scope, true);
     if (invoice.status !== 'draft') {
-      throw conflict('Only draft invoices can be repriced. Void it and create it again from the job.');
+      throw conflict(
+        'Only draft invoices can be repriced. Void it and create it again from the job.',
+      );
     }
     if (!invoice.jobId) throw conflict('This invoice is not linked to a job');
     const [job] = await tx.select().from(jobs).where(eq(jobs.id, invoice.jobId));
@@ -549,7 +631,12 @@ export async function repriceInvoice(
   });
 }
 
-export async function issueInvoice(db: DbOrTx, id: string, scope: InvoiceScope, now = new Date()): Promise<void> {
+export async function issueInvoice(
+  db: DbOrTx,
+  id: string,
+  scope: InvoiceScope,
+  now = new Date(),
+): Promise<void> {
   await db.transaction(async (tx) => {
     const invoice = await selectInvoice(tx, id, scope, true);
     if (invoice.status !== 'draft') throw conflict('This invoice was already issued');
@@ -558,7 +645,13 @@ export async function issueInvoice(db: DbOrTx, id: string, scope: InvoiceScope, 
 }
 
 /** Owner only. Not allowed while the invoice still holds money (refund first). */
-export async function voidInvoice(db: DbOrTx, id: string, scope: InvoiceScope, reason: string, now = new Date()): Promise<void> {
+export async function voidInvoice(
+  db: DbOrTx,
+  id: string,
+  scope: InvoiceScope,
+  reason: string,
+  now = new Date(),
+): Promise<void> {
   await db.transaction(async (tx) => {
     const invoice = await selectInvoice(tx, id, scope, true);
     if (invoice.status === 'void') throw conflict('This invoice is already void');
@@ -570,18 +663,29 @@ export async function voidInvoice(db: DbOrTx, id: string, scope: InvoiceScope, r
           eq(payments.invoiceId, id),
           or(
             eq(payments.status, 'processing'),
-            and(inArray(payments.status, ['succeeded', 'refunded']), sql`${payments.amountCents} > ${payments.refundedCents}`),
+            and(
+              inArray(payments.status, ['succeeded', 'refunded']),
+              sql`${payments.amountCents} > ${payments.refundedCents}`,
+            ),
           ),
         ),
       )
       .limit(1);
     if (held.length) throw conflict('This invoice has payments. Refund them before voiding it.');
-    await tx.update(invoices).set({ status: 'void', voidedAt: now, voidReason: reason }).where(eq(invoices.id, id));
+    await tx
+      .update(invoices)
+      .set({ status: 'void', voidedAt: now, voidReason: reason })
+      .where(eq(invoices.id, id));
   });
 }
 
 /** Sends the invoice to the customer again. */
-export async function resendInvoice(db: DbOrTx, id: string, scope: InvoiceScope, now = new Date()): Promise<void> {
+export async function resendInvoice(
+  db: DbOrTx,
+  id: string,
+  scope: InvoiceScope,
+  now = new Date(),
+): Promise<void> {
   await db.transaction(async (tx) => {
     const invoice = await selectInvoice(tx, id, scope, true);
     if (invoice.status === 'draft') throw conflict('Issue the invoice before sending it');
@@ -609,7 +713,11 @@ export async function renderInvoicePdfFor(
   const { invoice } = bundle;
   const [customer] = await db.select().from(customers).where(eq(customers.id, invoice.customerId));
   const settings = await getSettings(db);
-  const dto = toInvoiceDto(bundle, { includeCosts: false, includeInternal: false, now: new Date() });
+  const dto = toInvoiceDto(bundle, {
+    includeCosts: false,
+    includeInternal: false,
+    now: new Date(),
+  });
   const p = bundle.property;
   const pdf = await renderInvoicePdf({
     language: language ?? bundle.customer.language,
@@ -625,7 +733,9 @@ export async function renderInvoicePdfFor(
       phone: customer?.phone ? formatPhone(customer.phone) : null,
       email: customer?.email ?? null,
     },
-    serviceAddress: p ? [p.line2 ? `${p.line1}, ${p.line2}` : p.line1, `${p.city}, ${p.state} ${p.zip}`] : null,
+    serviceAddress: p
+      ? [p.line2 ? `${p.line1}, ${p.line2}` : p.line1, `${p.city}, ${p.state} ${p.zip}`]
+      : null,
     jobNumber: bundle.jobNumber ? `J-${bundle.jobNumber}` : null,
     estimateNumber: bundle.estimateNumber ? `E-${bundle.estimateNumber}` : null,
     lines: dto.lines.map((l) => ({

@@ -65,7 +65,7 @@ export function StatCard({
         {loading ? (
           <Skeleton className="h-9 w-32" />
         ) : (
-          <div className="min-w-0 truncate text-[1.5rem] leading-tight font-semibold tracking-[-0.02em] text-fg tabular-nums @[15rem]:text-[1.875rem]">
+          <div className="min-w-0 truncate text-[1.5rem] leading-tight font-semibold tracking-[-0.02em] text-fg tabular-nums @[13rem]:text-[1.875rem]">
             {value}
           </div>
         )}
@@ -73,7 +73,7 @@ export function StatCard({
           <Sparkline
             values={sparkline}
             label={t('stat.trend', { count: sparkline.length })}
-            className="mb-1 hidden @[15rem]:block"
+            className="mb-1 hidden @[13rem]:block"
           />
         ) : null}
       </div>

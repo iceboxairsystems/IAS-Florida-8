@@ -6,7 +6,13 @@
  * owner responses. Portal responses never include costs or internal notes.
  */
 import { z } from 'zod';
-import { ESTIMATE_STATUSES, type CustomerType, type EstimateStatus, type Language, type LineKind } from '../enums';
+import {
+  ESTIMATE_STATUSES,
+  type CustomerType,
+  type EstimateStatus,
+  type Language,
+  type LineKind,
+} from '../enums';
 import { MANUAL_LINE_KINDS, type AppliedRule, type ManualLineKind } from '../pricing';
 import { centsSchema, idSchema, pageQuerySchema } from './common';
 
@@ -49,13 +55,19 @@ export const createEstimateSchema = z
   });
 export type CreateEstimateInput = z.input<typeof createEstimateSchema>;
 
-/** Only draft estimates can be edited. */
+/**
+ * Only draft estimates can be edited, except `internalNotes` and `jobId`, which
+ * the office can set at any time (e.g. link a signed installation quote to the
+ * job that does the work, so the job's invoice bills it). An estimate's job is
+ * set once.
+ */
 export const updateEstimateSchema = z
   .object({
     title,
     message: longText(4000),
     internalNotes: longText(4000),
     propertyId: idSchema,
+    jobId: idSchema,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
@@ -70,7 +82,10 @@ export const estimateListQuerySchema = pageQuerySchema.extend({
     .optional()
     .transform((v, ctx) => {
       if (!v) return undefined;
-      const values = v.split(',').map((s) => s.trim()).filter(Boolean);
+      const values = v
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       for (const value of values) {
         if (!(ESTIMATE_STATUSES as readonly string[]).includes(value)) {
           ctx.addIssue({ code: 'custom', message: `Unknown status "${value}"` });
@@ -109,7 +124,8 @@ export const createEstimateLineSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.priceBookItemId) return;
-    if (!v.description) ctx.addIssue({ code: 'custom', path: ['description'], message: 'Enter a description' });
+    if (!v.description)
+      ctx.addIssue({ code: 'custom', path: ['description'], message: 'Enter a description' });
     if (v.unitPriceCents === undefined)
       ctx.addIssue({ code: 'custom', path: ['unitPriceCents'], message: 'Enter a price' });
     if (!v.kind) ctx.addIssue({ code: 'custom', path: ['kind'], message: 'Choose a kind' });

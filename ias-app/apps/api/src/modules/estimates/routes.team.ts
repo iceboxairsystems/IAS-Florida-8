@@ -81,6 +81,14 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
     const input = parse(updateEstimateSchema, request.body);
     const scope = scopeOf(request);
     await updateEstimate(db, id, scope, input);
+    if (input.jobId) {
+      await audit(db, request, {
+        action: 'estimate.job_linked',
+        entityType: 'estimate',
+        entityId: id,
+        metadata: { jobId: input.jobId },
+      });
+    }
     return getEstimateDto(db, id, scope);
   });
 
@@ -88,7 +96,12 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
     const { id } = parse(idParams, request.params);
     const scope = scopeOf(request);
     const copyId = await duplicateEstimate(db, id, scope);
-    await audit(db, request, { action: 'estimate.duplicated', entityType: 'estimate', entityId: copyId, metadata: { from: id } });
+    await audit(db, request, {
+      action: 'estimate.duplicated',
+      entityType: 'estimate',
+      entityId: copyId,
+      metadata: { from: id },
+    });
     return reply.status(201).send(await getEstimateDto(db, copyId, scope));
   });
 
@@ -125,12 +138,16 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
     return getEstimateDto(db, id, scope);
   });
 
-  app.post('/estimates/:id/options/:optionId/duplicate', { preHandler: write }, async (request, reply) => {
-    const { id, optionId } = parse(optionParams, request.params);
-    const scope = scopeOf(request);
-    await duplicateOption(db, id, optionId, scope);
-    return reply.status(201).send(await getEstimateDto(db, id, scope));
-  });
+  app.post(
+    '/estimates/:id/options/:optionId/duplicate',
+    { preHandler: write },
+    async (request, reply) => {
+      const { id, optionId } = parse(optionParams, request.params);
+      const scope = scopeOf(request);
+      await duplicateOption(db, id, optionId, scope);
+      return reply.status(201).send(await getEstimateDto(db, id, scope));
+    },
+  );
 
   app.post('/estimates/:id/options/:optionId/recommend', { preHandler: write }, async (request) => {
     const { id, optionId } = parse(optionParams, request.params);
@@ -141,21 +158,29 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
 
   // Lines -------------------------------------------------------------------
 
-  app.post('/estimates/:id/options/:optionId/lines', { preHandler: write }, async (request, reply) => {
-    const { id, optionId } = parse(optionParams, request.params);
-    const input = parse(createEstimateLineSchema, request.body);
-    const scope = scopeOf(request);
-    await addLine(db, id, optionId, scope, input);
-    return reply.status(201).send(await getEstimateDto(db, id, scope));
-  });
+  app.post(
+    '/estimates/:id/options/:optionId/lines',
+    { preHandler: write },
+    async (request, reply) => {
+      const { id, optionId } = parse(optionParams, request.params);
+      const input = parse(createEstimateLineSchema, request.body);
+      const scope = scopeOf(request);
+      await addLine(db, id, optionId, scope, input);
+      return reply.status(201).send(await getEstimateDto(db, id, scope));
+    },
+  );
 
-  app.post('/estimates/:id/options/:optionId/lines/reorder', { preHandler: write }, async (request) => {
-    const { id, optionId } = parse(optionParams, request.params);
-    const { ids } = parse(estimateReorderSchema, request.body);
-    const scope = scopeOf(request);
-    await reorderLines(db, id, optionId, scope, ids);
-    return getEstimateDto(db, id, scope);
-  });
+  app.post(
+    '/estimates/:id/options/:optionId/lines/reorder',
+    { preHandler: write },
+    async (request) => {
+      const { id, optionId } = parse(optionParams, request.params);
+      const { ids } = parse(estimateReorderSchema, request.body);
+      const scope = scopeOf(request);
+      await reorderLines(db, id, optionId, scope, ids);
+      return getEstimateDto(db, id, scope);
+    },
+  );
 
   app.patch('/estimates/:id/lines/:lineId', { preHandler: write }, async (request) => {
     const { id, lineId } = parse(lineParams, request.params);
@@ -174,20 +199,33 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
 
   // Status ------------------------------------------------------------------
 
-  app.post('/estimates/:id/send', { preHandler: requireStaff('estimates.send') }, async (request) => {
-    const { id } = parse(idParams, request.params);
-    const scope = scopeOf(request);
-    const { resent } = await sendEstimate(db, id, scope);
-    await audit(db, request, { action: resent ? 'estimate.resent' : 'estimate.sent', entityType: 'estimate', entityId: id });
-    return getEstimateDto(db, id, scope);
-  });
+  app.post(
+    '/estimates/:id/send',
+    { preHandler: requireStaff('estimates.send') },
+    async (request) => {
+      const { id } = parse(idParams, request.params);
+      const scope = scopeOf(request);
+      const { resent } = await sendEstimate(db, id, scope);
+      await audit(db, request, {
+        action: resent ? 'estimate.resent' : 'estimate.sent',
+        entityType: 'estimate',
+        entityId: id,
+      });
+      return getEstimateDto(db, id, scope);
+    },
+  );
 
   app.post('/estimates/:id/void', { preHandler: write }, async (request) => {
     const { id } = parse(idParams, request.params);
     const { reason } = parse(voidEstimateSchema, request.body ?? {});
     const scope = scopeOf(request);
     await voidEstimate(db, id, scope, reason ?? null);
-    await audit(db, request, { action: 'estimate.voided', entityType: 'estimate', entityId: id, metadata: { reason: reason ?? null } });
+    await audit(db, request, {
+      action: 'estimate.voided',
+      entityType: 'estimate',
+      entityId: id,
+      metadata: { reason: reason ?? null },
+    });
     return getEstimateDto(db, id, scope);
   });
 
@@ -196,7 +234,12 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
     const { reason } = parse(declineEstimateSchema, request.body ?? {});
     const scope = scopeOf(request);
     await declineEstimate(db, id, scope, reason ?? null);
-    await audit(db, request, { action: 'estimate.declined', entityType: 'estimate', entityId: id, metadata: { via: 'team' } });
+    await audit(db, request, {
+      action: 'estimate.declined',
+      entityType: 'estimate',
+      entityId: id,
+      metadata: { via: 'team' },
+    });
     return getEstimateDto(db, id, scope);
   });
 

@@ -7,7 +7,8 @@ import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import type {
   createPriceBookItemSchema,
   priceBookListQuerySchema,
-  updatePriceBookItemSchema} from '@ias/shared';
+  updatePriceBookItemSchema,
+} from '@ias/shared';
 import {
   PRICE_BOOK_CATEGORIES,
   PRICE_BOOK_CSV_COLUMNS,
@@ -19,7 +20,7 @@ import {
   type PriceBookCategory,
   type PriceBookImportResult,
   type PriceBookImportRowResult,
-  type PriceBookItemDto
+  type PriceBookItemDto,
 } from '@ias/shared';
 import type { z } from 'zod';
 import type { DbOrTx } from '../../db/client';
@@ -40,7 +41,14 @@ export function likePattern(text: string): string {
 /** The kind of estimate line a price book item becomes. */
 export function lineKindForItem(item: Pick<PriceBookItemRow, 'category' | 'unit'>): ManualLineKind {
   const unit = item.unit.trim().toLowerCase();
-  if (unit === 'hour' || unit === 'hours' || unit === 'hr' || unit === 'hrs' || unit === 'hora' || unit === 'horas')
+  if (
+    unit === 'hour' ||
+    unit === 'hours' ||
+    unit === 'hr' ||
+    unit === 'hrs' ||
+    unit === 'hora' ||
+    unit === 'horas'
+  )
     return 'labor';
   if (item.category === 'material') return 'material';
   if (item.category === 'installation') return 'equipment';
@@ -58,7 +66,11 @@ export async function listPriceBook(
   if (query.q) {
     const pattern = likePattern(query.q);
     conditions.push(
-      or(ilike(priceBookItems.code, pattern), ilike(priceBookItems.name, pattern), ilike(priceBookItems.nameEs, pattern))!,
+      or(
+        ilike(priceBookItems.code, pattern),
+        ilike(priceBookItems.name, pattern),
+        ilike(priceBookItems.nameEs, pattern),
+      )!,
     );
   }
   const offset = query.cursor && /^\d{1,6}$/.test(query.cursor) ? Number(query.cursor) : 0;
@@ -66,7 +78,12 @@ export async function listPriceBook(
     .select()
     .from(priceBookItems)
     .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(asc(priceBookItems.category), asc(priceBookItems.sortOrder), asc(priceBookItems.name), asc(priceBookItems.id))
+    .orderBy(
+      asc(priceBookItems.category),
+      asc(priceBookItems.sortOrder),
+      asc(priceBookItems.name),
+      asc(priceBookItems.id),
+    )
     .limit(query.limit + 1)
     .offset(offset);
   const hasMore = rows.length > query.limit;
@@ -87,10 +104,14 @@ async function assertCodeFree(db: DbOrTx, code: string, exceptId?: string): Prom
     .select({ id: priceBookItems.id })
     .from(priceBookItems)
     .where(sql`lower(${priceBookItems.code}) = lower(${code})`);
-  if (existing && existing.id !== exceptId) throw conflict(`Another item already uses the code ${code}`);
+  if (existing && existing.id !== exceptId)
+    throw conflict(`Another item already uses the code ${code}`);
 }
 
-export async function createPriceBookItem(db: DbOrTx, input: CreateInput): Promise<PriceBookItemRow> {
+export async function createPriceBookItem(
+  db: DbOrTx,
+  input: CreateInput,
+): Promise<PriceBookItemRow> {
   await assertCodeFree(db, input.code);
   const [row] = await db
     .insert(priceBookItems)
@@ -113,21 +134,33 @@ export async function createPriceBookItem(db: DbOrTx, input: CreateInput): Promi
   return row!;
 }
 
-export async function updatePriceBookItem(db: DbOrTx, id: string, input: UpdateInput): Promise<PriceBookItemRow> {
+export async function updatePriceBookItem(
+  db: DbOrTx,
+  id: string,
+  input: UpdateInput,
+): Promise<PriceBookItemRow> {
   await getPriceBookItemRow(db, id);
   if (input.code !== undefined) await assertCodeFree(db, input.code, id);
   const patch: Partial<typeof priceBookItems.$inferInsert> = {};
   for (const [key, value] of Object.entries(input) as [keyof UpdateInput, unknown][]) {
     if (value !== undefined) (patch as Record<string, unknown>)[key] = value;
   }
-  const [row] = await db.update(priceBookItems).set(patch).where(eq(priceBookItems.id, id)).returning();
+  const [row] = await db
+    .update(priceBookItems)
+    .set(patch)
+    .where(eq(priceBookItems.id, id))
+    .returning();
   return row!;
 }
 
 /** Items are never deleted (estimates and invoices point to them); they are deactivated. */
 export async function deactivatePriceBookItem(db: DbOrTx, id: string): Promise<PriceBookItemRow> {
   await getPriceBookItemRow(db, id);
-  const [row] = await db.update(priceBookItems).set({ active: false }).where(eq(priceBookItems.id, id)).returning();
+  const [row] = await db
+    .update(priceBookItems)
+    .set({ active: false })
+    .where(eq(priceBookItems.id, id))
+    .returning();
   return row!;
 }
 
@@ -147,7 +180,12 @@ const COLUMN_ALIASES: Record<ImportColumn, string[]> = {
   price: ['price', 'precio', 'unit_price', 'precio_unitario'],
   cost: ['cost', 'costo', 'unit_cost', 'costo_unitario'],
   taxable: ['taxable', 'tax', 'impuesto', 'paga_impuesto'],
-  member_discount_eligible: ['member_discount_eligible', 'member_discount', 'descuento_miembro', 'descuento_de_miembro'],
+  member_discount_eligible: [
+    'member_discount_eligible',
+    'member_discount',
+    'descuento_miembro',
+    'descuento_de_miembro',
+  ],
   active: ['active', 'activo'],
   description: ['description', 'descripcion'],
   description_es: ['description_es', 'descripcion_es'],
@@ -250,7 +288,11 @@ const FIELD_LABELS: Record<string, string> = {
  * Running the same file twice changes nothing the second time. Nothing is
  * written when any row has an error, so a bad file never half-applies.
  */
-export async function importPriceBook(db: DbOrTx, csv: string, dryRun: boolean): Promise<PriceBookImportResult> {
+export async function importPriceBook(
+  db: DbOrTx,
+  csv: string,
+  dryRun: boolean,
+): Promise<PriceBookImportResult> {
   const result: PriceBookImportResult = {
     dryRun,
     applied: false,
@@ -284,7 +326,8 @@ export async function importPriceBook(db: DbOrTx, csv: string, dryRun: boolean):
   header.forEach((name, index) => {
     for (const [column, aliases] of Object.entries(COLUMN_ALIASES) as [ImportColumn, string[]][]) {
       if (aliases.includes(name)) {
-        if (columnIndex.has(column)) result.fileErrors.push(`The column "${column}" appears more than once`);
+        if (columnIndex.has(column))
+          result.fileErrors.push(`The column "${column}" appears more than once`);
         else columnIndex.set(column, index);
       }
     }
@@ -296,14 +339,19 @@ export async function importPriceBook(db: DbOrTx, csv: string, dryRun: boolean):
     );
   }
   const dataRecords = records.slice(1);
-  if (dataRecords.length > MAX_IMPORT_ROWS) result.fileErrors.push(`The file has more than ${MAX_IMPORT_ROWS} rows`);
+  if (dataRecords.length > MAX_IMPORT_ROWS)
+    result.fileErrors.push(`The file has more than ${MAX_IMPORT_ROWS} rows`);
   if (result.fileErrors.length) return result;
 
   const existing = await db.select().from(priceBookItems);
   const byCode = new Map(existing.map((row) => [row.code.toLowerCase(), row]));
   const seen = new Map<string, number>();
 
-  const planned: { row: PriceBookImportRowResult; fields: ImportFields; existing: PriceBookItemRow | null }[] = [];
+  const planned: {
+    row: PriceBookImportRowResult;
+    fields: ImportFields;
+    existing: PriceBookItemRow | null;
+  }[] = [];
 
   for (const record of dataRecords) {
     const errors: string[] = [];
@@ -312,7 +360,10 @@ export async function importPriceBook(db: DbOrTx, csv: string, dryRun: boolean):
       if (index === undefined) return undefined;
       return (record.fields[index] ?? '').trim();
     };
-    if (record.fields.length > header.length && record.fields.slice(header.length).some((v) => v.trim() !== '')) {
+    if (
+      record.fields.length > header.length &&
+      record.fields.slice(header.length).some((v) => v.trim() !== '')
+    ) {
       errors.push('This row has more values than the header has columns');
     }
 
@@ -322,7 +373,8 @@ export async function importPriceBook(db: DbOrTx, csv: string, dryRun: boolean):
     if (!codeCheck.success) errors.push(`code: ${codeCheck.error.issues[0]?.message ?? 'invalid'}`);
     else {
       const previous = seen.get(code.toLowerCase());
-      if (previous !== undefined) errors.push(`code: ${code} is repeated (also on line ${previous})`);
+      if (previous !== undefined)
+        errors.push(`code: ${code} is repeated (also on line ${previous})`);
       else seen.set(code.toLowerCase(), record.line);
     }
 
@@ -333,12 +385,14 @@ export async function importPriceBook(db: DbOrTx, csv: string, dryRun: boolean):
     const categoryRaw = cell('category') ?? '';
     const category = categoryRaw ? parseCategory(categoryRaw) : null;
     if (!categoryRaw) errors.push('category: required');
-    else if (!category) errors.push(`category: "${categoryRaw}" is not one of ${PRICE_BOOK_CATEGORIES.join(', ')}`);
+    else if (!category)
+      errors.push(`category: "${categoryRaw}" is not one of ${PRICE_BOOK_CATEGORIES.join(', ')}`);
 
     const priceRaw = cell('price') ?? '';
     const price = priceRaw ? parseMoneyToCents(priceRaw) : null;
     if (!priceRaw) errors.push('price: required');
-    else if (price === null || price > MAX_CENTS) errors.push(`price: "${priceRaw}" is not a valid amount`);
+    else if (price === null || price > MAX_CENTS)
+      errors.push(`price: "${priceRaw}" is not a valid amount`);
 
     const fields: ImportFields = {
       code,
@@ -366,7 +420,8 @@ export async function importPriceBook(db: DbOrTx, csv: string, dryRun: boolean):
       if (costRaw === '') fields.unitCostCents = null;
       else {
         const cost = parseMoneyToCents(costRaw);
-        if (cost === null || cost > MAX_CENTS) errors.push(`cost: "${costRaw}" is not a valid amount`);
+        if (cost === null || cost > MAX_CENTS)
+          errors.push(`cost: "${costRaw}" is not a valid amount`);
         else fields.unitCostCents = cost;
       }
     }
@@ -429,7 +484,10 @@ export async function importPriceBook(db: DbOrTx, csv: string, dryRun: boolean):
           active: fields.active ?? true,
         });
       } else if (row.action === 'update' && current) {
-        await tx.update(priceBookItems).set(fieldsToPatch(fields)).where(eq(priceBookItems.id, current.id));
+        await tx
+          .update(priceBookItems)
+          .set(fieldsToPatch(fields))
+          .where(eq(priceBookItems.id, current.id));
       }
     }
   });
@@ -463,7 +521,9 @@ export async function exportPriceBookCsv(
   const rows = await db
     .select()
     .from(priceBookItems)
-    .where(options.active === 'all' ? undefined : eq(priceBookItems.active, options.active === 'true'))
+    .where(
+      options.active === 'all' ? undefined : eq(priceBookItems.active, options.active === 'true'),
+    )
     .orderBy(asc(priceBookItems.category), asc(priceBookItems.sortOrder), asc(priceBookItems.name));
   const columns = [
     ...PRICE_BOOK_CSV_COLUMNS.filter((c) => options.includeCosts || c !== 'cost'),

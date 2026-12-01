@@ -27,11 +27,17 @@ type PortalScope = Extract<EstimateScope, { kind: 'portal' }>;
 /** Always scoped to the signed-in customer; never trusts a customer id from the app. */
 function scopeOf(request: FastifyRequest): PortalScope {
   const user = portalOf(request);
-  return { kind: 'portal', customerId: user.customerId, portalUserId: user.id, canApprove: user.canApprove };
+  return {
+    kind: 'portal',
+    customerId: user.customerId,
+    portalUserId: user.id,
+    canApprove: user.canApprove,
+  };
 }
 
 function assertCanApprove(scope: PortalScope): void {
-  if (!scope.canApprove) throw forbidden('Only people authorized to approve work for this account can do this');
+  if (!scope.canApprove)
+    throw forbidden('Only people authorized to approve work for this account can do this');
 }
 
 export const estimatesPortalRoutes: FastifyPluginAsync = async (app) => {
@@ -72,7 +78,12 @@ export const estimatesPortalRoutes: FastifyPluginAsync = async (app) => {
     assertCanApprove(scope);
     const { reason } = parse(declineEstimateSchema, request.body ?? {});
     await declineEstimate(db, id, scope, reason ?? null);
-    await audit(db, request, { action: 'estimate.declined', entityType: 'estimate', entityId: id, metadata: { via: 'client_app' } });
+    await audit(db, request, {
+      action: 'estimate.declined',
+      entityType: 'estimate',
+      entityId: id,
+      metadata: { via: 'client_app' },
+    });
     return getEstimateDto(db, id, scope);
   });
 

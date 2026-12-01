@@ -10,7 +10,15 @@ import {
   type AppliedRuleCode,
   type ReportSummaryDto,
 } from '@ias/shared';
-import type { customers, estimates, invoiceLines, invoices, jobs, payments, properties } from '../../db/schema';
+import type {
+  customers,
+  estimates,
+  invoiceLines,
+  invoices,
+  jobs,
+  payments,
+  properties,
+} from '../../db/schema';
 import { centsToDollars, type CsvCell } from './csv';
 import { effectiveStatus } from '../estimates/dto';
 import { balanceOf, isOverdue } from '../invoices/dto';
@@ -30,12 +38,16 @@ export interface CsvTable {
 
 const jobLabel = (n: number | null | undefined) => (n ? `J-${n}` : null);
 
-function address(p: Pick<PropertyRow, 'line1' | 'line2' | 'city' | 'state' | 'zip'> | null | undefined): string | null {
+function address(
+  p: Pick<PropertyRow, 'line1' | 'line2' | 'city' | 'state' | 'zip'> | null | undefined,
+): string | null {
   if (!p) return null;
   return `${p.line1}${p.line2 ? `, ${p.line2}` : ''}, ${p.city}, ${p.state} ${p.zip}`;
 }
 
-export function customersCsv(rows: { customer: CustomerRow; property: PropertyRow | null; propertyCount: number }[]): CsvTable {
+export function customersCsv(
+  rows: { customer: CustomerRow; property: PropertyRow | null; propertyCount: number }[],
+): CsvTable {
   return {
     header: [
       'customer_id',
@@ -81,7 +93,12 @@ export function customersCsv(rows: { customer: CustomerRow; property: PropertyRo
 }
 
 export function jobsCsv(
-  rows: { job: JobRow; customerName: string; property: PropertyRow | null; technicians: string[] }[],
+  rows: {
+    job: JobRow;
+    customerName: string;
+    property: PropertyRow | null;
+    technicians: string[];
+  }[],
 ): CsvTable {
   return {
     header: [
@@ -195,7 +212,12 @@ function rulesText(value: unknown): string {
 }
 
 export function invoicesCsv(
-  rows: { invoice: InvoiceRow; customerName: string; jobNumber: number | null; estimateNumber: number | null }[],
+  rows: {
+    invoice: InvoiceRow;
+    customerName: string;
+    jobNumber: number | null;
+    estimateNumber: number | null;
+  }[],
   options: { includeCosts: boolean; now: Date },
 ): CsvTable {
   const header = [
@@ -248,7 +270,10 @@ export function invoicesCsv(
         isOverdue(i, options.now),
         rulesText(i.appliedRules),
         ...(options.includeCosts
-          ? [centsToDollars(i.costCents), i.costCents === null ? null : centsToDollars(preTax - i.costCents)]
+          ? [
+              centsToDollars(i.costCents),
+              i.costCents === null ? null : centsToDollars(preTax - i.costCents),
+            ]
           : []),
         i.voidedAt,
         i.voidReason,
@@ -296,7 +321,9 @@ export function invoiceLinesCsv(
   };
 }
 
-export function paymentsCsv(rows: { payment: PaymentRow; customerName: string; invoiceNumber: number | null }[]): CsvTable {
+export function paymentsCsv(
+  rows: { payment: PaymentRow; customerName: string; invoiceNumber: number | null }[],
+): CsvTable {
   return {
     header: [
       'payment_id',
@@ -324,7 +351,9 @@ export function paymentsCsv(rows: { payment: PaymentRow; customerName: string; i
       p.status,
       centsToDollars(p.amountCents),
       centsToDollars(p.refundedCents),
-      centsToDollars(p.status === 'succeeded' || p.status === 'refunded' ? p.amountCents - p.refundedCents : 0),
+      centsToDollars(
+        p.status === 'succeeded' || p.status === 'refunded' ? p.amountCents - p.refundedCents : 0,
+      ),
       p.reference,
       p.stripePaymentIntentId,
       p.failureMessage,
@@ -338,14 +367,27 @@ export function toReportSummaryDto(summary: ReportSummaryDto): ReportSummaryDto 
   return {
     range: { ...summary.range },
     invoiced: { ...summary.invoiced },
-    collected: { ...summary.collected, byMethod: summary.collected.byMethod.map((m) => ({ ...m })) },
-    outstanding: { ...summary.outstanding, aging: summary.outstanding.aging.map((a) => ({ ...a })) },
+    collected: {
+      ...summary.collected,
+      byMethod: summary.collected.byMethod.map((m) => ({ ...m })),
+    },
+    outstanding: {
+      ...summary.outstanding,
+      aging: summary.outstanding.aging.map((a) => ({ ...a })),
+    },
     jobs: {
       completed: summary.jobs.completed,
       byType: summary.jobs.byType.map((t) => ({ ...t })),
-      byTechnician: summary.jobs.byTechnician.map((t) => ({ staffUserId: t.staffUserId, name: t.name, count: t.count })),
+      byTechnician: summary.jobs.byTechnician.map((t) => ({
+        staffUserId: t.staffUserId,
+        name: t.name,
+        count: t.count,
+      })),
     },
     estimates: { ...summary.estimates },
-    memberships: { ...summary.memberships, byPlan: summary.memberships.byPlan.map((p) => ({ ...p })) },
+    memberships: {
+      ...summary.memberships,
+      byPlan: summary.memberships.byPlan.map((p) => ({ ...p })),
+    },
   };
 }

@@ -4,7 +4,10 @@ import type { priceBookItems } from '../../db/schema';
 export type PriceBookItemRow = typeof priceBookItems.$inferSelect;
 
 /** Costs only when the caller is the owner. */
-export function toPriceBookItemDto(row: PriceBookItemRow, options: { includeCosts: boolean }): PriceBookItemDto {
+export function toPriceBookItemDto(
+  row: PriceBookItemRow,
+  options: { includeCosts: boolean },
+): PriceBookItemDto {
   return {
     id: row.id,
     code: row.code,

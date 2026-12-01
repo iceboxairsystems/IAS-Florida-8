@@ -73,7 +73,13 @@ export const invoicesTeamRoutes: FastifyPluginAsync = async (app) => {
     const { id } = parse(idParams, request.params);
     const input = parse(repriceInvoiceSchema, request.body);
     const scope = scopeOf(request);
-    const { beforeCents, afterCents } = await repriceInvoice(db, id, scope, input.overrides, input.reason);
+    const { beforeCents, afterCents } = await repriceInvoice(
+      db,
+      id,
+      scope,
+      input.overrides,
+      input.reason,
+    );
     await audit(db, request, {
       action: 'invoice.repriced',
       entityType: 'invoice',
@@ -96,7 +102,12 @@ export const invoicesTeamRoutes: FastifyPluginAsync = async (app) => {
     const { reason } = parse(voidInvoiceSchema, request.body);
     const scope = scopeOf(request);
     await voidInvoice(db, id, scope, reason);
-    await audit(db, request, { action: 'invoice.voided', entityType: 'invoice', entityId: id, metadata: { reason } });
+    await audit(db, request, {
+      action: 'invoice.voided',
+      entityType: 'invoice',
+      entityId: id,
+      metadata: { reason },
+    });
     return getInvoiceDto(db, id, scope);
   });
 

@@ -52,7 +52,7 @@ function unlockScroll() {
 export interface ModalBehaviorOptions {
   open: boolean;
   onClose: () => void;
-  /** Element to focus first; defaults to `[data-autofocus]`, then the first focusable, then the panel. */
+  /** Element to focus first; defaults to `[data-autofocus]`, then the first focusable (skipping `[data-modal-close]`), then the panel. */
   initialFocusRef?: RefObject<HTMLElement | null>;
   closeOnEsc?: boolean;
 }
@@ -74,10 +74,12 @@ export function useModalBehavior(panelRef: RefObject<HTMLElement | null>, option
 
     const panel = panelRef.current;
     if (panel) {
+      const focusable = getFocusable(panel);
       const target =
         initialFocusRef?.current ??
         panel.querySelector<HTMLElement>('[data-autofocus]') ??
-        getFocusable(panel)[0] ??
+        focusable.find((el) => !el.hasAttribute('data-modal-close')) ??
+        focusable[0] ??
         panel;
       target.focus({ preventScroll: true });
     }

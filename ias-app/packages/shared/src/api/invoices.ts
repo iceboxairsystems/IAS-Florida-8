@@ -29,10 +29,13 @@ export const invoiceFromJobSchema = z
     /** false keeps it as a draft to review before issuing. Default true. */
     issue: z.boolean().default(true),
   })
-  .refine((v) => !(v.overrides?.waiveDiagnosticFee || v.overrides?.waiveAfterHoursFee) || v.reason, {
-    message: 'Explain why the fee is waived',
-    path: ['reason'],
-  });
+  .refine(
+    (v) => !(v.overrides?.waiveDiagnosticFee || v.overrides?.waiveAfterHoursFee) || v.reason,
+    {
+      message: 'Explain why the fee is waived',
+      path: ['reason'],
+    },
+  );
 export type InvoiceFromJobInput = z.input<typeof invoiceFromJobSchema>;
 
 /** Draft only: price again with office overrides (audited). */
@@ -86,7 +89,14 @@ export interface InvoiceDto {
   numberLabel: string;
   status: InvoiceStatus;
   customer: { id: string; displayName: string; companyName: string | null; language: Language };
-  property: { id: string; line1: string; line2: string | null; city: string; state: string; zip: string } | null;
+  property: {
+    id: string;
+    line1: string;
+    line2: string | null;
+    city: string;
+    state: string;
+    zip: string;
+  } | null;
   jobId: string | null;
   jobNumber: number | null;
   estimateId: string | null;
@@ -172,7 +182,10 @@ export const APPLIED_RULE_LABELS: Record<AppliedRuleCode, Record<Language, strin
     en: 'After-hours fee waived by the office',
     es: 'Sin cargo fuera de horario por decisión de la oficina',
   },
-  member_discount_applied: { en: 'Deep Freeze member discount', es: 'Descuento de miembro Deep Freeze' },
+  member_discount_applied: {
+    en: 'Deep Freeze member discount',
+    es: 'Descuento de miembro Deep Freeze',
+  },
   commercial_agreement_pricing: {
     en: 'Commercial pricing per written agreement',
     es: 'Precio comercial según el contrato escrito',

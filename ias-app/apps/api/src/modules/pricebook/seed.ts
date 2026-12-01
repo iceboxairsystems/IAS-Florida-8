@@ -62,8 +62,10 @@ export const BUSINESS_ITEMS: SeedItem[] = [
     code: 'DEEP-FREEZE',
     name: 'Deep Freeze membership (monthly)',
     nameEs: 'Membresía Deep Freeze (mensual)',
-    description: 'Two maintenance visits a year, 10% off repairs, no diagnostic fee. Covers one system.',
-    descriptionEs: 'Dos mantenimientos al año, 10% en reparaciones, sin cargo de diagnóstico. Cubre un equipo.',
+    description:
+      'Two maintenance visits a year, 10% off repairs, no diagnostic fee. Covers one system.',
+    descriptionEs:
+      'Dos mantenimientos al año, 10% en reparaciones, sin cargo de diagnóstico. Cubre un equipo.',
     category: 'plan',
     unit: 'month',
     unitPriceCents: DEFAULT_SETTINGS.deepFreezeMonthlyCents,
@@ -76,7 +78,8 @@ export const BUSINESS_ITEMS: SeedItem[] = [
     name: 'Deep Freeze additional system (monthly)',
     nameEs: 'Deep Freeze, equipo adicional (mensual)',
     description: 'Each additional AC or heat pump at the same property.',
-    descriptionEs: 'Cada equipo adicional (aire acondicionado o bomba de calor) en la misma propiedad.',
+    descriptionEs:
+      'Cada equipo adicional (aire acondicionado o bomba de calor) en la misma propiedad.',
     category: 'plan',
     unit: 'month',
     unitPriceCents: 2_500,

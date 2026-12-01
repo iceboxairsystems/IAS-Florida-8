@@ -89,8 +89,8 @@ export function CustomerPage() {
         </div>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
-        <section aria-label={L('Memberships', 'Membresías')} className="flex flex-col gap-6">
+      <div className="grid gap-6 2xl:grid-cols-[400px_minmax(0,1fr)]">
+        <section aria-label={L('Memberships', 'Membresías')} className="grid content-start gap-6 md:grid-cols-2 2xl:grid-cols-1">
           <MembershipCard
             plan="deep_freeze"
             status="active"

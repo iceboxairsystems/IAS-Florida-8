@@ -10,7 +10,11 @@ export function setClientAppUrl(url: string): void {
 }
 
 export function clientAppUrl(): string {
-  return (configuredBaseUrl ?? process.env.PUBLIC_CLIENT_APP_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
+  return (
+    configuredBaseUrl ??
+    process.env.PUBLIC_CLIENT_APP_URL ??
+    'http://localhost:5173'
+  ).replace(/\/+$/, '');
 }
 
 export function estimateLink(estimateId: string): string {

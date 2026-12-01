@@ -52,7 +52,11 @@ export function estimateTermsText(settings: TermsSettings, language: Language): 
   ];
 }
 
-export function estimateTerms(settings: TermsSettings): { version: string; en: string[]; es: string[] } {
+export function estimateTerms(settings: TermsSettings): {
+  version: string;
+  en: string[];
+  es: string[];
+} {
   return {
     version: ESTIMATE_TERMS_VERSION,
     en: estimateTermsText(settings, 'en'),

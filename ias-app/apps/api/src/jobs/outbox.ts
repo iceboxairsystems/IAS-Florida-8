@@ -156,7 +156,7 @@ async function deliver(deps: OutboxDeps, row: Row, now: Date, timeZone: string):
       await finish({ status: 'failed', attempts, lastError });
       return 'failed';
     }
-    await finish({ status: 'queued', attempts, lastError, sendAfter: new Date(Date.now() + backoffMs(attempts)) });
+    await finish({ status: 'queued', attempts, lastError, sendAfter: new Date(now.getTime() + backoffMs(attempts)) });
     return 'retried';
   }
 }

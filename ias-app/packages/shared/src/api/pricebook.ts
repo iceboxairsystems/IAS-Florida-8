@@ -22,7 +22,12 @@ export const PRICE_BOOK_CSV_COLUMNS = [
 export type PriceBookCsvColumn = (typeof PRICE_BOOK_CSV_COLUMNS)[number];
 
 /** Columns that must be present in an imported file. */
-export const PRICE_BOOK_CSV_REQUIRED_COLUMNS: readonly PriceBookCsvColumn[] = ['code', 'name', 'category', 'price'];
+export const PRICE_BOOK_CSV_REQUIRED_COLUMNS: readonly PriceBookCsvColumn[] = [
+  'code',
+  'name',
+  'category',
+  'price',
+];
 
 /** Codes: letters, digits and . _ - / # (spaces allowed inside), up to 40 characters. */
 export const priceBookCodeSchema = z

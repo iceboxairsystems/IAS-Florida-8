@@ -15,7 +15,15 @@ afterAll(async () => t.close());
 
 const rowsFor = (customerId: string) => t.db.select().from(notifications).where(eq(notifications.customerId, customerId));
 const byChannel = <T extends { channel: string }>(rows: T[], channel: string) => rows.filter((r) => r.channel === channel);
-const vars = { customerName: 'Maria', jobNumber: 'J-1001', windowText: 'Tue, Dec 1, 8:00 – 10:00 AM', address: '1 Ocean Dr, Miami' };
+const vars = {
+  customerName: 'Maria',
+  jobNumber: 'J-1001',
+  summary: 'No cooling',
+  date: 'Tuesday, December 1',
+  time: '8:00\u202fAM',
+  window: '8:00\u202fAM – 10:00\u202fAM',
+  address: '1 Ocean Dr, Miami',
+};
 
 describe('notify', () => {
   it('queues a text and an email in the customer language when they consented', async () => {
@@ -26,12 +34,13 @@ describe('notify', () => {
     expect(rows).toHaveLength(2);
     const sms = byChannel(rows, 'sms')[0]!;
     expect(sms).toMatchObject({ status: 'queued', language: 'es', destination: '+13055550101', relatedEntityType: 'job' });
-    expect(sms.body).toContain('Hola Maria, tu visita J-1001 quedo agendada');
+    expect(sms.body).toContain('Hola Maria, tu visita J-1001 quedo agendada para el Tuesday, December 1, 8:00 AM - 10:00 AM, en 1 Ocean Dr');
     expect(sms.body).toContain('Responde STOP para no recibir mensajes.');
     expect(sms.sendAfter.toISOString()).toBe(at.toISOString());
     const email = byChannel(rows, 'email')[0]!;
     expect(email).toMatchObject({ status: 'queued', destination: 'maria@example.com' });
-    expect(email.subject).toBe('Tu visita está agendada: Tue, Dec 1, 8:00 – 10:00 AM');
+    expect(email.subject).toBe('Tu visita está agendada para el Tuesday, December 1');
+    expect(email.body).toContain('Horario de llegada: 8:00\u202fAM – 10:00\u202fAM\nDónde: 1 Ocean Dr, Miami\nServicio: No cooling');
     expect(email.htmlBody).toContain('<html lang="es"');
     expect(email.body).toContain('Hola Maria:');
   });

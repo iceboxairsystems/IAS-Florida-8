@@ -51,7 +51,12 @@ export interface UtcRange {
 }
 
 /** Inclusive local date range -> [start, end) in UTC. Defaults: this month so far. */
-export function localRange(timeZone: string, from?: string, to?: string, now: Date = new Date()): UtcRange {
+export function localRange(
+  timeZone: string,
+  from?: string,
+  to?: string,
+  now: Date = new Date(),
+): UtcRange {
   const today = localToday(timeZone, now);
   const rangeFrom = from ?? `${(to ?? today).slice(0, 7)}-01`;
   const rangeTo = to ?? today;

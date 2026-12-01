@@ -71,8 +71,11 @@ describe('rendering', () => {
   });
 
   it('drops "Label: {{value}}" lines without a value and keeps the rest', () => {
-    const text = renderPlain('When: {{windowText}}\nWhere: {{address}}\nCall us.', { windowText: 'Tue' }, 'en');
+    const text = renderPlain('When: {{date}}\nWhere: {{address}}\nCall us.', { date: 'Tue' }, 'en');
     expect(text).toBe('When: Tue\nCall us.');
+    expect(renderPlain('When: {{date}}, {{window}}\nHi', {}, 'en')).toBe('Hi');
+    expect(renderPlain('When: {{date}}, {{window}}', { date: 'Tuesday' }, 'en')).toBe('When: Tuesday');
+    expect(renderPlain('Visit {{jobNumber}} ({{date}}, {{window}}) canceled.', { jobNumber: 'J-1' }, 'en')).toBe('Visit J-1 canceled.');
   });
 
   it('uses a friendly fallback for the technician and capitalizes a sentence start', () => {
@@ -82,7 +85,7 @@ describe('rendering', () => {
   });
 
   it('avoids a double period after values ending in one, keeping ellipses', () => {
-    expect(renderPlain('New time: {{windowText}}. Call us...', { windowText: '8:00 a.m.' }, 'es')).toBe('New time: 8:00 a.m. Call us...');
+    expect(renderPlain('New time: {{window}}. Call us...', { window: '8:00 a.m.' }, 'es')).toBe('New time: 8:00 a.m. Call us...');
   });
 
   it('accepts numbers and spaces inside braces', () => {

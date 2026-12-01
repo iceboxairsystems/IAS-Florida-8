@@ -117,6 +117,7 @@ function DialogLayer({
               type="button"
               onClick={onClose}
               aria-label={t('ui.close')}
+              data-modal-close=""
               className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-subtle transition-colors hover:bg-fg/8 hover:text-fg"
             >
               <X aria-hidden className="size-5" />

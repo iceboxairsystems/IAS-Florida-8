@@ -1,6 +1,14 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { COMPANY, pdfSafeText, renderEstimatePdf, renderInvoicePdf, type EstimatePdfData, type InvoicePdfData, type PdfLine } from '../../lib/pdf';
+import {
+  COMPANY,
+  pdfSafeText,
+  renderEstimatePdf,
+  renderInvoicePdf,
+  type EstimatePdfData,
+  type InvoicePdfData,
+  type PdfLine,
+} from '../../lib/pdf';
 import { SIGNATURE_PNG } from '../estimates/testing';
 
 const winAnsi = new TextDecoder('windows-1252');
@@ -18,7 +26,8 @@ function pdfText(pdf: Buffer): string {
       continue;
     }
     for (const array of content.matchAll(/\[(.*?)\]\s*TJ/g)) {
-      for (const hex of array[1]!.matchAll(/<([0-9a-fA-F]*)>/g)) text += winAnsi.decode(Buffer.from(hex[1]!, 'hex'));
+      for (const hex of array[1]!.matchAll(/<([0-9a-fA-F]*)>/g))
+        text += winAnsi.decode(Buffer.from(hex[1]!, 'hex'));
       text += '\n';
     }
   }
@@ -57,7 +66,14 @@ const estimate = (language: 'en' | 'es', signed: boolean, lines = 3): EstimatePd
       recommended: false,
       approved: false,
       lines: Array.from({ length: lines }, (_, i) => line(i + 1)),
-      totals: { itemsCents: 30_006, feesCents: 0, discountCents: 0, taxCents: 2100, taxRateBps: 700, totalCents: 32_106 },
+      totals: {
+        itemsCents: 30_006,
+        feesCents: 0,
+        discountCents: 0,
+        taxCents: 2100,
+        taxRateBps: 700,
+        totalCents: 32_106,
+      },
       appliedRules: [{ code: 'diagnostic_fee_waived_work_completed', amountCents: 9900 }],
     },
     {
@@ -67,10 +83,27 @@ const estimate = (language: 'en' | 'es', signed: boolean, lines = 3): EstimatePd
       approved: signed,
       lines: [
         line(1),
-        { kind: 'member_discount', description: 'Deep Freeze member discount', quantity: 1, unitPriceCents: 1000, amountCents: -1000, automatic: true },
+        {
+          kind: 'member_discount',
+          description: 'Deep Freeze member discount',
+          quantity: 1,
+          unitPriceCents: 1000,
+          amountCents: -1000,
+          automatic: true,
+        },
       ],
-      totals: { itemsCents: 10_001, feesCents: 0, discountCents: 1000, taxCents: 630, taxRateBps: 700, totalCents: 9631 },
-      appliedRules: [{ code: 'diagnostic_fee_waived_member', amountCents: 9900 }, { code: 'member_discount_applied', amountCents: 1000 }],
+      totals: {
+        itemsCents: 10_001,
+        feesCents: 0,
+        discountCents: 1000,
+        taxCents: 630,
+        taxRateBps: 700,
+        totalCents: 9631,
+      },
+      appliedRules: [
+        { code: 'diagnostic_fee_waived_member', amountCents: 9900 },
+        { code: 'member_discount_applied', amountCents: 1000 },
+      ],
     },
   ],
   terms: ['This estimate is valid for 30 days.', 'Payment is due when the work is completed.'],
@@ -85,7 +118,10 @@ const estimate = (language: 'en' | 'es', signed: boolean, lines = 3): EstimatePd
     : null,
 });
 
-const invoice = (language: 'en' | 'es', status: InvoicePdfData['status'] = 'open'): InvoicePdfData => ({
+const invoice = (
+  language: 'en' | 'es',
+  status: InvoicePdfData['status'] = 'open',
+): InvoicePdfData => ({
   language,
   timezone: 'America/New_York',
   number: 'INV-1001',
@@ -98,8 +134,22 @@ const invoice = (language: 'en' | 'es', status: InvoicePdfData['status'] = 'open
   jobNumber: 'J-1001',
   estimateNumber: 'E-1001',
   lines: [
-    { kind: 'diagnostic_fee', description: 'Diagnostic visit', quantity: 1, unitPriceCents: 9900, amountCents: 9900, automatic: true },
-    { kind: 'after_hours_fee', description: 'After-hours service', quantity: 1, unitPriceCents: 17500, amountCents: 17500, automatic: true },
+    {
+      kind: 'diagnostic_fee',
+      description: 'Diagnostic visit',
+      quantity: 1,
+      unitPriceCents: 9900,
+      amountCents: 9900,
+      automatic: true,
+    },
+    {
+      kind: 'after_hours_fee',
+      description: 'After-hours service',
+      quantity: 1,
+      unitPriceCents: 17500,
+      amountCents: 17500,
+      automatic: true,
+    },
   ],
   totals: {
     itemsCents: 0,
@@ -111,7 +161,10 @@ const invoice = (language: 'en' | 'es', status: InvoicePdfData['status'] = 'open
     amountPaidCents: 5000,
     balanceCents: 23_093,
   },
-  appliedRules: [{ code: 'diagnostic_fee_charged', amountCents: 9900 }, { code: 'after_hours_fee_charged', amountCents: 17500 }],
+  appliedRules: [
+    { code: 'diagnostic_fee_charged', amountCents: 9900 },
+    { code: 'after_hours_fee_charged', amountCents: 17500 },
+  ],
   note: null,
   voidReason: status === 'void' ? 'Duplicate' : null,
 });
@@ -179,11 +232,27 @@ describe('estimate PDF', () => {
 describe('invoice PDF', () => {
   it('renders in English and Spanish with totals, payments and balance', async () => {
     const en = pdfText(await renderInvoicePdf(invoice('en')));
-    for (const expected of ['INVOICE', 'Diagnostic visit', 'After-hours service', 'Sales tax (7%)', '$280.93', 'Balance due', '$230.93', 'Page 1 of 1']) {
+    for (const expected of [
+      'INVOICE',
+      'Diagnostic visit',
+      'After-hours service',
+      'Sales tax (7%)',
+      '$280.93',
+      'Balance due',
+      '$230.93',
+      'Page 1 of 1',
+    ]) {
       expect(en).toContain(expected);
     }
     const es = pdfText(await renderInvoicePdf(invoice('es')));
-    for (const expected of ['FACTURA', 'Visita de diagnóstico', 'Servicio fuera de horario', 'Impuesto de ventas (7%)', 'Saldo pendiente', 'Cargo de diagnóstico ($99.00)']) {
+    for (const expected of [
+      'FACTURA',
+      'Visita de diagnóstico',
+      'Servicio fuera de horario',
+      'Impuesto de ventas (7%)',
+      'Saldo pendiente',
+      'Cargo de diagnóstico ($99.00)',
+    ]) {
       expect(es).toContain(expected);
     }
   });
@@ -200,7 +269,7 @@ describe('invoice PDF', () => {
 describe('pdfSafeText', () => {
   it('keeps Spanish characters and replaces what the font cannot draw', () => {
     expect(pdfSafeText('¿Cómo está? Ñ ü € — “x”')).toBe('¿Cómo está? Ñ ü € — “x”');
-    expect(pdfSafeText('10:30 AM 😀 漢')).toBe('10:30 AM ? ?');
+    expect(pdfSafeText('10:30\u202fAM 😀 漢')).toBe('10:30 AM ? ?');
     expect(pdfSafeText('a\tb\u0007c')).toBe('a bc');
   });
 });

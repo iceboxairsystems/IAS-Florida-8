@@ -6,7 +6,22 @@
  * never interleave with a signature. Signed estimates are also sealed by
  * database triggers (src/db/sql/guards.sql).
  */
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, lte, max, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  max,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type {
   createEstimateLineSchema,
   createEstimateOptionSchema,
@@ -14,16 +29,18 @@ import type {
   estimateListQuerySchema,
   updateEstimateLineSchema,
   updateEstimateOptionSchema,
-  updateEstimateSchema} from '@ias/shared';
+  updateEstimateSchema,
+} from '@ias/shared';
 import {
   estimateNumberLabel,
+  formatMoney,
   type EstimateDto,
   type EstimateStatus,
   type EstimateSummaryDto,
   type Language,
   type ManualLineKind,
   type Page,
-  type StaffRole
+  type StaffRole,
 } from '@ias/shared';
 import type { z } from 'zod';
 import type { DbOrTx } from '../../db/client';
@@ -38,7 +55,7 @@ import {
   priceBookItems,
   properties,
 } from '../../db/schema';
-import { badRequest, conflict, notFound } from '../../lib/errors';
+import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { getSettings } from '../../lib/settings';
 import type { Storage } from '../../lib/storage';
 import { renderEstimatePdf, type EstimatePdfData } from '../../lib/pdf';
@@ -66,7 +83,8 @@ export type EstimateScope =
   | { kind: 'staff'; staffId: string; role: StaffRole; includeCosts: boolean }
   | { kind: 'portal'; customerId: string; portalUserId: string; canApprove: boolean };
 
-const isTechnician = (scope: EstimateScope) => scope.kind === 'staff' && scope.role === 'technician';
+const isTechnician = (scope: EstimateScope) =>
+  scope.kind === 'staff' && scope.role === 'technician';
 
 /** Price book categories that never go on an estimate (added automatically or sold as plans). */
 const NOT_ESTIMATE_CATEGORIES = new Set(['diagnostic', 'plan']);
@@ -75,7 +93,11 @@ const NOT_ESTIMATE_CATEGORIES = new Set(['diagnostic', 'plan']);
 // Loading and scoping
 // ---------------------------------------------------------------------------
 
-export async function isAssignedToJob(db: DbOrTx, staffUserId: string, jobId: string): Promise<boolean> {
+export async function isAssignedToJob(
+  db: DbOrTx,
+  staffUserId: string,
+  jobId: string,
+): Promise<boolean> {
   const [row] = await db
     .select({ jobId: jobAssignments.jobId })
     .from(jobAssignments)
@@ -84,18 +106,31 @@ export async function isAssignedToJob(db: DbOrTx, staffUserId: string, jobId: st
 }
 
 /** 404 for anything outside the caller's reach (another customer, a technician's other jobs, drafts in the portal). */
-async function assertInScope(db: DbOrTx, estimate: EstimateRow, scope: EstimateScope): Promise<void> {
+async function assertInScope(
+  db: DbOrTx,
+  estimate: EstimateRow,
+  scope: EstimateScope,
+): Promise<void> {
   if (scope.kind === 'portal') {
-    if (estimate.customerId !== scope.customerId || estimate.status === 'draft' || estimate.status === 'void')
+    if (
+      estimate.customerId !== scope.customerId ||
+      estimate.status === 'draft' ||
+      estimate.status === 'void'
+    )
       throw notFound('Estimate');
     return;
   }
   if (isTechnician(scope)) {
-    if (!estimate.jobId || !(await isAssignedToJob(db, scope.staffId, estimate.jobId))) throw notFound('Estimate');
+    if (!estimate.jobId || !(await isAssignedToJob(db, scope.staffId, estimate.jobId)))
+      throw notFound('Estimate');
   }
 }
 
-async function selectEstimate(db: DbOrTx, id: string, lock: boolean): Promise<EstimateRow | undefined> {
+async function selectEstimate(
+  db: DbOrTx,
+  id: string,
+  lock: boolean,
+): Promise<EstimateRow | undefined> {
   const query = db.select().from(estimates).where(eq(estimates.id, id));
   const [row] = lock ? await query.for('update') : await query;
   return row;
@@ -111,9 +146,14 @@ export async function loadEstimateBundle(
   if (!estimate) throw notFound('Estimate');
   await assertInScope(db, estimate, scope);
   const [customer] = await db.select().from(customers).where(eq(customers.id, estimate.customerId));
-  const [property] = await db.select().from(properties).where(eq(properties.id, estimate.propertyId));
+  const [property] = await db
+    .select()
+    .from(properties)
+    .where(eq(properties.id, estimate.propertyId));
   if (!customer || !property) throw notFound('Estimate');
-  const job = estimate.jobId ? ((await db.select().from(jobs).where(eq(jobs.id, estimate.jobId)))[0] ?? null) : null;
+  const job = estimate.jobId
+    ? ((await db.select().from(jobs).where(eq(jobs.id, estimate.jobId)))[0] ?? null)
+    : null;
   const optionRows = await db
     .select()
     .from(estimateOptions)
@@ -151,21 +191,39 @@ export async function estimateDocument(
 ): Promise<{ document: EstimateDocument; sealVerified: boolean | null }> {
   if (bundle.estimate.locked) {
     const snapshot = asSnapshot(bundle.estimate.snapshot);
-    if (snapshot) return { document: snapshot, sealVerified: snapshotSha256(snapshot) === bundle.estimate.snapshotSha256 };
+    if (snapshot)
+      return {
+        document: snapshot,
+        sealVerified: snapshotSha256(snapshot) === bundle.estimate.snapshotSha256,
+      };
   }
   const settings = await getSettings(db);
-  const membership = await getPricingMembership(db, bundle.customer.id, serviceDateFor(bundle.job, now));
+  const membership = await getPricingMembership(
+    db,
+    bundle.customer.id,
+    serviceDateFor(bundle.job, now),
+  );
   const ctx = previewContext(bundle, membership, now);
   const pricing = priceOptions(bundle, ctx, settings);
   return { document: buildEstimateDocument(bundle, ctx, pricing, settings), sealVerified: null };
 }
 
-export async function getEstimateDto(db: DbOrTx, id: string, scope: EstimateScope, now = new Date()): Promise<EstimateDto> {
+export async function getEstimateDto(
+  db: DbOrTx,
+  id: string,
+  scope: EstimateScope,
+  now = new Date(),
+): Promise<EstimateDto> {
   const bundle = await loadEstimateBundle(db, id, scope);
   return bundleToDto(db, bundle, scope, now);
 }
 
-async function bundleToDto(db: DbOrTx, bundle: EstimateBundle, scope: EstimateScope, now: Date): Promise<EstimateDto> {
+async function bundleToDto(
+  db: DbOrTx,
+  bundle: EstimateBundle,
+  scope: EstimateScope,
+  now: Date,
+): Promise<EstimateDto> {
   const { document, sealVerified } = await estimateDocument(db, bundle, now);
   return toEstimateDto(bundle, document, {
     includeCosts: scope.kind === 'staff' && scope.includeCosts,
@@ -190,7 +248,10 @@ function statusCondition(status: EstimateStatus, now: Date): SQL {
     )!;
   }
   if (status === 'sent' || status === 'viewed') {
-    return and(eq(estimates.status, status), or(isNull(estimates.validUntil), gt(estimates.validUntil, now)))!;
+    return and(
+      eq(estimates.status, status),
+      or(isNull(estimates.validUntil), gt(estimates.validUntil, now)),
+    )!;
   }
   return eq(estimates.status, status);
 }
@@ -209,11 +270,15 @@ export async function listEstimates(
     conditions.push(
       inArray(
         estimates.jobId,
-        db.select({ id: jobAssignments.jobId }).from(jobAssignments).where(eq(jobAssignments.staffUserId, scope.staffId)),
+        db
+          .select({ id: jobAssignments.jobId })
+          .from(jobAssignments)
+          .where(eq(jobAssignments.staffUserId, scope.staffId)),
       ),
     );
   }
-  if (query.status?.length) conditions.push(or(...query.status.map((s) => statusCondition(s, now)))!);
+  if (query.status?.length)
+    conditions.push(or(...query.status.map((s) => statusCondition(s, now)))!);
   if (query.customerId) conditions.push(eq(estimates.customerId, query.customerId));
   if (query.jobId) conditions.push(eq(estimates.jobId, query.jobId));
   if (query.q) {
@@ -221,9 +286,12 @@ export async function listEstimates(
     const pattern = likePattern(query.q);
     const textMatch = [ilike(estimates.title, pattern)];
     if (scope.kind === 'staff') textMatch.push(ilike(customers.displayName, pattern));
-    conditions.push(or(...textMatch, ...(numberMatch ? [eq(estimates.number, Number(numberMatch[1]))] : []))!);
+    conditions.push(
+      or(...textMatch, ...(numberMatch ? [eq(estimates.number, Number(numberMatch[1]))] : []))!,
+    );
   }
-  if (query.cursor && /^\d{1,9}$/.test(query.cursor)) conditions.push(lt(estimates.number, Number(query.cursor)));
+  if (query.cursor && /^\d{1,9}$/.test(query.cursor))
+    conditions.push(lt(estimates.number, Number(query.cursor)));
 
   const rows = await db
     .select({ estimate: estimates, customerName: customers.displayName, jobNumber: jobs.number })
@@ -241,9 +309,10 @@ export async function listEstimates(
     const sums = await db
       .select({
         estimateId: estimateOptions.estimateId,
-        subtotal: sql<number>`coalesce(sum(case when ${estimateLines.kind} = 'discount' then -${amount} else ${amount} end), 0)::int`.mapWith(
-          Number,
-        ),
+        subtotal:
+          sql<number>`coalesce(sum(case when ${estimateLines.kind} = 'discount' then -${amount} else ${amount} end), 0)::int`.mapWith(
+            Number,
+          ),
       })
       .from(estimateOptions)
       .leftJoin(estimateLines, eq(estimateLines.optionId, estimateOptions.id))
@@ -254,7 +323,8 @@ export async function listEstimates(
         ),
       )
       .groupBy(estimateOptions.estimateId, estimateOptions.id);
-    for (const s of sums) subtotals.set(s.estimateId, [...(subtotals.get(s.estimateId) ?? []), s.subtotal]);
+    for (const s of sums)
+      subtotals.set(s.estimateId, [...(subtotals.get(s.estimateId) ?? []), s.subtotal]);
   }
 
   const items = page.map((r) => {
@@ -270,7 +340,10 @@ export async function listEstimates(
     return toEstimateSummaryDto(row, now);
   });
   const last = page[page.length - 1];
-  return { items, nextCursor: rows.length > query.limit && last ? String(last.estimate.number) : null };
+  return {
+    items,
+    nextCursor: rows.length > query.limit && last ? String(last.estimate.number) : null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -279,7 +352,8 @@ export async function listEstimates(
 
 function assertDraft(estimate: EstimateRow): void {
   if (estimate.locked) throw conflict('This estimate is signed and sealed. It cannot be changed.');
-  if (estimate.status !== 'draft') throw conflict('Only draft estimates can be changed. Duplicate it to make a new version.');
+  if (estimate.status !== 'draft')
+    throw conflict('Only draft estimates can be changed. Duplicate it to make a new version.');
 }
 
 function defaultOptionName(language: Language, index: number): string {
@@ -303,17 +377,21 @@ export async function createEstimate(
         throw badRequest('Some fields are not valid', { jobId: ['Job not found'] });
       }
       if (customerId && customerId !== job.customerId)
-        throw badRequest('Some fields are not valid', { customerId: ['This job belongs to another customer'] });
+        throw badRequest('Some fields are not valid', {
+          customerId: ['This job belongs to another customer'],
+        });
       customerId = job.customerId;
       propertyId = propertyId ?? job.propertyId;
       jobId = job.id;
     } else if (staff.role === 'technician') {
       throw badRequest('Some fields are not valid', { jobId: ['Choose one of your jobs'] });
     }
-    if (!customerId || !propertyId) throw badRequest('Some fields are not valid', { customerId: ['Choose a customer'] });
+    if (!customerId || !propertyId)
+      throw badRequest('Some fields are not valid', { customerId: ['Choose a customer'] });
 
     const [customer] = await tx.select().from(customers).where(eq(customers.id, customerId));
-    if (!customer) throw badRequest('Some fields are not valid', { customerId: ['Customer not found'] });
+    if (!customer)
+      throw badRequest('Some fields are not valid', { customerId: ['Customer not found'] });
     if (customer.status === 'archived') throw conflict('This customer is archived');
     await assertPropertyOf(tx, customerId, propertyId);
 
@@ -353,8 +431,12 @@ async function assertPropertyOf(db: DbOrTx, customerId: string, propertyId: stri
     .select({ id: properties.id, archivedAt: properties.archivedAt })
     .from(properties)
     .where(and(eq(properties.id, propertyId), eq(properties.customerId, customerId)));
-  if (!property) throw badRequest('Some fields are not valid', { propertyId: ["This address isn't one of the customer's"] });
-  if (property.archivedAt) throw badRequest('Some fields are not valid', { propertyId: ['This address is archived'] });
+  if (!property)
+    throw badRequest('Some fields are not valid', {
+      propertyId: ["This address isn't one of the customer's"],
+    });
+  if (property.archivedAt)
+    throw badRequest('Some fields are not valid', { propertyId: ['This address is archived'] });
 }
 
 /** Locks the estimate for a write and checks the caller can reach it. */
@@ -367,14 +449,36 @@ async function lockForWrite(tx: DbOrTx, id: string, scope: EstimateScope): Promi
 
 type UpdateInput = z.output<typeof updateEstimateSchema>;
 
-/** Drafts only, except internal notes, which the office can add at any time. */
-export async function updateEstimate(db: DbOrTx, id: string, scope: EstimateScope, input: UpdateInput): Promise<void> {
+/** Fields that may change after the estimate leaves draft (neither is part of the sealed copy). */
+const ANYTIME_FIELDS = new Set(['internalNotes', 'jobId']);
+
+/** Drafts only, except internal notes and linking the job, which the office can do at any time. */
+export async function updateEstimate(
+  db: DbOrTx,
+  id: string,
+  scope: EstimateScope,
+  input: UpdateInput,
+): Promise<void> {
   await db.transaction(async (tx) => {
     const estimate = await lockForWrite(tx, id, scope);
-    const onlyNotes = Object.keys(input).every((k) => k === 'internalNotes');
-    if (!onlyNotes) assertDraft(estimate);
+    if (!Object.keys(input).every((k) => ANYTIME_FIELDS.has(k))) assertDraft(estimate);
     if (input.propertyId) await assertPropertyOf(tx, estimate.customerId, input.propertyId);
     const patch: Partial<typeof estimates.$inferInsert> = {};
+    if (input.jobId !== undefined && input.jobId !== estimate.jobId) {
+      if (isTechnician(scope)) throw forbidden('Ask the office to link the estimate to a job');
+      if (estimate.jobId) throw conflict('This estimate already belongs to a job');
+      if (estimate.status === 'void') throw conflict('This estimate is void');
+      const [job] = await tx
+        .select({ id: jobs.id, customerId: jobs.customerId })
+        .from(jobs)
+        .where(eq(jobs.id, input.jobId));
+      if (!job || job.customerId !== estimate.customerId) {
+        throw badRequest('Some fields are not valid', {
+          jobId: ["Choose one of this customer's jobs"],
+        });
+      }
+      patch.jobId = job.id;
+    }
     if (input.title !== undefined) patch.title = input.title;
     if (input.message !== undefined) patch.message = input.message;
     if (input.internalNotes !== undefined) patch.internalNotes = input.internalNotes;
@@ -410,7 +514,12 @@ async function clearRecommended(tx: DbOrTx, estimateId: string): Promise<void> {
 type OptionInput = z.output<typeof createEstimateOptionSchema>;
 type OptionPatch = z.output<typeof updateEstimateOptionSchema>;
 
-export async function addOption(db: DbOrTx, estimateId: string, scope: EstimateScope, input: OptionInput): Promise<string> {
+export async function addOption(
+  db: DbOrTx,
+  estimateId: string,
+  scope: EstimateScope,
+  input: OptionInput,
+): Promise<string> {
   return db.transaction(async (tx) => {
     assertDraft(await lockForWrite(tx, estimateId, scope));
     if (input.recommended) await clearRecommended(tx, estimateId);
@@ -447,11 +556,21 @@ export async function updateOption(
   });
 }
 
-export async function recommendOption(db: DbOrTx, estimateId: string, optionId: string, scope: EstimateScope): Promise<void> {
+export async function recommendOption(
+  db: DbOrTx,
+  estimateId: string,
+  optionId: string,
+  scope: EstimateScope,
+): Promise<void> {
   await updateOption(db, estimateId, optionId, scope, { recommended: true });
 }
 
-export async function deleteOption(db: DbOrTx, estimateId: string, optionId: string, scope: EstimateScope): Promise<void> {
+export async function deleteOption(
+  db: DbOrTx,
+  estimateId: string,
+  optionId: string,
+  scope: EstimateScope,
+): Promise<void> {
   await db.transaction(async (tx) => {
     assertDraft(await lockForWrite(tx, estimateId, scope));
     await optionOf(tx, estimateId, optionId);
@@ -474,7 +593,10 @@ export async function duplicateOption(
     const estimate = await lockForWrite(tx, estimateId, scope);
     assertDraft(estimate);
     const option = await optionOf(tx, estimateId, optionId);
-    const [customer] = await tx.select({ language: customers.language }).from(customers).where(eq(customers.id, estimate.customerId));
+    const [customer] = await tx
+      .select({ language: customers.language })
+      .from(customers)
+      .where(eq(customers.id, estimate.customerId));
     const suffix = customer?.language === 'es' ? ' (copia)' : ' (copy)';
     const [copy] = await tx
       .insert(estimateOptions)
@@ -515,7 +637,12 @@ function assertSameSet(given: string[], existing: string[], what: string): void 
   }
 }
 
-export async function reorderOptions(db: DbOrTx, estimateId: string, scope: EstimateScope, ids: string[]): Promise<void> {
+export async function reorderOptions(
+  db: DbOrTx,
+  estimateId: string,
+  scope: EstimateScope,
+  ids: string[],
+): Promise<void> {
   await db.transaction(async (tx) => {
     assertDraft(await lockForWrite(tx, estimateId, scope));
     const existing = await tx
@@ -556,8 +683,14 @@ export async function addLine(
 
     let values: typeof estimateLines.$inferInsert;
     if (input.priceBookItemId) {
-      const [item] = await tx.select().from(priceBookItems).where(eq(priceBookItems.id, input.priceBookItemId));
-      if (!item) throw badRequest('Some fields are not valid', { priceBookItemId: ['Price book item not found'] });
+      const [item] = await tx
+        .select()
+        .from(priceBookItems)
+        .where(eq(priceBookItems.id, input.priceBookItemId));
+      if (!item)
+        throw badRequest('Some fields are not valid', {
+          priceBookItemId: ['Price book item not found'],
+        });
       if (!item.active) throw conflict('This price book item is no longer active');
       if (NOT_ESTIMATE_CATEGORIES.has(item.category)) {
         throw conflict(
@@ -578,7 +711,10 @@ export async function addLine(
         description: input.description ?? name,
         quantity: input.quantity,
         unitPriceCents: input.unitPriceCents ?? item.unitPriceCents,
-        unitCostCents: canSetCost && input.unitCostCents !== undefined ? input.unitCostCents : item.unitCostCents,
+        unitCostCents:
+          canSetCost && input.unitCostCents !== undefined
+            ? input.unitCostCents
+            : item.unitCostCents,
         taxable: input.taxable ?? item.taxable,
         memberDiscountEligible: input.memberDiscountEligible ?? item.memberDiscountEligible,
         sortOrder,
@@ -594,7 +730,8 @@ export async function addLine(
         unitPriceCents: input.unitPriceCents!,
         unitCostCents: canSetCost ? (input.unitCostCents ?? null) : null,
         taxable: input.taxable ?? false,
-        memberDiscountEligible: input.memberDiscountEligible ?? !(kind === 'discount' || kind === 'fee'),
+        memberDiscountEligible:
+          input.memberDiscountEligible ?? !(kind === 'discount' || kind === 'fee'),
         sortOrder,
       };
     }
@@ -631,12 +768,19 @@ export async function updateLine(
     if (input.unitPriceCents !== undefined) patch.unitPriceCents = input.unitPriceCents;
     if (input.unitCostCents !== undefined && canSetCost) patch.unitCostCents = input.unitCostCents;
     if (input.taxable !== undefined) patch.taxable = input.taxable;
-    if (input.memberDiscountEligible !== undefined) patch.memberDiscountEligible = input.memberDiscountEligible;
-    if (Object.keys(patch).length) await tx.update(estimateLines).set(patch).where(eq(estimateLines.id, lineId));
+    if (input.memberDiscountEligible !== undefined)
+      patch.memberDiscountEligible = input.memberDiscountEligible;
+    if (Object.keys(patch).length)
+      await tx.update(estimateLines).set(patch).where(eq(estimateLines.id, lineId));
   });
 }
 
-export async function deleteLine(db: DbOrTx, estimateId: string, lineId: string, scope: EstimateScope): Promise<void> {
+export async function deleteLine(
+  db: DbOrTx,
+  estimateId: string,
+  lineId: string,
+  scope: EstimateScope,
+): Promise<void> {
   await db.transaction(async (tx) => {
     assertDraft(await lockForWrite(tx, estimateId, scope));
     await lineOf(tx, estimateId, lineId);
@@ -654,7 +798,10 @@ export async function reorderLines(
   await db.transaction(async (tx) => {
     assertDraft(await lockForWrite(tx, estimateId, scope));
     await optionOf(tx, estimateId, optionId);
-    const existing = await tx.select({ id: estimateLines.id }).from(estimateLines).where(eq(estimateLines.optionId, optionId));
+    const existing = await tx
+      .select({ id: estimateLines.id })
+      .from(estimateLines)
+      .where(eq(estimateLines.optionId, optionId));
     assertSameSet(
       ids,
       existing.map((l) => l.id),
@@ -724,7 +871,10 @@ export async function duplicateEstimate(
 // ---------------------------------------------------------------------------
 
 function formatLocalDate(d: Date, language: Language, timeZone: string): string {
-  return new Intl.DateTimeFormat(language === 'es' ? 'es-US' : 'en-US', { timeZone, dateStyle: 'long' }).format(d);
+  return new Intl.DateTimeFormat(language === 'es' ? 'es-US' : 'en-US', {
+    timeZone,
+    dateStyle: 'long',
+  }).format(d);
 }
 
 /**
@@ -740,8 +890,10 @@ export async function sendEstimate(
 ): Promise<{ resent: boolean }> {
   return db.transaction(async (tx) => {
     const estimate = await lockForWrite(tx, id, scope);
-    if (estimate.locked || estimate.status === 'approved') throw conflict('This estimate is already signed');
-    const status = estimate.status === 'sent' || estimate.status === 'viewed' ? estimate.status : null;
+    if (estimate.locked || estimate.status === 'approved')
+      throw conflict('This estimate is already signed');
+    const status =
+      estimate.status === 'sent' || estimate.status === 'viewed' ? estimate.status : null;
     if (estimate.status !== 'draft' && !status) {
       throw conflict(
         estimate.status === 'expired'
@@ -752,7 +904,10 @@ export async function sendEstimate(
     if (status && estimate.validUntil && estimate.validUntil.getTime() <= now.getTime()) {
       throw conflict('This estimate expired. Duplicate it to send a new one.');
     }
-    const options = await tx.select().from(estimateOptions).where(eq(estimateOptions.estimateId, id));
+    const options = await tx
+      .select()
+      .from(estimateOptions)
+      .where(eq(estimateOptions.estimateId, id));
     const lineCounts = await tx
       .select({ optionId: estimateLines.optionId, count: sql<number>`count(*)::int` })
       .from(estimateLines)
@@ -770,23 +925,31 @@ export async function sendEstimate(
     let validUntil = estimate.validUntil;
     if (estimate.status === 'draft') {
       validUntil = new Date(now.getTime() + settings.estimateValidityDays * DAY_MS);
-      await tx.update(estimates).set({ status: 'sent', sentAt: now, validUntil }).where(eq(estimates.id, id));
+      await tx
+        .update(estimates)
+        .set({ status: 'sent', sentAt: now, validUntil })
+        .where(eq(estimates.id, id));
     }
-    const [customer] = await tx.select().from(customers).where(eq(customers.id, estimate.customerId));
-    const language = customer?.language ?? 'en';
-    const label = estimateNumberLabel(estimate.number);
-    const link = estimateLink(id);
+    // The price the customer will see in the app: one total, or the range across options.
+    const bundle = await loadEstimateBundle(tx, id, scope);
+    const { document } = await estimateDocument(tx, bundle, now);
+    const language = bundle.customer.language;
+    const totals = document.options.map((o) => o.pricing.totalCents);
+    const low = Math.min(...totals);
+    const high = Math.max(...totals);
     await notify(tx, {
       key: 'estimate_sent',
       customerId: estimate.customerId,
       vars: {
-        customerName: customer?.displayName ?? '',
-        estimateNumber: label,
-        number: label,
+        customerName: bundle.customer.displayName,
+        estimateNumber: estimateNumberLabel(estimate.number),
         title: estimate.title,
-        link,
-        url: link,
+        amount:
+          low === high
+            ? formatMoney(low, language)
+            : `${formatMoney(low, language)} – ${formatMoney(high, language)}`,
         validUntil: validUntil ? formatLocalDate(validUntil, language, settings.timezone) : '',
+        link: estimateLink(id),
       },
       related: { type: 'estimate', id },
     });
@@ -794,10 +957,16 @@ export async function sendEstimate(
   });
 }
 
-export async function voidEstimate(db: DbOrTx, id: string, scope: EstimateScope, reason: string | null): Promise<void> {
+export async function voidEstimate(
+  db: DbOrTx,
+  id: string,
+  scope: EstimateScope,
+  reason: string | null,
+): Promise<void> {
   await db.transaction(async (tx) => {
     const estimate = await lockForWrite(tx, id, scope);
-    if (estimate.locked || estimate.status === 'approved') throw conflict('A signed estimate cannot be voided');
+    if (estimate.locked || estimate.status === 'approved')
+      throw conflict('A signed estimate cannot be voided');
     if (estimate.status === 'void') throw conflict('This estimate is already void');
     await tx
       .update(estimates)
@@ -816,10 +985,18 @@ export async function declineEstimate(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const estimate = await lockForWrite(tx, id, scope);
-    if (estimate.locked || estimate.status === 'approved') throw conflict('This estimate is already signed');
-    const open = estimate.status === 'sent' || estimate.status === 'viewed' || (scope.kind === 'staff' && estimate.status === 'draft');
+    if (estimate.locked || estimate.status === 'approved')
+      throw conflict('This estimate is already signed');
+    const open =
+      estimate.status === 'sent' ||
+      estimate.status === 'viewed' ||
+      (scope.kind === 'staff' && estimate.status === 'draft');
     if (!open) throw conflict(`A ${estimate.status} estimate can't be declined`);
-    if (estimate.status !== 'draft' && estimate.validUntil && estimate.validUntil.getTime() <= now.getTime())
+    if (
+      estimate.status !== 'draft' &&
+      estimate.validUntil &&
+      estimate.validUntil.getTime() <= now.getTime()
+    )
       throw conflict('This estimate has expired');
     await tx
       .update(estimates)
@@ -832,7 +1009,10 @@ export async function declineEstimate(
 export async function markEstimateViewed(db: DbOrTx, id: string, now = new Date()): Promise<void> {
   await db
     .update(estimates)
-    .set({ viewedAt: now, status: sql`case when ${estimates.status} = 'sent' then 'viewed'::estimate_status else ${estimates.status} end` })
+    .set({
+      viewedAt: now,
+      status: sql`case when ${estimates.status} = 'sent' then 'viewed'::estimate_status else ${estimates.status} end`,
+    })
     .where(and(eq(estimates.id, id), isNull(estimates.viewedAt)));
 }
 
@@ -966,11 +1146,20 @@ export async function renderEstimatePdfFor(
   }
   const lang = language ?? bundle.customer.language;
   const status: EstimateStatus =
-    (estimate.status === 'sent' || estimate.status === 'viewed') && estimate.validUntil && estimate.validUntil <= now
+    (estimate.status === 'sent' || estimate.status === 'viewed') &&
+    estimate.validUntil &&
+    estimate.validUntil <= now
       ? 'expired'
       : estimate.status;
   const pdf = await renderEstimatePdf(
-    estimatePdfData(document, status, estimate.approvedOptionId, lang, settings.timezone, signature),
+    estimatePdfData(
+      document,
+      status,
+      estimate.approvedOptionId,
+      lang,
+      settings.timezone,
+      signature,
+    ),
   );
   return { pdf, filename: `${estimateNumberLabel(estimate.number)}.pdf` };
 }

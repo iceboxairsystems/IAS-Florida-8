@@ -31,33 +31,53 @@ export const pricebookTeamRoutes: FastifyPluginAsync = async (app) => {
     return listPriceBook(db, query, { includeCosts: canSeeCosts(request) });
   });
 
-  app.get('/pricebook/export.csv', { preHandler: requireStaff('pricebook.read', 'exports.run') }, async (request, reply) => {
-    const query = parse(priceBookExportQuerySchema, request.query);
-    const settings = await getSettings(db);
-    const csv = await exportPriceBookCsv(db, {
-      includeCosts: canSeeCosts(request),
-      active: query.active,
-      timeZone: settings.timezone,
-    });
-    await audit(db, request, { action: 'export.run', metadata: { dataset: 'pricebook' } });
-    return reply
-      .header('content-type', 'text/csv; charset=utf-8')
-      .header('content-disposition', `attachment; filename="ias-pricebook-${localToday(settings.timezone)}.csv"`)
-      .header('cache-control', 'no-store')
-      .send(csv);
-  });
+  app.get(
+    '/pricebook/export.csv',
+    { preHandler: requireStaff('pricebook.read', 'exports.run') },
+    async (request, reply) => {
+      const query = parse(priceBookExportQuerySchema, request.query);
+      const settings = await getSettings(db);
+      const csv = await exportPriceBookCsv(db, {
+        includeCosts: canSeeCosts(request),
+        active: query.active,
+        timeZone: settings.timezone,
+      });
+      await audit(db, request, { action: 'export.run', metadata: { dataset: 'pricebook' } });
+      return reply
+        .header('content-type', 'text/csv; charset=utf-8')
+        .header(
+          'content-disposition',
+          `attachment; filename="ias-pricebook-${localToday(settings.timezone)}.csv"`,
+        )
+        .header('cache-control', 'no-store')
+        .send(csv);
+    },
+  );
 
   app.get('/pricebook/:id', { preHandler: requireStaff('pricebook.read') }, async (request) => {
     const { id } = parse(idParams, request.params);
-    return toPriceBookItemDto(await getPriceBookItemRow(db, id), { includeCosts: canSeeCosts(request) });
+    return toPriceBookItemDto(await getPriceBookItemRow(db, id), {
+      includeCosts: canSeeCosts(request),
+    });
   });
 
-  app.post('/pricebook', { preHandler: requireStaff('pricebook.write') }, async (request, reply) => {
-    const input = parse(createPriceBookItemSchema, request.body);
-    const row = await createPriceBookItem(db, input);
-    await audit(db, request, { action: 'pricebook.item_created', entityType: 'price_book_item', entityId: row.id, metadata: { code: row.code } });
-    return reply.status(201).send(toPriceBookItemDto(row, { includeCosts: canSeeCosts(request) }));
-  });
+  app.post(
+    '/pricebook',
+    { preHandler: requireStaff('pricebook.write') },
+    async (request, reply) => {
+      const input = parse(createPriceBookItemSchema, request.body);
+      const row = await createPriceBookItem(db, input);
+      await audit(db, request, {
+        action: 'pricebook.item_created',
+        entityType: 'price_book_item',
+        entityId: row.id,
+        metadata: { code: row.code },
+      });
+      return reply
+        .status(201)
+        .send(toPriceBookItemDto(row, { includeCosts: canSeeCosts(request) }));
+    },
+  );
 
   app.patch('/pricebook/:id', { preHandler: requireStaff('pricebook.write') }, async (request) => {
     const { id } = parse(idParams, request.params);
@@ -75,19 +95,32 @@ export const pricebookTeamRoutes: FastifyPluginAsync = async (app) => {
   app.delete('/pricebook/:id', { preHandler: requireStaff('pricebook.write') }, async (request) => {
     const { id } = parse(idParams, request.params);
     const row = await deactivatePriceBookItem(db, id);
-    await audit(db, request, { action: 'pricebook.item_deactivated', entityType: 'price_book_item', entityId: row.id, metadata: { code: row.code } });
+    await audit(db, request, {
+      action: 'pricebook.item_deactivated',
+      entityType: 'price_book_item',
+      entityId: row.id,
+      metadata: { code: row.code },
+    });
     return toPriceBookItemDto(row, { includeCosts: canSeeCosts(request) });
   });
 
-  app.post('/pricebook/import', { preHandler: requireStaff('pricebook.write') }, async (request) => {
-    const input = parse(priceBookImportSchema, request.body);
-    const result = await importPriceBook(db, input.csv, input.dryRun);
-    if (result.applied) {
-      await audit(db, request, {
-        action: 'pricebook.imported',
-        metadata: { created: result.created, updated: result.updated, unchanged: result.unchanged },
-      });
-    }
-    return result;
-  });
+  app.post(
+    '/pricebook/import',
+    { preHandler: requireStaff('pricebook.write') },
+    async (request) => {
+      const input = parse(priceBookImportSchema, request.body);
+      const result = await importPriceBook(db, input.csv, input.dryRun);
+      if (result.applied) {
+        await audit(db, request, {
+          action: 'pricebook.imported',
+          metadata: {
+            created: result.created,
+            updated: result.updated,
+            unchanged: result.unchanged,
+          },
+        });
+      }
+      return result;
+    },
+  );
 };

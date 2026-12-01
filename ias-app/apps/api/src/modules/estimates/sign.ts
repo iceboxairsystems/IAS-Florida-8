@@ -49,13 +49,17 @@ export function decodeSignaturePng(dataUrl: string): SignatureImage {
   const base64 = dataUrl.slice(DATA_URL_PREFIX.length);
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) invalidSignature('The signature image is damaged');
   const png = Buffer.from(base64, 'base64');
-  if (png.length > SIGNATURE_MAX_BYTES) invalidSignature('The signature image is too large (max 500 KB)');
+  if (png.length > SIGNATURE_MAX_BYTES)
+    invalidSignature('The signature image is too large (max 500 KB)');
   // Signature (8) + IHDR chunk (25) + IEND (12) at the very least.
-  if (png.length < 45 || !png.subarray(0, 8).equals(PNG_MAGIC)) invalidSignature('The signature must be a PNG image');
-  if (png.subarray(12, 16).toString('latin1') !== 'IHDR') invalidSignature('The signature image is damaged');
+  if (png.length < 45 || !png.subarray(0, 8).equals(PNG_MAGIC))
+    invalidSignature('The signature must be a PNG image');
+  if (png.subarray(12, 16).toString('latin1') !== 'IHDR')
+    invalidSignature('The signature image is damaged');
   const width = png.readUInt32BE(16);
   const height = png.readUInt32BE(20);
-  if (width < 1 || height < 1 || width > 5000 || height > 5000) invalidSignature('The signature image has an invalid size');
+  if (width < 1 || height < 1 || width > 5000 || height > 5000)
+    invalidSignature('The signature image has an invalid size');
   return { png, sha256: sha256Hex(png), width, height };
 }
 
@@ -84,7 +88,8 @@ export async function signEstimate(
     return await db.transaction(async (tx) => {
       const bundle = await loadEstimateBundle(tx, estimateId, scope, { lock: true });
       const { estimate, customer, job } = bundle;
-      if (estimate.locked || estimate.status === 'approved') throw conflict('This estimate is already signed');
+      if (estimate.locked || estimate.status === 'approved')
+        throw conflict('This estimate is already signed');
       if (estimate.status !== 'sent' && estimate.status !== 'viewed') {
         throw conflict(
           estimate.status === 'draft'
@@ -96,7 +101,10 @@ export async function signEstimate(
         throw conflict('This estimate has expired. Ask us for an updated one.');
       }
       const option = bundle.options.find((o) => o.id === input.optionId);
-      if (!option) throw badRequest('Some fields are not valid', { optionId: ['Choose one of the options on this estimate'] });
+      if (!option)
+        throw badRequest('Some fields are not valid', {
+          optionId: ['Choose one of the options on this estimate'],
+        });
       if (option.lines.length === 0) throw conflict('This option has no items');
 
       const settings = await getSettings(tx);

@@ -104,6 +104,8 @@
   --ias-accent: #fb923c;
   --ias-accent-strong: #f97316;
   --ias-accent-fg: #1c0900;
+  /* Bright sunset for live indicators (now-line, in-progress tints) in both themes. */
+  --ias-highlight: #fb923c;
 
   --ias-success: #34d399;
   --ias-warning: #fbbf24;
@@ -167,6 +169,7 @@
   --ias-accent: #9a3412;
   --ias-accent-strong: #7c2d12;
   --ias-accent-fg: #ffffff;
+  --ias-highlight: #ea580c;
 
   --ias-success: #065f46;
   --ias-warning: #854d0e;

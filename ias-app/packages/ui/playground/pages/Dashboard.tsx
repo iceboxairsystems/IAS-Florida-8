@@ -93,7 +93,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        eyebrow={f.date(DEMO_NOW, 'full').replace(/, \d{4}$/, '')}
+        eyebrow={f.date(DEMO_NOW, 'day')}
         title={t('greeting', { name: 'Ana' })}
         subtitle={L('4 jobs in progress · 2 new requests · 6 invoices waiting for payment', '4 trabajos en curso · 2 solicitudes nuevas · 6 facturas por cobrar')}
         actions={

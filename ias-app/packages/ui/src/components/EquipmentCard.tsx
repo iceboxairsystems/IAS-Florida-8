@@ -138,7 +138,7 @@ export function EquipmentCard({
     <>
       {header}
       {specs.length ? (
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3.5 sm:grid-cols-3">
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3.5 @[30rem]:grid-cols-3">
           {specs.map((spec) => (
             <div key={spec.label} className="min-w-0">
               <dt className="text-[0.6875rem] font-semibold tracking-wide text-subtle uppercase">{spec.label}</dt>
@@ -158,7 +158,7 @@ export function EquipmentCard({
   );
 
   return (
-    <article className={cn('flex flex-col', className)}>
+    <article className={cn('@container flex flex-col', className)}>
       {onClick ? (
         <button
           type="button"

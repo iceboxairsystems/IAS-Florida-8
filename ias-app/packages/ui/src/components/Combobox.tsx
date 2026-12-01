@@ -140,10 +140,13 @@ export function Combobox<T>({
   const total = items.length + (showCreate ? 1 : 0);
   const effectiveStatus: Status = isAsync ? status : 'ready';
 
-  /* Highlight the first result whenever the result list changes. */
-  useEffect(() => {
-    setActive(open && items.length > 0 ? 0 : showCreate && open ? 0 : -1);
-  }, [items, open, showCreate]);
+  /* Highlight the first result whenever the result list changes. Done during render (not in an
+     effect) so Enter right after results appear always picks the highlighted one. */
+  const [seen, setSeen] = useState({ items, open, showCreate });
+  if (seen.items !== items || seen.open !== open || seen.showCreate !== showCreate) {
+    setSeen({ items, open, showCreate });
+    setActive(open && (items.length > 0 || showCreate) ? 0 : -1);
+  }
 
   /* Keep the active option visible. */
   useEffect(() => {

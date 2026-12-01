@@ -3,8 +3,8 @@
  * Only imported by *.test.ts files.
  */
 import { vi } from 'vitest';
-import { and, desc, eq, lte } from 'drizzle-orm';
-import type { MembershipPlan, MembershipStatus, PricingMembership } from '@ias/shared';
+import { eq } from 'drizzle-orm';
+import type { MembershipPlan, MembershipStatus } from '@ias/shared';
 import type { DbOrTx } from '../../db/client';
 import { jobAssignments, jobs, memberships, payments } from '../../db/schema';
 
@@ -25,7 +25,10 @@ export interface JobFixture {
   technicianIds?: string[];
 }
 
-export async function createJob(db: DbOrTx, input: JobFixture): Promise<{ id: string; number: number }> {
+export async function createJob(
+  db: DbOrTx,
+  input: JobFixture,
+): Promise<{ id: string; number: number }> {
   const [job] = await db
     .insert(jobs)
     .values({
@@ -38,7 +41,9 @@ export async function createJob(db: DbOrTx, input: JobFixture): Promise<{ id: st
       afterHours: input.afterHours ?? false,
       emergency: input.emergency ?? false,
       scheduledStart: input.startedAt ?? new Date('2026-12-01T15:00:00Z'),
-      scheduledEnd: new Date((input.startedAt ?? new Date('2026-12-01T15:00:00Z')).getTime() + 2 * 3600_000),
+      scheduledEnd: new Date(
+        (input.startedAt ?? new Date('2026-12-01T15:00:00Z')).getTime() + 2 * 3600_000,
+      ),
       startedAt: input.startedAt === undefined ? new Date('2026-12-01T15:00:00Z') : input.startedAt,
       completedAt: input.completedAt ?? null,
     })
@@ -49,7 +54,11 @@ export async function createJob(db: DbOrTx, input: JobFixture): Promise<{ id: st
   return job!;
 }
 
-export async function completeJob(db: DbOrTx, jobId: string, at = new Date('2026-12-01T17:00:00Z')): Promise<void> {
+export async function completeJob(
+  db: DbOrTx,
+  jobId: string,
+  at = new Date('2026-12-01T17:00:00Z'),
+): Promise<void> {
   await db.update(jobs).set({ status: 'completed', completedAt: at }).where(eq(jobs.id, jobId));
 }
 
@@ -77,21 +86,6 @@ export async function createMembership(
     })
     .returning({ id: memberships.id });
   return row!.id;
-}
-
-/**
- * Stand-in for memberships.getPricingMembership in these tests: the newest
- * membership of the customer that had started by `at`.
- */
-export async function testPricingMembership(db: DbOrTx, customerId: string, at: Date): Promise<PricingMembership | null> {
-  const [row] = await db
-    .select()
-    .from(memberships)
-    .where(and(eq(memberships.customerId, customerId), lte(memberships.startedAt, at)))
-    .orderBy(desc(memberships.startedAt))
-    .limit(1);
-  if (!row || !row.startedAt) return null;
-  return { plan: row.plan, status: row.status, startedAt: row.startedAt };
 }
 
 export async function addPayment(
@@ -147,9 +141,4 @@ export function mockNotifications(actual: object) {
 /** onInvoiceIssued() becomes a spy (autopay belongs to the payments module). */
 export function mockPayments(actual: object) {
   return { ...actual, onInvoiceIssued: vi.fn(async () => undefined) };
-}
-
-/** getPricingMembership() reads the memberships table directly (see testPricingMembership). */
-export function mockMemberships(actual: object) {
-  return { ...actual, getPricingMembership: vi.fn(testPricingMembership) };
 }

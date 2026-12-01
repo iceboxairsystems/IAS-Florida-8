@@ -2,7 +2,13 @@
  * Invoice response mappers. Costs and margins only with `includeCosts`
  * (owner); internal notes and pricing inputs only with `includeInternal` (staff).
  */
-import { invoiceNumberLabel, type AppliedRule, type AppliedRuleCode, type InvoiceDto, type InvoiceSummaryDto } from '@ias/shared';
+import {
+  invoiceNumberLabel,
+  type AppliedRule,
+  type AppliedRuleCode,
+  type InvoiceDto,
+  type InvoiceSummaryDto,
+} from '@ias/shared';
 import type { customers, invoiceLines, invoices, properties } from '../../db/schema';
 
 export type InvoiceRow = typeof invoices.$inferSelect;
@@ -18,19 +24,27 @@ export interface InvoiceBundle {
   invoice: InvoiceRow;
   lines: InvoiceLineRow[];
   customer: Pick<typeof customers.$inferSelect, 'id' | 'displayName' | 'companyName' | 'language'>;
-  property: Pick<typeof properties.$inferSelect, 'id' | 'line1' | 'line2' | 'city' | 'state' | 'zip'> | null;
+  property: Pick<
+    typeof properties.$inferSelect,
+    'id' | 'line1' | 'line2' | 'city' | 'state' | 'zip'
+  > | null;
   jobNumber: number | null;
   estimateNumber: number | null;
 }
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
-export function balanceOf(invoice: Pick<InvoiceRow, 'totalCents' | 'amountPaidCents' | 'status'>): number {
+export function balanceOf(
+  invoice: Pick<InvoiceRow, 'totalCents' | 'amountPaidCents' | 'status'>,
+): number {
   if (invoice.status === 'void') return 0;
   return Math.max(0, invoice.totalCents - invoice.amountPaidCents);
 }
 
-export function isOverdue(invoice: Pick<InvoiceRow, 'status' | 'dueAt' | 'totalCents' | 'amountPaidCents'>, now: Date): boolean {
+export function isOverdue(
+  invoice: Pick<InvoiceRow, 'status' | 'dueAt' | 'totalCents' | 'amountPaidCents'>,
+  now: Date,
+): boolean {
   return (
     (invoice.status === 'open' || invoice.status === 'partially_paid') &&
     invoice.dueAt !== null &&
@@ -42,7 +56,10 @@ export function isOverdue(invoice: Pick<InvoiceRow, 'status' | 'dueAt' | 'totalC
 function rulesOf(value: unknown): AppliedRule[] {
   if (!Array.isArray(value)) return [];
   return value
-    .filter((r): r is { code: string; amountCents?: number } => Boolean(r) && typeof (r as { code?: unknown }).code === 'string')
+    .filter(
+      (r): r is { code: string; amountCents?: number } =>
+        Boolean(r) && typeof (r as { code?: unknown }).code === 'string',
+    )
     .map((r) => ({
       code: r.code as AppliedRuleCode,
       ...(typeof r.amountCents === 'number' ? { amountCents: r.amountCents } : {}),
@@ -116,7 +133,10 @@ export function toInvoiceDto(bundle: InvoiceBundle, options: InvoiceDtoOptions):
         }
       : {}),
     ...(options.includeCosts
-      ? { costCents: invoice.costCents, marginCents: invoice.costCents === null ? null : preTax - invoice.costCents }
+      ? {
+          costCents: invoice.costCents,
+          marginCents: invoice.costCents === null ? null : preTax - invoice.costCents,
+        }
       : {}),
     createdAt: invoice.createdAt.toISOString(),
     updatedAt: invoice.updatedAt.toISOString(),

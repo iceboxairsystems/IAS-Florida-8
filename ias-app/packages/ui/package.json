@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "playground": "vite playground --port 5199"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.2.0",

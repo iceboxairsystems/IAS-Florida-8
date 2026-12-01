@@ -22,7 +22,7 @@ describe('template admin', () => {
     const items = res.json().items as NotificationTemplateDto[];
     const sms = items.find((i) => i.key === 'job_scheduled' && i.channel === 'sms' && i.language === 'es')!;
     expect(sms).toMatchObject({ enabled: true, customized: false, subject: null, limits: { maxSmsSegments: 2 } });
-    expect(sms.variables).toEqual(expect.arrayContaining(['customerName', 'windowText', 'companyPhone']));
+    expect(sms.variables).toEqual(expect.arrayContaining(['customerName', 'date', 'window', 'companyPhone']));
     expect(items.filter((i) => i.key === 'login_code').map((i) => i.channel)).not.toContain('push');
     expect(items.length).toBeGreaterThan(90);
   });
@@ -88,7 +88,15 @@ describe('template admin', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ customized: false, enabled: false, subject: 'Factura {{invoiceNumber}} de {{companyName}}' });
 
-    await t.app.inject({ method: 'PUT', url: `${base}/invoice_sent/email/es`, headers: owner.headers, payload: { ...res.json(), subject: res.json().subject, body: res.json().body, enabled: true } });
+    // Saving the default text switched on is the same as no override at all.
+    const dto = res.json() as NotificationTemplateDto;
+    const on = await t.app.inject({
+      method: 'PUT',
+      url: `${base}/invoice_sent/email/es`,
+      headers: owner.headers,
+      payload: { subject: dto.subject, body: dto.body, enabled: true },
+    });
+    expect(on.statusCode).toBe(200);
     expect(await t.db.select().from(notificationTemplates)).toHaveLength(0);
   });
 
@@ -120,7 +128,7 @@ describe('template admin', () => {
       payload: { body: '{{companyName}}: Gracias {{customerName}}, recibimos {{amount}}. {{oops}}', vars: { customerName: 'José' } },
     });
     expect(draft.statusCode).toBe(200);
-    expect(draft.json().body).toBe('IAS Florida: Gracias Jose, recibimos $1,284.50.');
+    expect(draft.json().body).toBe('IAS Florida: Gracias José, recibimos $1,284.50.');
     expect(draft.json().sms).toMatchObject({ encoding: 'GSM-7', segments: 1 });
     expect(Object.keys(draft.json().errors)).toEqual(['body']);
   });
@@ -137,10 +145,11 @@ describe('template admin', () => {
       payload: { key: 'invoice_sent', channel: 'email', language: 'en', to: 'Boss@Example.com' },
     });
     expect(email.statusCode).toBe(202);
-    const rows = await t.db.select().from(notifications).orderBy(notifications.channel);
-    expect(rows[0]).toMatchObject({ channel: 'email', destination: 'boss@example.com', status: 'queued', relatedEntityType: 'template_test' });
-    expect(rows[0]!.subject).toBe('[Test] Invoice INV-1023 from IAS Florida');
-    expect(rows[1]!.body).toMatch(/^\[Prueba\] IAS Florida: Carlos va en camino/);
+    const rows = await t.db.select().from(notifications);
+    const emailRow = rows.find((r) => r.channel === 'email')!;
+    expect(emailRow).toMatchObject({ destination: 'boss@example.com', status: 'queued', relatedEntityType: 'template_test' });
+    expect(emailRow.subject).toBe('[Test] Invoice INV-1023 from IAS Florida');
+    expect(rows.find((r) => r.channel === 'sms')!.body).toMatch(/^\[Prueba\] IAS Florida: Carlos va en camino/);
 
     const push = await t.app.inject({ method: 'POST', url: `${base}/test`, headers: owner.headers, payload: { key: 'tech_en_route', channel: 'push' } });
     expect(push.statusCode).toBe(400);

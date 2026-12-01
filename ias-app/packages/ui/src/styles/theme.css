@@ -33,6 +33,7 @@
   --color-accent: var(--ias-accent);
   --color-accent-strong: var(--ias-accent-strong);
   --color-accent-fg: var(--ias-accent-fg);
+  --color-highlight: var(--ias-highlight);
   --color-on-sunset: var(--ias-on-sunset);
   --color-on-ice: var(--ias-on-ice);
   --color-ice: var(--ias-ice-300);

@@ -11,7 +11,7 @@ import {
 } from '../lib/datetime';
 import { useI18n } from './I18nProvider';
 
-export type DateStyle = 'short' | 'medium' | 'long' | 'weekday' | 'monthDay' | 'full';
+export type DateStyle = 'short' | 'medium' | 'long' | 'weekday' | 'monthDay' | 'day' | 'full';
 
 const DATE_OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   /** 12/2/26 */
@@ -24,6 +24,8 @@ const DATE_OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   weekday: { weekday: 'short', month: 'short', day: 'numeric' },
   /** Dec 2 */
   monthDay: { month: 'short', day: 'numeric' },
+  /** Tuesday, December 2 */
+  day: { weekday: 'long', month: 'long', day: 'numeric' },
   /** Tuesday, December 2, 2026 */
   full: { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' },
 };

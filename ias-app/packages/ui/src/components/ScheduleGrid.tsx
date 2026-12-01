@@ -74,7 +74,7 @@ export interface ScheduleGridProps {
 const blockTone: Record<Tone, string> = {
   neutral: 'bg-[color-mix(in_oklab,var(--ias-neutral)_12%,var(--ias-surface-1))] border-l-neutral',
   primary: 'bg-[color-mix(in_oklab,var(--ias-primary)_15%,var(--ias-surface-1))] border-l-primary',
-  accent: 'bg-[color-mix(in_oklab,var(--ias-accent)_10%,var(--ias-surface-2))] border-l-accent',
+  accent: 'bg-[color-mix(in_oklab,var(--ias-highlight)_11%,var(--ias-surface-1))] border-l-highlight',
   success: 'bg-[color-mix(in_oklab,var(--ias-success)_11%,var(--ias-surface-1))] border-l-success',
   warning: 'bg-[color-mix(in_oklab,var(--ias-warning)_9%,var(--ias-surface-2))] border-l-warning',
   danger: 'bg-[color-mix(in_oklab,var(--ias-danger)_14%,var(--ias-surface-1))] border-l-danger',
@@ -220,7 +220,7 @@ function DayView({
 
   return (
     <section
-      aria-label={`${t('schedule.label')} · ${f.date(calendarDate(day), 'full').replace(/,? \d{4}$/, '')}`}
+      aria-label={`${t('schedule.label')} · ${f.date(calendarDate(day), 'day')}`}
       className={cn('overflow-hidden rounded-xl border border-border bg-surface-1 shadow-card', className)}
     >
       <div ref={scrollRef} className="relative overflow-auto overscroll-contain" style={{ maxHeight }}>
@@ -271,7 +271,7 @@ function DayView({
             ))}
             {showNow ? (
               <span
-                className="absolute right-1 z-10 -translate-y-1/2 rounded-pill bg-accent px-1.5 py-0.5 text-[0.625rem] font-bold text-accent-fg tabular-nums shadow-glow-sunset"
+                className="absolute right-1 z-10 -translate-y-1/2 rounded-pill bg-highlight px-1.5 py-0.5 text-[0.625rem] font-bold text-on-sunset tabular-nums shadow-glow-sunset"
                 style={{ top: px(nowParts.minutes) }}
               >
                 {f.clock(nowParts.minutes)}
@@ -304,8 +304,8 @@ function DayView({
                 ) : null}
                 {showNow ? (
                   <div aria-hidden className="pointer-events-none absolute inset-x-0 z-[8]" style={{ top: px(nowParts.minutes) }}>
-                    <div className="h-0.5 bg-accent shadow-[0_0_10px_rgb(251_146_60/0.7)]" />
-                    {colIndex === 0 ? <div className="absolute -top-[5px] -left-[6px] size-3 rounded-full bg-accent ring-2 ring-surface-1" /> : null}
+                    <div className="h-0.5 bg-highlight shadow-[0_0_10px_rgb(251_146_60/0.7)]" />
+                    {colIndex === 0 ? <div className="absolute -top-[5px] -left-[6px] size-3 rounded-full bg-highlight ring-2 ring-surface-1" /> : null}
                   </div>
                 ) : null}
                 {placed.map((p) => (
@@ -488,7 +488,10 @@ function WeekView({
               onClick={() => onDayClick?.(day)}
               disabled={!onDayClick}
               aria-current={isToday ? 'date' : undefined}
-              className="flex items-center gap-2.5 border-b border-border px-3 py-2.5 text-left disabled:cursor-default md:flex-col md:items-start md:gap-0.5"
+              className={cn(
+                'flex items-center gap-2.5 px-3 py-2.5 text-left disabled:cursor-default md:flex-col md:items-start md:gap-0.5 md:border-b md:border-border',
+                items.length > 0 && 'border-b border-border',
+              )}
             >
               <span className={cn('eyebrow', isToday ? 'text-primary' : 'text-subtle')}>{weekdayFmt.format(anchor)}</span>
               <span
@@ -503,7 +506,7 @@ function WeekView({
                 {items.length === 0 ? '' : items.length === 1 ? t('schedule.oneJob') : t('schedule.jobsCount', { count: items.length })}
               </span>
             </button>
-            <ul role="list" className="flex flex-col gap-1.5 p-2 md:min-h-64">
+            <ul role="list" className={cn('flex-col gap-1.5 p-2 md:flex md:min-h-64', items.length > 0 ? 'flex' : 'hidden')}>
               {items.map(({ job, startMin, endMin }) => {
                 const tone = getStatusTone('job', job.status);
                 const techs = job.technicianIds.map((id) => techById.get(id)).filter((x): x is ScheduleTechnician => Boolean(x));

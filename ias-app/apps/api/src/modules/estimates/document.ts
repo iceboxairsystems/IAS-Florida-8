@@ -23,7 +23,14 @@ import {
   type PricingResult,
 } from '@ias/shared';
 import { canonicalJson, sha256Hex } from '../../lib/crypto';
-import type { customers, estimateLines, estimateOptions, estimates, jobs, properties } from '../../db/schema';
+import type {
+  customers,
+  estimateLines,
+  estimateOptions,
+  estimates,
+  jobs,
+  properties,
+} from '../../db/schema';
 import { COMPANY } from '../../lib/pdf';
 import { estimateTerms } from './terms';
 
@@ -158,7 +165,13 @@ export function snapshotSha256(snapshot: EstimateSnapshot): string {
 export function asSnapshot(value: unknown): EstimateSnapshot | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Partial<EstimateSnapshot>;
-  if (v.version !== 1 || typeof v.chosenOptionId !== 'string' || !Array.isArray(v.options) || !v.signature) return null;
+  if (
+    v.version !== 1 ||
+    typeof v.chosenOptionId !== 'string' ||
+    !Array.isArray(v.options) ||
+    !v.signature
+  )
+    return null;
   return v as EstimateSnapshot;
 }
 
@@ -176,7 +189,11 @@ export function lineInputs(lines: EstimateLineRow[]): PricingLineInput[] {
 }
 
 /** Signed line amount (negative for discounts). */
-export function lineAmount(line: { kind: string; quantity: number; unitPriceCents: number }): number {
+export function lineAmount(line: {
+  kind: string;
+  quantity: number;
+  unitPriceCents: number;
+}): number {
   const gross = lineAmountCents(line.quantity, line.unitPriceCents);
   return line.kind === 'discount' ? -gross : gross;
 }
@@ -191,7 +208,11 @@ export function serviceDateFor(job: JobRow | null, now: Date): Date {
  * approve it: the diagnostic fee is waived on approval, and the job's
  * after-hours / emergency flags and the customer's membership apply.
  */
-export function previewContext(bundle: EstimateBundle, membership: PricingMembership | null, now: Date): PricingContext {
+export function previewContext(
+  bundle: EstimateBundle,
+  membership: PricingMembership | null,
+  now: Date,
+): PricingContext {
   return {
     customerType: bundle.customer.type,
     membership,
@@ -207,7 +228,11 @@ export function contextToDoc(ctx: PricingContext): EstimateDocPricingContext {
   return {
     customerType: ctx.customerType,
     membership: ctx.membership
-      ? { plan: ctx.membership.plan, status: ctx.membership.status, startedAt: ctx.membership.startedAt.toISOString() }
+      ? {
+          plan: ctx.membership.plan,
+          status: ctx.membership.status,
+          startedAt: ctx.membership.startedAt.toISOString(),
+        }
       : null,
     diagnosticVisit: ctx.diagnosticVisit,
     workApprovedAndCompleted: ctx.workApprovedAndCompleted,
@@ -234,7 +259,9 @@ export function toDocPricing(result: PricingResult): EstimateDocPricing {
         taxable: l.taxable,
         taxableAmountCents: l.taxableAmountCents,
       })),
-    appliedRules: result.appliedRules.map((r) => (r.amountCents === undefined ? { code: r.code } : { code: r.code, amountCents: r.amountCents })),
+    appliedRules: result.appliedRules.map((r) =>
+      r.amountCents === undefined ? { code: r.code } : { code: r.code, amountCents: r.amountCents },
+    ),
   };
 }
 
@@ -245,7 +272,8 @@ export function priceOptions(
   settings: Parameters<typeof priceInvoice>[2],
 ): Map<string, PricingResult> {
   const out = new Map<string, PricingResult>();
-  for (const option of bundle.options) out.set(option.id, priceInvoice(lineInputs(option.lines), ctx, settings));
+  for (const option of bundle.options)
+    out.set(option.id, priceInvoice(lineInputs(option.lines), ctx, settings));
   return out;
 }
 
@@ -330,7 +358,8 @@ export function costAndMargin(
   const known = lines.every((l) => l.kind === 'discount' || l.unitCostCents !== null);
   if (!known) return { costCents: null, marginCents: null };
   const costCents = lines.reduce(
-    (sum, l) => (l.kind === 'discount' ? sum : sum + lineAmountCents(l.quantity, l.unitCostCents ?? 0)),
+    (sum, l) =>
+      l.kind === 'discount' ? sum : sum + lineAmountCents(l.quantity, l.unitCostCents ?? 0),
     0,
   );
   const preTax = Math.max(0, pricing.itemsCents + pricing.feesCents - pricing.discountCents);
