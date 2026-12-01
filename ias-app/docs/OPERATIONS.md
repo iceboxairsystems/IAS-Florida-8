@@ -92,7 +92,7 @@ real values. `apps/api/.env.example` is the development template. Empty values
 
 ## 3. Deploying (Render + managed Postgres + Cloudflare R2)
 
-1. **Database**: create PostgreSQL 16 or 17 in US East (Render Postgres in Virginia, or Neon `us-east-1`). Copy the connection string (with `sslmode=require`).
+1. **Database**: create **PostgreSQL 17** in US East (the backups are made with `pg_dump` 17, and a version-17 dump does not restore into a 16 server) — Render Postgres in Virginia, or Neon `us-east-1`. Copy the connection string (with `sslmode=require`).
 2. **R2**: two private buckets (`ias-files`, `ias-backups`) and two API tokens (Object Read & Write), one per bucket. Endpoint: `https://<account-id>.r2.cloudflarestorage.com`.
 3. **Secrets**: generate `APP_ENCRYPTION_KEY`, `APP_HMAC_KEY`, `BACKUP_ENCRYPTION_KEY` (`openssl rand -base64 32`), store all three in the owner's password manager.
 4. **Migrations**: generate them once from the schema (`npm run db:generate -w @ias/api`, committed under `apps/api/drizzle`).

@@ -33,10 +33,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: ias-app/package-lock.json
+      # pg_dump/pg_restore must match the Postgres service version for the backup tests.
+      - run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client-16
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
         env:
           TEST_DATABASE_ADMIN_URL: postgres://ias:ias_dev_password@127.0.0.1:54329/ias
+          PG_BIN_DIR: /usr/lib/postgresql/16/bin
       - run: npm run build -w @ias/team && npm run build -w @ias/client

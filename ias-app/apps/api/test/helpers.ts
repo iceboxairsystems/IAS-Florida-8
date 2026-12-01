@@ -48,6 +48,8 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     APP_HMAC_KEY: randomBytes(32).toString('base64'),
     STORAGE_LOCAL_DIR: mkdtempSync(path.join(tmpdir(), 'ias-test-uploads-')),
     CORS_ORIGINS: 'http://localhost:5173,http://localhost:5174',
+    // pg_dump/pg_restore matching the test server's version (CI installs them here).
+    ...(process.env.PG_BIN_DIR ? { PG_BIN_DIR: process.env.PG_BIN_DIR } : {}),
     ...overrides,
   });
 }
