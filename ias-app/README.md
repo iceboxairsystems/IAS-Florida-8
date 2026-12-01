@@ -29,7 +29,13 @@ npm run dev:client                    # http://localhost:5173
 ```bash
 npm run typecheck
 npm test
+npm run e2e        # end-to-end journeys in Chromium (see e2e/playwright.config.ts)
 ```
+
+`npm run e2e` needs the local Postgres (`npm run db:start`). It recreates its own `ias_e2e` database,
+starts its own API (port 4100) and both apps (5273 client, 5274 team) with the clock moved to a
+Saturday morning in Miami, and leaves the shared `ias` database and the dev servers alone. Logs,
+traces and the message log (texts and emails "sent" during the run) are in `e2e/.local/`.
 
 ## Documentation
 

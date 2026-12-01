@@ -17,6 +17,7 @@ import {
   Switch,
   Textarea,
   cn,
+  useI18n,
   useIsDesktop,
   useToast,
 } from '@ias/ui';
@@ -160,7 +161,9 @@ function TemplateEditor({ templateKey, items }: { templateKey: NotificationKey; 
   const qc = useQueryClient();
   const channels = NOTIFICATION_KEY_CHANNELS[templateKey];
   const [channel, setChannel] = useState<NotificationChannel>(channels[0]!);
-  const [language, setLanguage] = useState<Language>('es');
+  // Start with the texts in the language the owner is reading the app in.
+  const { language: appLanguage } = useI18n();
+  const [language, setLanguage] = useState<Language>(appLanguage);
   const template = items.find((i) => i.channel === channel && i.language === language);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');

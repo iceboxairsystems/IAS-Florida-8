@@ -8,6 +8,12 @@ import { ApiError, api, getUiLanguage, UNAUTHORIZED_EVENT } from '../../lib/api'
 import { getPlatform } from '../../lib/platform';
 import { getSessionToken } from '../../lib/session';
 
+/** Messages for failures without an API answer, in the app's language (as the api client does). */
+const FALLBACK = {
+  en: { generic: 'Something went wrong. Please try again.', offline: 'No connection. Check your internet and try again.' },
+  es: { generic: 'Algo salió mal. Inténtalo de nuevo.', offline: 'Sin conexión. Revisa tu internet e inténtalo de nuevo.' },
+} as const;
+
 export interface PhotoUploadFields {
   equipmentId?: string | null;
   findingId?: string | null;
@@ -33,6 +39,7 @@ export async function uploadJobPhotos(
     form.append(`photo${index}`, file, file.name || `photo-${index + 1}.jpg`),
   );
 
+  const language = getUiLanguage();
   return new Promise<AttachmentDto[]>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', api.url(`/team/jobs/${jobId}/photos`));
@@ -42,7 +49,7 @@ export async function uploadJobPhotos(
     xhr.setRequestHeader('Accept', 'application/json');
     xhr.setRequestHeader('X-Client-Platform', getPlatform());
     // Like the api client: errors come back in the language the app shows.
-    xhr.setRequestHeader('Accept-Language', getUiLanguage());
+    xhr.setRequestHeader('Accept-Language', language);
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
     xhr.upload.onprogress = (event) => {
@@ -65,7 +72,7 @@ export async function uploadJobPhotos(
       const error = new ApiError(
         xhr.status,
         err?.code ?? (xhr.status >= 500 ? 'internal' : 'bad_request'),
-        err?.message ?? 'Something went wrong. Please try again.',
+        err?.message ?? FALLBACK[language].generic,
         err?.fields,
         err?.requestId,
       );
@@ -75,7 +82,7 @@ export async function uploadJobPhotos(
     };
     xhr.onerror = () =>
       reject(
-        new ApiError(0, 'service_unavailable', 'No connection. Check your internet and try again.'),
+        new ApiError(0, 'service_unavailable', FALLBACK[language].offline),
       );
     xhr.ontimeout = xhr.onerror;
     xhr.onabort = () => reject(new DOMException('Upload canceled', 'AbortError'));

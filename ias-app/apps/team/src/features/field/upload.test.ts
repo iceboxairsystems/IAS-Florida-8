@@ -55,3 +55,17 @@ describe('uploadJobPhotos', () => {
     expect(FakeXhr.last?.headers['Accept-Language']).toBe('en');
   });
 });
+
+describe('uploadJobPhotos errors', () => {
+  it('reports a lost connection in the app language', async () => {
+    class OfflineXhr extends FakeXhr {
+      override send() {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', OfflineXhr);
+    window.localStorage.setItem('ias.language', 'es');
+    const file = new File([new Uint8Array([1])], 'unit.jpg', { type: 'image/jpeg' });
+    await expect(uploadJobPhotos('job-1', [file], {})).rejects.toMatchObject({ status: 0, message: expect.stringMatching(/^Sin conexión/) });
+  });
+});

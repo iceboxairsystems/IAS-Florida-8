@@ -153,12 +153,6 @@ export async function staffActor(browser: Browser, who: StaffKey, options: Param
   return actor;
 }
 
-/** Forget a saved staff session (e.g. after signing out). */
-export function forgetStaffSession(who: StaffKey): void {
-  const file = storageFile(who);
-  if (existsSync(file)) writeFileSync(file, JSON.stringify({ cookies: [], origins: [] }));
-}
-
 // ---------------------------------------------------------------------------
 // Customers
 // ---------------------------------------------------------------------------
@@ -197,12 +191,6 @@ export async function customerActor(
   await expect(actor.page.getByRole('navigation').first()).toBeVisible();
   await actor.context.storageState({ path: file });
   return actor;
-}
-
-/** Forget a saved customer session (after signing out on purpose). */
-export function forgetCustomerSession(phoneDigits: string): void {
-  const file = path.join(RUN_DIR, `state-customer-${phoneDigits}.json`);
-  if (existsSync(file)) writeFileSync(file, JSON.stringify({ cookies: [], origins: [] }));
 }
 
 /** The API as a signed-in staff member (for test setup that isn't the point of the test). */

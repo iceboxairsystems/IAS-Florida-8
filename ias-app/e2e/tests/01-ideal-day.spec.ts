@@ -146,11 +146,13 @@ test('b. the customer requests a visit; the office schedules it for a technician
   await expect(office.getByText(/Job J-\d+ created/)).toBeVisible();
   await expect(office).toHaveURL(/\/jobs\/[0-9a-f-]{36}/);
   jobId = /\/jobs\/([0-9a-f-]{36})/.exec(office.url())![1]!;
-  const job = await one<{ number: number; status: string; diagnostic_visit: boolean }>(
-    `SELECT number, status, diagnostic_visit FROM jobs WHERE id = $1`,
+  const job = await one<{ number: number; status: string; diagnostic_visit: boolean; customer_id: string }>(
+    `SELECT number, status, diagnostic_visit, customer_id FROM jobs WHERE id = $1`,
     [jobId],
   );
-  expect(job).toMatchObject({ status: 'scheduled', diagnostic_visit: true });
+  expect(job).toMatchObject({ status: 'scheduled', diagnostic_visit: true, customer_id: customerId });
+  const serviceRequest = await one<{ status: string; job_id: string }>(`SELECT status, job_id FROM service_requests WHERE customer_id = $1`, [customerId]);
+  expect(serviceRequest).toEqual({ status: 'scheduled', job_id: jobId });
   jobNumber = `J-${job.number}`;
 
   // The customer is told in their language and sees the upcoming visit.
@@ -250,7 +252,7 @@ test('c. the technician works the job on a phone: en route, inspection, photo, e
     `SELECT status, snapshot_sha256 IS NOT NULL AS sealed, signed_via FROM estimates WHERE id = $1`,
     [estimateId],
   );
-  expect(sealed).toMatchObject({ status: 'approved', sealed: true });
+  expect(sealed).toEqual({ status: 'approved', sealed: true, signed_via: 'technician_device' });
   await page.getByRole('button', { name: 'Back to the job' }).or(page.getByRole('link', { name: 'Back to the job' })).click();
 
   // Complete: the invoice is made with the automatic charges.
@@ -287,7 +289,7 @@ test('c. the technician works the job on a phone: en route, inspection, photo, e
   await page.getByRole('button', { name: 'Collect payment' }).click();
   const collect = page.getByRole('dialog');
   await collect.getByRole('radio', { name: 'Cash' }).or(collect.getByRole('button', { name: 'Cash' })).first().click();
-  await collect.getByRole('button', { name: /Use the full balance/ }).click().catch(() => undefined);
+  await expect(collect.getByLabel('Cash received')).toHaveValue('604.95');
   await collect.getByRole('button', { name: 'Record $604.95 cash' }).click();
   await expect(page.getByText('Cash payment recorded')).toBeVisible();
   await collect.getByRole('button', { name: /Done|Close/ }).first().click();
@@ -335,10 +337,12 @@ test('d. the customer sees the finished visit with findings and photos, the seal
   await expect(page).toHaveURL(new RegExp(`/invoices/${invoiceId}`));
   await expect(page.getByText(/Paid/).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /^Pay / })).toHaveCount(0);
-  const lines = page.locator('#lines');
+  const lines = page.getByRole('region', { name: 'What you’re paying for' });
   await expect(lines).toContainText('Dual run capacitor');
   await expect(lines).toContainText('Labor');
+  await expect(lines).toContainText('After-hours service');
   await expect(lines).toContainText('$175.00');
+  await expect(lines).toContainText('No diagnostic charge: you approved the work and we completed it.');
   await expect(lines).toContainText('$19.95');
   await expect(lines).toContainText('$604.95');
   await openPdf(page);
@@ -386,7 +390,10 @@ test('e. the customer signs an estimate the office sent and declines another, fr
   // Sign the second option of the first estimate.
   await page.goto(`${CLIENT_URL}/estimates/${toSign}`);
   await expect(page.getByRole('heading', { name: 'Thermostat upgrade' })).toBeVisible();
-  await page.getByRole('radio', { name: /^Option 2/ }).check({ force: true });
+  // Tap the option's card (its radio is visually hidden), near the top so the sticky action bar isn't in the way.
+  const option2 = page.getByRole('radio', { name: /^Option 2/ });
+  await page.locator('label', { has: option2 }).click({ position: { x: 40, y: 30 } });
+  await expect(option2).toBeChecked();
   await page.getByRole('button', { name: 'Approve and sign' }).click();
   await expect(page).toHaveURL(/\/sign\?option=/);
   await page.getByLabel('Your full name').fill(CUSTOMER.name);

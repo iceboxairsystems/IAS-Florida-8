@@ -21,7 +21,7 @@ test('a new after-hours fee and a new "on the way" text are used for the next vi
 
   // Settings: after-hours fee $175 → $195.
   await page.goto(`${TEAM_URL}/settings`);
-  const fee = page.getByLabel('After-hours fee');
+  const fee = page.getByRole('textbox', { name: 'After-hours fee' });
   await expect(fee).toHaveValue(/175/);
   await fee.fill('195');
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -33,7 +33,7 @@ test('a new after-hours fee and a new "on the way" text are used for the next vi
   const body = page.getByRole('textbox', { name: 'Message' });
   await expect(body).toHaveValue(/on the way/);
   await body.fill(`{{companyName}}: {{technicianName}} ${CUSTOM_EN_ROUTE} {{jobNumber}}. Reply STOP to opt out.`);
-  const preview = page.locator('section, div').filter({ has: page.getByText('Preview', { exact: true }) }).last();
+  const preview = page.getByText('Preview', { exact: true }).locator('xpath=..');
   await expect(preview).toContainText(`IAS Florida:`);
   await expect(preview).toContainText(CUSTOM_EN_ROUTE);
   await expect(preview).not.toContainText('{{technicianName}}');
@@ -71,7 +71,8 @@ test('a new after-hours fee and a new "on the way" text are used for the next vi
     expect(res.ok(), `${action}: ${await res.text()}`).toBe(true);
   }
   await api.dispose();
-  await waitForMessage(ASHLEY_PHONE, new RegExp(`Mike Johnson ${CUSTOM_EN_ROUTE} J-\\d+`), since);
+  // The customer sees the technician's first name.
+  await waitForMessage(ASHLEY_PHONE, new RegExp(`IAS Florida: Mike ${CUSTOM_EN_ROUTE} J-\\d+\\. Reply STOP`), since);
   const invoice = await one<{ id: string; fees_cents: number }>(`SELECT id, fees_cents FROM invoices WHERE job_id = $1`, [jobId]);
   expect(invoice.fees_cents).toBe(19_500);
 

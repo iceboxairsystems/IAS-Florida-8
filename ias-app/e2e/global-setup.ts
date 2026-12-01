@@ -237,6 +237,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     await teardown();
     throw err;
   }
-  console.log(`[e2e] clock: ${fakeNow.toISOString()} (Saturday 9:30 AM, ${TIME_ZONE}); logs in ${RUN_DIR}; API log ${API_LOG}`);
+  process.stdout.write(`[e2e] clock: ${fakeNow.toISOString()} (Saturday 9:30 AM, ${TIME_ZONE}); logs in ${RUN_DIR}; API log ${API_LOG}\n`);
   return teardown;
 }

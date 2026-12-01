@@ -18,8 +18,9 @@
     "dev:team": "npm run dev -w @ias/team",
     "dev:client": "npm run dev -w @ias/client",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
     "test": "npm run test --workspaces --if-present",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

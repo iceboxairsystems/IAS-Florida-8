@@ -15,6 +15,7 @@ import {
   Textarea,
   buttonClasses,
   cn,
+  createTranslator,
   useFormatters,
   useIsDesktop,
   useToast,
@@ -22,12 +23,13 @@ import {
 import { useIsMutating } from '@tanstack/react-query';
 import { errorMessage, isNotFound } from '../../../lib/errors';
 import { PRESET_OPTION_NAMES } from '../components/CreateEstimateSheet';
+import { nextOptionName } from '../optionNames';
 import { MoreSheet, SendSheet } from '../components/EstimateDialogs';
 import { OptionEditor } from '../components/OptionEditor';
 import { SealedCard } from '../components/SealedCard';
 import { useAddOption, useEstimate, useIsOwner, useIsTechnician, useUpdateEstimate } from '../api';
 import { STICKY_BAR_CLASS, useStickyBarSpace } from '../../field/stickyBar';
-import { useEstimatesT } from '../i18n';
+import { estimateDictionaries, useEstimatesT } from '../i18n';
 import { defaultOptionId } from '../totals';
 
 /** Where "back" goes: the screen we came from, else the list. Only same-app paths are accepted. */
@@ -114,11 +116,12 @@ function Builder({ estimate }: { estimate: EstimateDto }) {
     });
 
   const newOption = () => {
-    const names = PRESET_OPTION_NAMES[estimate.customer.language];
-    const used = new Set(estimate.options.map((o) => o.name));
-    const name =
-      names.find((n) => !used.has(n)) ??
-      t('estimates.option.defaultName', { n: estimate.options.length + 1 });
+    const name = nextOptionName(
+      estimate.options.map((o) => o.name),
+      PRESET_OPTION_NAMES[estimate.customer.language],
+      // In the customer's language, like the preset names and the API's "Option 1".
+      (n) => createTranslator(estimate.customer.language, estimateDictionaries)('estimates.option.defaultName', { n }),
+    );
     addOption.mutate(
       { name },
       {
