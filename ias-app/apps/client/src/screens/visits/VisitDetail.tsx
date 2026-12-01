@@ -69,6 +69,14 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
             <Card variant="glass" padding="lg" className="overflow-hidden">
               {live ? <span aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-accent/14 blur-3xl" /> : null}
               <div className="relative flex flex-col gap-5">
+                {live ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <Badge tone="accent" dot="pulse" icon={Radio}>
+                      {t('visit.live')}
+                    </Badge>
+                    <span className="text-caption text-subtle">{t('visit.refreshing')}</span>
+                  </div>
+                ) : null}
                 <div className="flex items-center gap-3.5">
                   <Avatar name={visit.technicians[0]?.firstName ?? '?'} size="lg" status={live ? 'online' : undefined} decorative />
                   <div className="min-w-0 flex-1">
@@ -79,14 +87,8 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
                       {visit.window ? f.window(visit.window.start, visit.window.end) : t('visits.noWindow')}
                     </p>
                   </div>
-                  {live ? (
-                    <Badge tone="accent" dot="pulse" icon={Radio}>
-                      {t('visit.live')}
-                    </Badge>
-                  ) : null}
                 </div>
                 <VisitProgress status={visit.status} />
-                <p className="text-caption text-subtle">{t('visit.refreshing')}</p>
               </div>
             </Card>
           ) : null}

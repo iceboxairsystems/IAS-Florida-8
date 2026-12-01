@@ -34,6 +34,8 @@ export function toPaymentDto(row: PaymentRow, invoiceNumber: number | null): Pay
     amountCents: row.amountCents,
     refundedCents: row.refundedCents,
     reference: row.reference,
+    methodBrand: row.methodBrand,
+    methodLast4: row.methodLast4,
     failureMessage: row.failureMessage,
     receivedAt: iso(row.receivedAt),
     createdAt: row.createdAt.toISOString(),

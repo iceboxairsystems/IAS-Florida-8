@@ -2,7 +2,9 @@
  * Stripe.js, loaded only on the screens that take a payment. The publishable
  * key comes from the API response, so test and live keys never get mixed up.
  */
-import { loadStripe, type Appearance, type Stripe, type StripeElementLocale } from '@stripe/stripe-js';
+import type { Appearance, Stripe, StripeElementLocale } from '@stripe/stripe-js';
+// The "pure" entry doesn't inject Stripe.js on import: it loads only when a payment form opens.
+import { loadStripe } from '@stripe/stripe-js/pure';
 import type { Language } from '@ias/shared';
 
 const cache = new Map<string, Promise<Stripe | null>>();

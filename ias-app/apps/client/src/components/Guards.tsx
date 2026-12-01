@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { motion } from 'motion/react';
-import { AuroraBackground, Button, ErrorState, LogoMark } from '@ias/ui';
-import { useSession } from '../lib/auth';
+import { AuroraBackground, ErrorState, LogoMark } from '@ias/ui';
+import { SessionProvider, useSession } from '../lib/auth';
 import { LanguageSync } from '../lib/language';
-import { SessionProvider } from '../lib/auth';
 import { useAppT } from '../i18n';
 import type { SignInLocationState } from '../screens/auth/SignIn';
 
@@ -76,13 +75,4 @@ export function RequireSignedIn({ children }: { children: ReactNode }) {
   if (session.status === 'loading') return <Splash />;
   if (session.status === 'signedOut' || session.status === 'error') return <Navigate to="/welcome" replace />;
   return <>{children}</>;
-}
-
-export function RetryButton({ onClick }: { onClick: () => void }) {
-  const t = useAppT();
-  return (
-    <Button variant="outline" onClick={onClick}>
-      {t('common.retry')}
-    </Button>
-  );
 }

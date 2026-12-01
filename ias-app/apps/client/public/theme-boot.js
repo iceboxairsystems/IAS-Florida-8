@@ -11,7 +11,7 @@
     }
     var lang = window.localStorage.getItem('ias.language');
     if (lang === 'es' || lang === 'en') root.setAttribute('lang', lang);
-  } catch (e) {
+  } catch {
     /* storage unavailable: keep the defaults */
   }
 })();

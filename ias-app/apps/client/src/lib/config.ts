@@ -1,11 +1,8 @@
 /**
  * Company facts shown in the app. Phone and email match the website
- * (iasflorida.com, every page footer). Prices and fees come from the API when
- * it exposes them; otherwise from the shared defaults, which are the values
- * the API starts with (packages/shared/src/settings.ts).
+ * (iasflorida.com, every page footer). Prices, fees and hours come from the
+ * API through useBusiness() (src/api/business.ts).
  */
-import { DEFAULT_SETTINGS } from '@ias/shared';
-
 export const COMPANY = {
   name: 'IAS Florida',
   legalName: 'IAS Florida LLC',
@@ -25,15 +22,5 @@ export const LINKS = {
   paymentTerms: 'https://iasflorida.com/terms.html#t5',
 } as const;
 
-/** Business rules the client app explains to customers (no portal settings endpoint yet). */
-export const BUSINESS = {
-  deepFreezeMonthlyCents: DEFAULT_SETTINGS.deepFreezeMonthlyCents,
-  deepFreezeVisitsPerYear: DEFAULT_SETTINGS.deepFreezeVisitsPerYear,
-  memberRepairDiscountBps: DEFAULT_SETTINGS.memberRepairDiscountBps,
-  memberAfterHoursWaiverAfterDays: DEFAULT_SETTINGS.memberAfterHoursWaiverAfterDays,
-  diagnosticFeeCents: DEFAULT_SETTINGS.diagnosticFeeCents,
-  afterHoursFeeCents: DEFAULT_SETTINGS.afterHoursFeeCents,
-  emergencyDispatchUntil: DEFAULT_SETTINGS.emergencyDispatchUntil,
-} as const;
 
 export const telHref = (e164: string = COMPANY.phone): string => `tel:${e164.replace(/[^\d+]/g, '')}`;

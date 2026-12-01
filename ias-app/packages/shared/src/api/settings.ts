@@ -147,3 +147,24 @@ export interface HealthDto {
   database: 'ok' | 'unreachable';
   time: string;
 }
+
+/**
+ * GET /api/v1/business-info (public): what customers may see about prices and
+ * hours. Mirrors BusinessSettings but only the customer-facing values.
+ */
+export interface PublicBusinessInfoDto {
+  timezone: string;
+  salesTaxRateBps: number;
+  diagnosticFeeCents: number;
+  diagnosticFeeTaxable: boolean;
+  afterHoursFeeCents: number;
+  memberRepairDiscountBps: number;
+  memberAfterHoursWaiverAfterDays: number;
+  deepFreezeMonthlyCents: number;
+  deepFreezeVisitsPerYear: number;
+  estimateValidityDays: number;
+  officeHours: BusinessSettings['officeHours'];
+  regularHours: BusinessSettings['regularHours'];
+  emergencyDispatchFrom: string;
+  emergencyDispatchUntil: string;
+}

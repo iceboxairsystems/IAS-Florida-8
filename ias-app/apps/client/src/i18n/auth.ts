@@ -14,7 +14,7 @@ export const auth = defineDictionaries({
     'welcome.feature.homeBody': 'Every unit, its history, findings and photos.',
     'welcome.feature.sign': 'Approve and pay from your phone',
     'welcome.feature.signBody': 'Sign estimates on screen. Pay by card or bank.',
-    'welcome.emergency': 'AC emergency? We dispatch every day until 10 PM.',
+    'welcome.emergency': 'AC emergency? We dispatch every day until 10 PM.',
     'welcome.noPassword': 'No password to remember. We send you a code.',
 
     'signin.title': 'Sign in',
@@ -106,7 +106,7 @@ export const auth = defineDictionaries({
     'welcome.feature.homeBody': 'Cada equipo con su historial, revisiones y fotos.',
     'welcome.feature.sign': 'Aprueba y paga desde tu teléfono',
     'welcome.feature.signBody': 'Firma presupuestos en pantalla. Paga con tarjeta o cuenta bancaria.',
-    'welcome.emergency': '¿Emergencia con el aire? Despachamos todos los días hasta las 10 PM.',
+    'welcome.emergency': '¿Emergencia con el aire? Despachamos todos los días hasta las 10 PM.',
     'welcome.noPassword': 'Sin contraseñas. Te enviamos un código.',
 
     'signin.title': 'Entrar',

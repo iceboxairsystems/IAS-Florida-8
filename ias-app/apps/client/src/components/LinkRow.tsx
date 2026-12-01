@@ -26,7 +26,7 @@ export function LinkRow({ to, title, subtitle, leading, meta, children, classNam
       >
         {leading ? <span className="shrink-0">{leading}</span> : null}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[0.9375rem] leading-snug font-semibold text-fg">{title}</span>
+          <span className="line-clamp-2 text-[0.9375rem] leading-snug font-semibold text-fg">{title}</span>
           {subtitle ? <span className="truncate text-caption text-muted">{subtitle}</span> : null}
           {children}
         </span>

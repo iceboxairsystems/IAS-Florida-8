@@ -24,6 +24,26 @@ export function FindingCard({ finding, title, className }: { finding: FindingLik
   const t = useAppT();
   const { language } = useI18n();
   const items = [...finding.checklist].sort((a, b) => order[a.result] - order[b.result]);
+  const issues = items.filter((i) => i.result !== 'ok');
+  const fine = items.filter((i) => i.result === 'ok');
+  // Lots of "good" items: show the problems first and fold the rest.
+  const fold = issues.length > 0 && fine.length > 3;
+  const renderItem = (item: (typeof items)[number], index: number) => {
+    const meta = resultIcon[item.result];
+    const Icon = meta.icon;
+    return (
+      <li key={`${item.item}-${index}`} className="flex gap-3 py-2.5">
+        <Icon aria-hidden className={cn('mt-0.5 size-4.5 shrink-0', meta.className)} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="text-sm font-semibold text-fg">{checklistItemLabel(item.item, language)}</span>
+            <span className={cn('text-caption font-semibold', meta.className)}>{t(`status.finding.${item.result}`)}</span>
+          </div>
+          {item.note ? <p className="mt-0.5 text-sm text-muted">{item.note}</p> : null}
+        </div>
+      </li>
+    );
+  };
   const readings = Object.entries(finding.readings ?? {});
 
   return (
@@ -35,23 +55,18 @@ export function FindingCard({ finding, title, className }: { finding: FindingLik
       {finding.notes ? <p className="mt-3 text-[0.9375rem] leading-relaxed text-fg">{finding.notes}</p> : null}
       {items.length ? (
         <ul className="mt-3 flex flex-col divide-y divide-border border-t border-border">
-          {items.map((item, index) => {
-            const meta = resultIcon[item.result];
-            const Icon = meta.icon;
-            return (
-              <li key={`${item.item}-${index}`} className="flex gap-3 py-2.5">
-                <Icon aria-hidden className={cn('mt-0.5 size-4.5 shrink-0', meta.className)} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <span className="text-sm font-semibold text-fg">{checklistItemLabel(item.item, language)}</span>
-                    <span className={cn('text-caption font-semibold', meta.className)}>{t(`status.finding.${item.result}`)}</span>
-                  </div>
-                  {item.note ? <p className="mt-0.5 text-sm text-muted">{item.note}</p> : null}
-                </div>
-              </li>
-            );
-          })}
+          {(fold ? issues : items).map(renderItem)}
         </ul>
+      ) : null}
+      {fold ? (
+        <details className="group border-t border-border">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-sm font-semibold text-success [&::-webkit-details-marker]:hidden">
+            <CircleCheck aria-hidden className="size-4.5 shrink-0" />
+            <span className="flex-1">{t('visit.allGood', { count: fine.length })}</span>
+            <ChevronDown aria-hidden className="size-4 text-subtle transition-transform group-open:rotate-180" />
+          </summary>
+          <ul className="flex flex-col divide-y divide-border">{fine.map(renderItem)}</ul>
+        </details>
       ) : null}
       {readings.length ? (
         <details className="group mt-3 rounded-lg border border-border bg-surface-2/50">

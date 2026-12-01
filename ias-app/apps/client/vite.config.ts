@@ -72,6 +72,23 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false } },
     },
-    build: { target: 'es2022', sourcemap: true },
+    build: {
+      target: 'es2022',
+      sourcemap: true,
+      chunkSizeWarningLimit: 700,
+      rollupOptions: {
+        output: {
+          // Framework code changes rarely: separate files stay cached between app releases.
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
+            if (/[\\/](react|react-dom|scheduler|react-router)[\\/]/.test(id)) return 'react';
+            if (/[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/.test(id)) return 'motion';
+            if (/[\\/]zod[\\/]/.test(id)) return 'zod';
+            if (/[\\/]@tanstack[\\/]/.test(id)) return 'query';
+            return undefined;
+          },
+        },
+      },
+    },
   };
 });

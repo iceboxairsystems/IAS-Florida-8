@@ -1,8 +1,8 @@
 import { Phone, ShieldAlert, Siren } from 'lucide-react';
-import { DEFAULT_SETTINGS } from '@ias/shared';
+import { useBusiness } from '../api/business';
 import { cn, useFormatters, useI18n, useNow } from '@ias/ui';
 import { hoursText } from '../lib/billing';
-import { BUSINESS, COMPANY, telHref } from '../lib/config';
+import { COMPANY, telHref } from '../lib/config';
 import { emergencyDispatchOpen } from '../lib/visits';
 import { useAppT } from '../i18n';
 
@@ -33,12 +33,13 @@ export function EmergencyCallButton({ className, label }: { className?: string; 
 
 /** What to do in an emergency: call, the after-hours fee in plain words, and safety first. */
 export function EmergencyPanel({ className }: { className?: string }) {
+  const business = useBusiness();
   const t = useAppT();
   const f = useFormatters();
   const { language } = useI18n();
   const now = useNow();
-  const open = emergencyDispatchOpen(DEFAULT_SETTINGS.emergencyDispatchFrom, BUSINESS.emergencyDispatchUntil, now);
-  const fee = f.money(BUSINESS.afterHoursFeeCents).replace(/\.00$/, '');
+  const open = emergencyDispatchOpen(business.emergencyDispatchFrom, business.emergencyDispatchUntil, now);
+  const fee = f.money(business.afterHoursFeeCents).replace(/\.00$/, '');
 
   return (
     <section
@@ -68,8 +69,8 @@ export function EmergencyPanel({ className }: { className?: string }) {
         </a>
 
         <ul className="flex flex-col gap-2 text-sm leading-relaxed text-muted">
-          <li>{t('request.emergency.fee', { hours: hoursText(DEFAULT_SETTINGS.regularHours, language), fee })}</li>
-          <li>{t('request.emergency.member', { days: BUSINESS.memberAfterHoursWaiverAfterDays })}</li>
+          <li>{t('request.emergency.fee', { hours: hoursText(business.regularHours, language), fee })}</li>
+          <li>{t('request.emergency.member', { days: business.memberAfterHoursWaiverAfterDays })}</li>
         </ul>
         <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-sm font-medium text-fg">
           <ShieldAlert aria-hidden className="mt-0.5 size-4.5 shrink-0 text-warning" />

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useBusiness } from '../api/business';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import {
@@ -26,8 +27,7 @@ import { IconTile } from '../components/IconTile';
 import { LoadError } from '../components/QueryState';
 import { Section } from '../components/Page';
 import { VisitCard } from '../components/VisitCard';
-import { estimateAwaitsDecision, isPayable, sortBills, totalOwedCents } from '../lib/billing';
-import { BUSINESS } from '../lib/config';
+import { billState, estimateAwaitsDecision, isPayable, sortBills, totalOwedCents } from '../lib/billing';
 import { dayPart, firstName, isLiveStatus } from '../lib/visits';
 import { useAppT } from '../i18n';
 
@@ -58,11 +58,14 @@ export function HomeScreen() {
   const pastDue = membership && (membership.status === 'past_due' || membership.status === 'paused');
 
   const live = nextVisit.data ? isLiveStatus(nextVisit.data.status) : false;
-  const needsAction = unpaid.length > 0 || waitingEstimates.length > 0 || Boolean(pastDue);
+  const actionCount = (unpaid.length > 0 ? 1 : 0) + (waitingEstimates.length > 0 ? 1 : 0) + (pastDue ? 1 : 0);
+  const needsAction = actionCount > 0;
   const summary = live
     ? t('home.summary.live')
     : needsAction
-      ? t('home.summary.action')
+      ? actionCount === 1
+        ? t('home.summary.actionOne')
+        : t('home.summary.action')
       : nextVisit.data?.window
         ? t('home.summary.next', { date: f.date(nextVisit.data.window.start, 'day') })
         : t('home.summary.calm');
@@ -108,7 +111,7 @@ export function HomeScreen() {
                       icon={<Receipt aria-hidden />}
                       title={unpaid.length === 1 ? t('home.alert.bill.one') : t('home.alert.bill.many', { count: unpaid.length })}
                       body={
-                        unpaid.some((b) => b.overdue)
+                        unpaid.some((b) => billState(b) === 'overdue')
                           ? t('home.alert.bill.overdue', { amount: f.money(owed) })
                           : t('home.alert.bill.body', { amount: f.money(owed) })
                       }
@@ -353,9 +356,10 @@ function Shortcut({ to, tone, icon, title, body }: { to: string; tone: TileTone;
 }
 
 function JoinInvite() {
+  const business = useBusiness();
   const t = useAppT();
   const f = useFormatters();
-  const price = f.money(BUSINESS.deepFreezeMonthlyCents).replace(/\.00$/, '');
+  const price = f.money(business.deepFreezeMonthlyCents).replace(/\.00$/, '');
   return (
     <Card variant="featured" padding="lg" className="overflow-hidden">
       <span aria-hidden className="pointer-events-none absolute -top-24 -right-20 size-64 rounded-full bg-primary/16 blur-3xl" />

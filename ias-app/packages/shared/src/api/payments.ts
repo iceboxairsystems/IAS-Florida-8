@@ -157,6 +157,10 @@ export interface PaymentDto {
   refundedCents: number;
   /** Check number or note. */
   reference: string | null;
+  /** Card brand (visa, mastercard...) or bank name, when known. */
+  methodBrand: string | null;
+  /** Last 4 digits of the card or account, when known. */
+  methodLast4: string | null;
   /** Why it failed (safe to show). */
   failureMessage: string | null;
   receivedAt: string | null;

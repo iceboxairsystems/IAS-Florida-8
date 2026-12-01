@@ -155,7 +155,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
                     <div className="min-w-0">
                       <p className="flex items-center gap-1.5 text-sm font-semibold text-fg">
                         <Wallet aria-hidden className="size-4 text-subtle" />
-                        {paymentMethodLabel({ type: p.method, brand: null, last4: null }, language)}
+                        {paymentMethodLabel({ type: p.method, brand: p.methodBrand, last4: p.methodLast4 }, language)}
                       </p>
                       <p className="text-caption text-subtle">{f.date(p.receivedAt ?? p.createdAt, 'medium')}</p>
                     </div>
@@ -177,7 +177,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
             ) : null}
             {invoice.jobId && invoice.jobNumber ? (
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">{t('nav.visits')}</dt>
+                <dt className="text-muted">{t('bill.visit')}</dt>
                 <dd>
                   <Link to={`/visits/${invoice.jobId}`} className="font-semibold text-primary hover:underline">
                     J-{invoice.jobNumber}
@@ -187,7 +187,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
             ) : null}
             {invoice.estimateId && invoice.estimateNumber ? (
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">{t('billing.tab.estimates')}</dt>
+                <dt className="text-muted">{t('bill.estimate')}</dt>
                 <dd>
                   <Link to={`/estimates/${invoice.estimateId}`} className="font-semibold text-primary hover:underline">
                     E-{invoice.estimateNumber}

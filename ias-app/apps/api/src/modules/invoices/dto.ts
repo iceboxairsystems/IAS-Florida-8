@@ -41,6 +41,9 @@ export function balanceOf(
   return Math.max(0, invoice.totalCents - invoice.amountPaidCents);
 }
 
+/** Invoices are due on receipt; they count as overdue one full day after the due date. */
+export const OVERDUE_GRACE_MS = 24 * 60 * 60 * 1000;
+
 export function isOverdue(
   invoice: Pick<InvoiceRow, 'status' | 'dueAt' | 'totalCents' | 'amountPaidCents'>,
   now: Date,
@@ -48,7 +51,7 @@ export function isOverdue(
   return (
     (invoice.status === 'open' || invoice.status === 'partially_paid') &&
     invoice.dueAt !== null &&
-    invoice.dueAt.getTime() < now.getTime() &&
+    invoice.dueAt.getTime() + OVERDUE_GRACE_MS < now.getTime() &&
     balanceOf(invoice) > 0
   );
 }

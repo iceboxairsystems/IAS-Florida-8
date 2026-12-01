@@ -4,9 +4,11 @@
  * Other modules read them with getSettings(db) from src/lib/settings.ts.
  */
 import type { ApiModule } from '../types';
+import { settingsPublicRoutes } from './routes.public';
 import { settingsTeamRoutes } from './routes.team';
 
 export const settingsModule: ApiModule = {
   name: 'settings',
   team: settingsTeamRoutes,
+  public: settingsPublicRoutes,
 };

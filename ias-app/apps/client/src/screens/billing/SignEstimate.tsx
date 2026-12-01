@@ -103,7 +103,7 @@ function SignForm({ estimate, optionId }: { estimate: EstimateDto; optionId: str
               <h2 className="font-display text-[1.5rem] leading-tight font-normal text-fg">{option.name}</h2>
               <p className="mt-1 text-sm text-muted">{estimate.title}</p>
             </div>
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <div className="text-caption text-subtle">{t('sign.total')}</div>
               <MoneyText cents={option.pricing.totalCents} size="display" />
             </div>
@@ -157,10 +157,16 @@ function SignForm({ estimate, optionId }: { estimate: EstimateDto; optionId: str
 function Sealed({ estimate }: { estimate: EstimateDto }) {
   const t = useAppT();
   const f = useFormatters();
+  const headingRef = useRef<HTMLParagraphElement>(null);
+  // The form is gone: bring the confirmation into view and give it focus for screen readers.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
   const sig = estimate.signature!;
   const option = estimate.options.find((o) => o.id === estimate.approvedOptionId) ?? estimate.options.find((o) => o.approved);
   return (
-    <Page title={t('sealed.title')} eyebrow={estimate.numberLabel} width="narrow">
+    <Page title={estimate.title} eyebrow={estimate.numberLabel} width="narrow">
       <Card variant="glass" padding="lg" className="overflow-hidden text-center">
         <span aria-hidden className="pointer-events-none absolute -top-24 left-1/2 size-72 -translate-x-1/2 rounded-full bg-success/16 blur-3xl" />
         <div className="relative flex flex-col items-center">
@@ -172,7 +178,7 @@ function Sealed({ estimate }: { estimate: EstimateDto }) {
           >
             <ShieldCheck aria-hidden className="size-12" strokeWidth={1.5} />
           </motion.span>
-          <p role="status" className="mt-5 font-display text-title font-normal text-fg">
+          <p ref={headingRef} tabIndex={-1} role="status" className="mt-5 font-display text-title font-normal text-fg outline-none">
             {t('sealed.title')}
           </p>
           <p className="mt-2 max-w-sm text-[0.9375rem] text-muted">{t('sealed.body', { name: firstName(sig.signerName) })}</p>

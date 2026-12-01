@@ -51,7 +51,7 @@ export function Section({
   const headingId = id ? `${id}-title` : undefined;
   return (
     <section aria-labelledby={headingId} className={cn('flex flex-col gap-3', className)}>
-      <div className="flex items-end justify-between gap-3">
+      <div className={cn('flex justify-between gap-3', description ? 'items-end' : 'items-center')}>
         <div className="min-w-0">
           <h2 id={headingId} className="font-display text-heading font-normal text-fg">
             {title}

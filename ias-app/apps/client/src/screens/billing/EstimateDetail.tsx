@@ -5,7 +5,7 @@ import type { EstimateDto, EstimateOptionDto } from '@ias/shared';
 import { Badge, Button, Card, Dialog, LogoMark, MoneyText, Skeleton, StatusPill, Textarea, addressToString, buttonClasses, cn, useFormatters, useNow, useToast } from '@ias/ui';
 import { useDeclineEstimate, useEstimate } from '../../api/estimates';
 import { Page, Section } from '../../components/Page';
-import { LineList, TotalsList, WaivedRules, optionLines } from '../../components/PriceBreakdown';
+import { LineList, TotalsList, WaivedRules, isWaivedRule, optionLines } from '../../components/PriceBreakdown';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { PdfButton } from '../../components/PdfButton';
 import { daysUntil, estimateAwaitsDecision, memberSavingsCents } from '../../lib/billing';
@@ -62,6 +62,14 @@ function EstimateView({ estimate }: { estimate: EstimateDto }) {
     }
     navigate(`/estimates/${estimate.id}/sign?option=${selected}`);
   };
+
+  // Waivers that apply to every option are explained once, above the options.
+  const sharedWaivers = options.length
+    ? options[0]!.pricing.appliedRules
+        .filter((r) => isWaivedRule(r.code))
+        .filter((r) => options.every((o) => o.pricing.appliedRules.some((x) => x.code === r.code)))
+    : [];
+  const sharedCodes = sharedWaivers.map((r) => r.code);
 
   const cols = options.length >= 3 ? 'lg:grid-cols-3' : options.length === 2 ? 'md:grid-cols-2' : '';
 
@@ -132,6 +140,7 @@ function EstimateView({ estimate }: { estimate: EstimateDto }) {
         ) : null}
 
         <Section title={selectable && options.length > 1 ? t('estimate.options') : t('estimate.includes')} id="options">
+          {sharedWaivers.length && options.length > 1 ? <WaivedRules rules={sharedWaivers} when="quote" /> : null}
           <fieldset className="min-w-0">
             <legend className="visually-hidden">{t('estimate.options')}</legend>
             <div className={cn('grid grid-cols-1 items-start gap-4', cols)}>
@@ -144,6 +153,7 @@ function EstimateView({ estimate }: { estimate: EstimateDto }) {
                   selected={selected === option.id}
                   approved={option.approved || estimate.approvedOptionId === option.id}
                   dimmed={Boolean(estimate.approvedOptionId) && estimate.approvedOptionId !== option.id}
+                  explained={options.length > 1 ? sharedCodes : []}
                   onSelect={() => setSelected(option.id)}
                 />
               ))}
@@ -188,9 +198,11 @@ function OptionCard({
   selected,
   approved,
   dimmed,
+  explained,
   onSelect,
 }: {
   option: EstimateOptionDto;
+  explained: string[];
   name: string;
   selectable: boolean;
   selected: boolean;
@@ -242,8 +254,8 @@ function OptionCard({
         ) : null}
       </div>
 
-      <LineList lines={optionLines(option)} rules={option.pricing.appliedRules} className="mt-4 border-t border-border" />
-      <WaivedRules rules={option.pricing.appliedRules} className="mt-3" />
+      <LineList lines={optionLines(option)} rules={option.pricing.appliedRules} when="quote" className="mt-4 border-t border-border" />
+      <WaivedRules rules={option.pricing.appliedRules} when="quote" exclude={explained} className="mt-3" />
       <TotalsList totals={option.pricing} className="mt-4 rounded-lg bg-fg/[0.035] p-3.5" />
     </>
   );

@@ -3,10 +3,11 @@ import type { MembershipDto, PortalCancelMembershipInput, PortalDeepFreezeSignup
 import { api } from '../lib/api';
 import { qk } from './keys';
 
-export function useMemberships() {
+export function useMemberships(enabled = true) {
   return useQuery({
     queryKey: qk.memberships,
     queryFn: async () => (await api.get<{ items: MembershipDto[] }>('/portal/memberships')).items,
+    enabled,
   });
 }
 

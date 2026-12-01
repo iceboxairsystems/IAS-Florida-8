@@ -1,14 +1,15 @@
 import { Link } from 'react-router';
+import { useBusiness } from '../../api/business';
 import { motion } from 'motion/react';
 import { ArrowRight, BellRing, ClipboardSignature, KeyRound, Snowflake } from 'lucide-react';
 import { MembershipCard, buttonClasses } from '@ias/ui';
 import { AuthLayout } from '../../components/AuthLayout';
 import { IconTile } from '../../components/IconTile';
-import { BUSINESS } from '../../lib/config';
 import { useAppT } from '../../i18n';
 
 /** First screen: what the app does, sign in or create an account. */
 export function WelcomeScreen() {
+  const business = useBusiness();
   const t = useAppT();
   const features = [
     { icon: <BellRing aria-hidden />, tone: 'ice' as const, title: t('welcome.feature.visits'), body: t('welcome.feature.visitsBody') },
@@ -74,7 +75,7 @@ export function WelcomeScreen() {
             status="active"
             memberName="María Rodríguez"
             memberSince="2025-08-03"
-            priceCents={BUSINESS.deepFreezeMonthlyCents}
+            priceCents={business.deepFreezeMonthlyCents}
             className="relative"
           />
         </motion.div>

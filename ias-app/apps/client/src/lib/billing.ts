@@ -70,8 +70,16 @@ export interface RuleContext {
   regularHours?: WeeklyHours;
 }
 
-/** One sentence that says why a fee or discount is (or isn't) on the bill. */
-export function explainAppliedRule(code: AppliedRuleCode, language: Language, context: RuleContext = {}): string {
+/**
+ * One sentence that says why a fee or discount is (or isn't) on the bill.
+ * `when: 'quote'` words it for an estimate (it will apply if approved).
+ */
+export function explainAppliedRule(
+  code: AppliedRuleCode,
+  language: Language,
+  context: RuleContext = {},
+  when: 'bill' | 'quote' = 'bill',
+): string {
   const s = { ...DEFAULT_SETTINGS, ...context };
   const money = (cents: number) => formatMoney(cents, language).replace(/\.00$/, '');
   const pct = `${s.memberRepairDiscountBps / 100}%`;
@@ -98,6 +106,12 @@ export function explainAppliedRule(code: AppliedRuleCode, language: Language, co
     member_discount_applied: `Ahorras un ${pct} en reparaciones por ser miembro de Deep Freeze.`,
     commercial_agreement_pricing: 'Los precios siguen tu contrato comercial por escrito.',
   };
+  if (when === 'quote') {
+    en.diagnostic_fee_waived_work_completed = 'No diagnostic charge when you approve this work and we complete it.';
+    es.diagnostic_fee_waived_work_completed = 'Sin cargo de diagnóstico si apruebas este trabajo y lo completamos.';
+    en.diagnostic_fee_charged = `Includes the diagnostic visit (${money(s.diagnosticFeeCents)}).`;
+    es.diagnostic_fee_charged = `Incluye la visita de diagnóstico (${money(s.diagnosticFeeCents)}).`;
+  }
   return (language === 'es' ? es : en)[code];
 }
 
@@ -143,11 +157,19 @@ export function memberSavingsCents(pricing: Pick<EstimateOptionPricingDto, 'auto
 
 export type BillState = 'due' | 'overdue' | 'partial' | 'paid' | 'void' | 'draft';
 
-export function billState(invoice: { status: InvoiceStatus; overdue: boolean; balanceCents: number }): BillState {
+/**
+ * Bills "due on receipt" are flagged overdue by the API right after the visit;
+ * we only call them past due once a full day has gone by.
+ */
+export function billState(
+  invoice: { status: InvoiceStatus; overdue: boolean; balanceCents: number; dueAt?: string | null },
+  now = new Date(),
+): BillState {
   if (invoice.status === 'void') return 'void';
   if (invoice.status === 'draft') return 'draft';
   if (invoice.status === 'paid' || invoice.balanceCents <= 0) return 'paid';
-  if (invoice.overdue) return 'overdue';
+  const graceOver = !invoice.dueAt || now.getTime() - Date.parse(invoice.dueAt) >= 86_400_000;
+  if (invoice.overdue && graceOver) return 'overdue';
   if (invoice.status === 'partially_paid') return 'partial';
   return 'due';
 }

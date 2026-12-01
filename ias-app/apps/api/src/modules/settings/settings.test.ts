@@ -97,3 +97,29 @@ describe('PUT /team/settings', () => {
     expect(businessSettingsSchema.safeParse(DEFAULT_SETTINGS).success).toBe(true);
   });
 });
+
+describe('GET /business-info (public)', () => {
+  it('returns customer-facing prices and hours without signing in', async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/api/v1/business-info' });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.deepFreezeMonthlyCents).toBe(DEFAULT_SETTINGS.deepFreezeMonthlyCents);
+    expect(body.diagnosticFeeCents).toBe(DEFAULT_SETTINGS.diagnosticFeeCents);
+    expect(body.emergencyDispatchUntil).toBe('22:00');
+    expect(res.headers['cache-control']).toContain('public');
+  });
+
+  it('follows the owner’s changes and exposes nothing else', async () => {
+    const owner = await t.staff('owner');
+    await t.app.inject({
+      method: 'PUT',
+      url: '/api/v1/team/settings',
+      headers: owner.headers,
+      payload: { ...DEFAULT_SETTINGS, deepFreezeMonthlyCents: 5900, holidays: ['2026-12-25'] },
+    });
+    const body = (await t.app.inject({ method: 'GET', url: '/api/v1/business-info' })).json();
+    expect(body.deepFreezeMonthlyCents).toBe(5900);
+    expect(body).not.toHaveProperty('holidays');
+    expect(body).not.toHaveProperty('membershipGraceDays');
+  });
+});

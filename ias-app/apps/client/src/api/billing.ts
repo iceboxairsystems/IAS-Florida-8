@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AutopayInput,
@@ -21,7 +22,7 @@ export function useInvoice(id: string | undefined, options: { poll?: boolean } =
     queryKey: qk.invoice(id ?? ''),
     queryFn: () => api.get<InvoiceDto>(`/portal/invoices/${id}`),
     enabled: Boolean(id),
-    refetchInterval: options.poll ? 4_000 : false,
+    refetchInterval: (query) => (options.poll && query.state.data?.status !== 'paid' ? 4_000 : false),
   });
 }
 
@@ -43,12 +44,15 @@ export function usePaymentIntent(invoiceId: string) {
 /** After a payment: refresh everything that shows balances. */
 export function useRefreshBilling() {
   const qc = useQueryClient();
-  return (invoiceId?: string) => {
-    if (invoiceId) void qc.invalidateQueries({ queryKey: qk.invoice(invoiceId) });
-    void qc.invalidateQueries({ queryKey: qk.invoices });
-    void qc.invalidateQueries({ queryKey: qk.payments });
-    void qc.invalidateQueries({ queryKey: qk.home });
-  };
+  return useCallback(
+    (invoiceId?: string) => {
+      if (invoiceId) void qc.invalidateQueries({ queryKey: qk.invoice(invoiceId) });
+      void qc.invalidateQueries({ queryKey: qk.invoices });
+      void qc.invalidateQueries({ queryKey: qk.payments });
+      void qc.invalidateQueries({ queryKey: qk.home });
+    },
+    [qc],
+  );
 }
 
 export function usePaymentMethods() {
