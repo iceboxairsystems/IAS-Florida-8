@@ -1,0 +1,5 @@
+/* Localized Info.plist values (system permission prompts, home screen name). */
+"CFBundleDisplayName" = "IAS Team";
+"NSCameraUsageDescription" = "IAS Team uses the camera to take photos of the equipment and the work for the job record.";
+"NSPhotoLibraryUsageDescription" = "IAS Team opens your photo library so you can attach photos you already took to a job.";
+"NSPhotoLibraryAddUsageDescription" = "IAS Team can save job photos to your photo library.";

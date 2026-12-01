@@ -123,7 +123,7 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
           ) : null}
 
           {photos.length ? (
-            <Section title={t('visit.photos')} description={t('visit.photosCount', { count: photos.length })} id="photos">
+            <Section title={t('visit.photos')} description={photos.length === 1 ? t('visit.photoOne') : t('visit.photosCount', { count: photos.length })} id="photos">
               <PhotoGrid photos={photos} />
             </Section>
           ) : null}

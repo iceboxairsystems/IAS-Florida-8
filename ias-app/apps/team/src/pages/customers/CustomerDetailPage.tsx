@@ -96,6 +96,7 @@ type Dialogs =
   | { kind: 'equipment'; propertyId: string; equipmentId: string | null }
   | { kind: 'contact'; contactId: string | null }
   | { kind: 'archive' }
+  | { kind: 'archiveProperty'; property: PropertyDto }
   | null;
 
 function CustomerView({ customer: c, back }: { customer: CustomerDetailDto; back: ReturnType<typeof useBack> }) {
@@ -110,6 +111,7 @@ function CustomerView({ customer: c, back }: { customer: CustomerDetailDto; back
   const mutations = useCustomerMutations(c.id);
   const createEstimate = useCreateEstimate();
   const activeProperties = c.properties.filter((p) => !p.archivedAt);
+  const archivedProperties = c.properties.filter((p) => p.archivedAt);
   const primary = activeProperties.find((p) => p.isBilling) ?? activeProperties[0];
 
   return (
@@ -284,6 +286,7 @@ function CustomerView({ customer: c, back }: { customer: CustomerDetailDto; back
                 customer={c}
                 canWrite={canWrite}
                 onEdit={() => setDialog({ kind: 'property', property: p })}
+                onArchive={() => setDialog({ kind: 'archiveProperty', property: p })}
                 onAddEquipment={() => setDialog({ kind: 'equipment', propertyId: p.id, equipmentId: null })}
                 onEditEquipment={(id) => setDialog({ kind: 'equipment', propertyId: p.id, equipmentId: id })}
               />
@@ -297,6 +300,45 @@ function CustomerView({ customer: c, back }: { customer: CustomerDetailDto; back
               <Button variant="secondary" iconLeft={<Plus aria-hidden />} className="justify-self-start" onClick={() => setDialog({ kind: 'property', property: null })}>
                 {t('customers.addAddress')}
               </Button>
+            ) : null}
+            {archivedProperties.length ? (
+              <section aria-labelledby="archived-addresses">
+                <h3 id="archived-addresses" className="eyebrow mb-2 text-subtle">
+                  {t('customers.archivedAddresses')}
+                </h3>
+                <Card padding="none">
+                  <ul className="divide-y divide-border">
+                    {archivedProperties.map((p) => (
+                      <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                        <MapPin aria-hidden className="size-4 shrink-0 text-subtle" />
+                        <span className="min-w-0 flex-1 text-sm text-muted">
+                          <span className="font-semibold text-fg">{p.label ?? p.line1}</span>
+                          {p.label ? ` · ${p.line1}` : ''}, {p.city}
+                        </span>
+                        {canWrite ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            iconLeft={<ArchiveRestore aria-hidden />}
+                            aria-label={`${t('customers.restoreAddress')}: ${p.label ?? p.line1}`}
+                            loading={mutations.restoreProperty.isPending && mutations.restoreProperty.variables === p.id}
+                            onClick={async () => {
+                              try {
+                                await mutations.restoreProperty.mutateAsync(p.id);
+                                toast.success(t('customers.addressRestored'));
+                              } catch (err) {
+                                toast.error(errorMessage(err, t('common.errorRetry')));
+                              }
+                            }}
+                          >
+                            {t('customers.restoreAddress')}
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </section>
             ) : null}
           </div>
         </TabPanel>
@@ -365,6 +407,24 @@ function CustomerView({ customer: c, back }: { customer: CustomerDetailDto; back
           toast.success(t('customers.archivedToast'));
         }}
       />
+      <ConfirmDialog
+        open={dialog?.kind === 'archiveProperty'}
+        onClose={() => setDialog(null)}
+        title={t('customers.archiveAddressTitle', { address: dialog?.kind === 'archiveProperty' ? (dialog.property.label ?? dialog.property.line1) : '' })}
+        description={t('customers.archiveAddressBody')}
+        confirmLabel={t('customers.archiveAddress')}
+        danger
+        onConfirm={async () => {
+          if (dialog?.kind !== 'archiveProperty') return;
+          try {
+            const { result } = await mutations.removeProperty.mutateAsync(dialog.property.id);
+            toast.success(result === 'deleted' ? t('customers.addressDeleted') : t('customers.addressArchived'));
+            setDialog(null);
+          } catch (err) {
+            toast.error(errorMessage(err, t('common.errorRetry')));
+          }
+        }}
+      />
     </>
   );
 }
@@ -402,6 +462,7 @@ function PropertySection({
   customer,
   canWrite,
   onEdit,
+  onArchive,
   onAddEquipment,
   onEditEquipment,
 }: {
@@ -409,6 +470,7 @@ function PropertySection({
   customer: CustomerDetailDto;
   canWrite: boolean;
   onEdit: () => void;
+  onArchive: () => void;
   onAddEquipment: () => void;
   onEditEquipment: (id: string) => void;
 }) {
@@ -431,9 +493,18 @@ function PropertySection({
             </div>
           </div>
           {canWrite ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="ghost" iconLeft={<Pencil aria-hidden />} onClick={onEdit}>
                 {t('common.edit')}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                iconLeft={<Archive aria-hidden />}
+                onClick={onArchive}
+                aria-label={`${t('customers.archiveAddress')}: ${p.label ?? p.line1}`}
+              >
+                {t('customers.archiveAddress')}
               </Button>
               <Button size="sm" variant="secondary" iconLeft={<Plus aria-hidden />} onClick={onAddEquipment}>
                 {t('customers.addEquipment')}

@@ -22,6 +22,13 @@ export type SignedFile =
   | { kind: 'estimate_pdf'; id: string; lang?: Language | undefined }
   | { kind: 'invoice_pdf'; id: string; lang?: Language | undefined };
 
+export interface SignedUrl {
+  /** Ready for <img src> / window.open (absolute in the native apps). */
+  url: string;
+  /** Epoch ms when the link stops working. */
+  expiresAt: number;
+}
+
 function endpoint(file: SignedFile): { path: string; query: Record<string, string | undefined> } {
   switch (file.kind) {
     case 'attachment':
@@ -36,25 +43,27 @@ function endpoint(file: SignedFile): { path: string; query: Record<string, strin
 export const signedUrlKey = (file: SignedFile) =>
   ['signed-url', file.kind, file.id, file.kind === 'attachment' ? file.size : (file.lang ?? '')] as const;
 
-/** Asks the API for a fresh link and returns it ready for <img src> / window.open. */
-export async function fetchSignedUrl(file: SignedFile): Promise<string> {
+/** Asks the API for a fresh link. */
+export async function fetchSignedUrl(file: SignedFile): Promise<SignedUrl> {
   const { path, query } = endpoint(file);
   const dto = await api.get<FileUrlDto>(path, query);
-  return resolveFileUrl(dto.url, API_BASE);
+  return { url: resolveFileUrl(dto.url, API_BASE), expiresAt: Date.parse(dto.expiresAt) };
 }
 
-const queryOptions = (file: SignedFile) => ({
+const queryOptions = (file: SignedFile, keepFresh: boolean) => ({
   queryKey: signedUrlKey(file),
   queryFn: () => fetchSignedUrl(file),
   staleTime: FRESH_MS,
   gcTime: FRESH_MS,
-  // A shown image keeps working after its link expires: don't swap the src for nothing.
-  refetchOnWindowFocus: false,
-  refetchOnReconnect: false,
+  // Images: a shown image keeps working after its link expires, so don't swap the src for nothing.
+  // PDF links: keep a working link at hand for the tap (see usePdfOpener).
+  refetchOnWindowFocus: keepFresh,
+  refetchOnReconnect: keepFresh,
+  refetchInterval: keepFresh ? FRESH_MS : (false as const),
   retry: 1,
 });
 
-/** Signed link of one file (null while loading or when it can't be had). */
+/** Signed link of one photo (null while loading or when it can't be had). */
 export function useSignedUrl(file: SignedFile | null): {
   url: string | null;
   failed: boolean;
@@ -62,41 +71,48 @@ export function useSignedUrl(file: SignedFile | null): {
   renew: () => void;
 } {
   const query = useQuery({
-    ...queryOptions(file ?? { kind: 'attachment', id: '', size: 'thumb' }),
+    ...queryOptions(file ?? { kind: 'attachment', id: '', size: 'thumb' }, false),
     enabled: Boolean(file?.id),
   });
-  return {
-    url: query.data ?? null,
-    failed: query.isError,
-    renew: () => void query.refetch(),
-  };
+  return { url: query.data?.url ?? null, failed: query.isError, renew: () => void query.refetch() };
 }
 
-/** Signed links of several files at once, by file id (missing while loading). */
+/** Signed links of several photos at once, by file id (missing while loading). */
 export function useSignedUrls(files: SignedFile[]): Map<string, string> {
-  const results = useQueries({ queries: files.map((file) => queryOptions(file)) });
+  const results = useQueries({ queries: files.map((file) => queryOptions(file, false)) });
   const out = new Map<string, string>();
   results.forEach((result, i) => {
     const file = files[i];
-    if (file && result.data) out.set(file.id, result.data);
+    if (file && result.data) out.set(file.id, result.data.url);
   });
   return out;
 }
 
+/** Opens a link in the system browser (app) or a new tab (web). Call it inside the tap. */
+function openNow(url: string): void {
+  if (isNative()) {
+    // Capacitor hands `_blank` windows to Safari / the default Android browser.
+    window.open(url, '_blank');
+    return;
+  }
+  const tab = window.open(url, '_blank');
+  if (tab) tab.opener = null;
+  else window.location.assign(url);
+}
+
 /**
- * Opens a PDF. iPhone/Android: in the system browser (Capacitor hands
- * `_blank` windows to Safari / the default browser). Web: a new tab, opened
- * right away inside the click so popup blockers allow it, then pointed at
- * the link once the API answers.
+ * Opens a PDF when no link was fetched ahead. Web: a new tab opened right away
+ * (inside the click, so popup blockers allow it), pointed at the link once the
+ * API answers. App: the system browser once the link arrives.
  */
 export async function openSignedFile(file: SignedFile): Promise<void> {
   if (isNative()) {
-    window.open(await fetchSignedUrl(file), '_blank');
+    window.open((await fetchSignedUrl(file)).url, '_blank');
     return;
   }
   const tab = window.open('', '_blank');
   try {
-    const url = new URL(await fetchSignedUrl(file), window.location.href).href;
+    const url = new URL((await fetchSignedUrl(file)).url, window.location.href).href;
     if (tab) {
       tab.opener = null;
       tab.location.replace(url);
@@ -107,4 +123,23 @@ export async function openSignedFile(file: SignedFile): Promise<void> {
     tab?.close();
     throw error;
   }
+}
+
+/**
+ * A PDF button: fetches the link ahead and keeps it fresh, so the tap opens it
+ * immediately (iPhone only lets an app open the browser straight from a tap,
+ * not after waiting for the network). Falls back to fetching on tap.
+ */
+export function usePdfOpener(file: SignedFile, enabled = true): { open: () => Promise<void> } {
+  const query = useQuery({ ...queryOptions(file, true), enabled });
+  return {
+    open: async () => {
+      const ready = query.data;
+      if (ready && ready.expiresAt - Date.now() > 15_000) {
+        openNow(ready.url);
+        return;
+      }
+      await openSignedFile(file);
+    },
+  };
 }

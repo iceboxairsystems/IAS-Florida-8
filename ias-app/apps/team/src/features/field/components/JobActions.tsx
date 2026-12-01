@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { Link } from 'react-router';
 import {
   CircleCheckBig,
+  FileSignature,
   FileText,
   Pause,
   Play,
@@ -16,7 +18,13 @@ import { errorMessage } from '../../../lib/errors';
 import { useJobAction } from '../api';
 import { draftKey, useDraft } from '../drafts';
 import { useFieldT, type FieldKey } from '../i18n';
-import { primaryAction, secondaryActions, type JobAction } from '../jobState';
+import {
+  primaryAction,
+  secondaryActions,
+  unsignedEstimateWarning,
+  type JobAction,
+  type UnsignedEstimateWarning,
+} from '../jobState';
 import { STICKY_BAR_CLASS, useStickyBarSpace } from '../stickyBar';
 import { summaryFromFindings } from '../workSummary';
 
@@ -26,6 +34,13 @@ const ACTION_ICON: Record<JobAction, ReactNode> = {
   pause: <Pause aria-hidden />,
   resume: <Play aria-hidden />,
   complete: <CircleCheckBig aria-hidden />,
+};
+
+/** Why completing now leaves the unsigned estimate's work off the invoice. */
+const UNSIGNED_TEXT: Record<UnsignedEstimateWarning['kind'], FieldKey> = {
+  diagnosticOnly: 'field.complete.unsignedDiagnostic',
+  notBilled: 'field.complete.unsignedNotBilled',
+  partly: 'field.complete.unsignedPartly',
 };
 
 const ACTION_DONE: Partial<Record<JobAction, FieldKey>> = {
@@ -196,7 +211,7 @@ function CompleteJobSheet({
   });
   const [error, setError] = useState<string | null>(null);
   const approved = job.estimates.find((e) => e.status === 'approved');
-  const unsigned = job.estimates.filter((e) => e.status === 'sent' || e.status === 'viewed');
+  const unsigned = unsignedEstimateWarning(job);
 
   const fillFromFindings = () => {
     const tc = createTranslator(job.customer.language);
@@ -288,11 +303,19 @@ function CompleteJobSheet({
             {t('field.complete.uploading', { count: pendingUploads })}
           </Notice>
         ) : null}
-        {unsigned.length ? (
+        {unsigned ? (
           <Notice tone="warning" icon={<TriangleAlert aria-hidden />}>
-            {t('field.complete.unsigned', {
-              number: unsigned.map((e) => e.displayNumber).join(', '),
-            })}
+            <span className="block font-bold">
+              {t('field.complete.unsignedTitle', { number: unsigned.numbers })}
+            </span>
+            {t(UNSIGNED_TEXT[unsigned.kind])}
+            <Link
+              to={`/estimates/${unsigned.estimateId}/sign?from=${encodeURIComponent(`/field/jobs/${job.id}?tab=estimate`)}`}
+              className="mt-2 flex min-h-11 items-center gap-1.5 font-semibold text-primary hover:underline"
+            >
+              <FileSignature aria-hidden />
+              {t('field.complete.signFirst')}
+            </Link>
           </Notice>
         ) : null}
 

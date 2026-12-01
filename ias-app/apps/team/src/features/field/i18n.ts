@@ -218,7 +218,13 @@ export const fieldDictionaries = defineDictionaries({
     'field.complete.fromFindings': 'Fill in from findings',
     'field.complete.uploading':
       '{count} photos are still uploading. Keep this screen open until they finish.',
-    'field.complete.unsigned': '{number} is not signed yet. Only signed work is billed.',
+    'field.complete.unsignedTitle': "The customer hasn't signed {number}",
+    'field.complete.unsignedDiagnostic':
+      'Only signed work is billed: the invoice will only include the diagnostic visit.',
+    'field.complete.unsignedNotBilled':
+      "Only signed work is billed: this estimate's work won't be on the invoice.",
+    'field.complete.unsignedPartly': 'Only the signed estimate is billed.',
+    'field.complete.signFirst': 'Let the customer sign first',
     'field.complete.nextTitle': 'When you complete it',
     'field.complete.nextInvoice': 'The invoice is created automatically.',
     'field.complete.nextInvoiceEstimate':
@@ -450,7 +456,13 @@ export const fieldDictionaries = defineDictionaries({
     'field.complete.fromFindings': 'Llenar con los hallazgos',
     'field.complete.uploading':
       'Todavía se están subiendo {count} fotos. Deja esta pantalla abierta hasta que terminen.',
-    'field.complete.unsigned': '{number} todavía no está firmado. Solo se cobra lo firmado.',
+    'field.complete.unsignedTitle': 'El cliente no ha firmado {number}',
+    'field.complete.unsignedDiagnostic':
+      'Solo se cobra lo firmado: la factura solo incluirá la visita de diagnóstico.',
+    'field.complete.unsignedNotBilled':
+      'Solo se cobra lo firmado: el trabajo de este presupuesto no estará en la factura.',
+    'field.complete.unsignedPartly': 'Solo se cobra el presupuesto firmado.',
+    'field.complete.signFirst': 'Que el cliente firme primero',
     'field.complete.nextTitle': 'Al terminar',
     'field.complete.nextInvoice': 'La factura se crea automáticamente.',
     'field.complete.nextInvoiceEstimate': 'La factura se crea con el presupuesto firmado {number}.',

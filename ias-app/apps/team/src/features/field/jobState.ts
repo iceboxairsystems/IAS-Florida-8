@@ -174,3 +174,33 @@ export function pickNextJob<T extends JobStateLike & { window: { start: string }
     );
   })[0]!;
 }
+
+/** What the "Complete job" sheet says about estimates the customer hasn't signed. */
+export interface UnsignedEstimateWarning {
+  /** - `diagnosticOnly`: nothing is signed, so the invoice is just the diagnostic visit (plus any after-hours fee).
+   *  - `notBilled`: nothing is signed and no diagnostic fee applies: the estimate's work isn't billed.
+   *  - `partly`: another estimate is signed; only that one is billed. */
+  kind: 'diagnosticOnly' | 'notBilled' | 'partly';
+  /** "E-1002, E-1003" */
+  numbers: string;
+  /** The first unsigned estimate, to let the customer sign it now. */
+  estimateId: string;
+}
+
+/**
+ * Estimates sent to the customer (or still being viewed) that nobody signed.
+ * Completing the job bills only signed work, so the technician is warned first.
+ */
+export function unsignedEstimateWarning(job: {
+  estimates: { id: string; displayNumber: string; status: string }[];
+  diagnosticVisit: boolean;
+  membership: { plan: string; status: string } | null;
+}): UnsignedEstimateWarning | null {
+  const unsigned = job.estimates.filter((e) => e.status === 'sent' || e.status === 'viewed');
+  if (!unsigned.length) return null;
+  const numbers = unsigned.map((e) => e.displayNumber).join(', ');
+  const estimateId = unsigned[0]!.id;
+  if (job.estimates.some((e) => e.status === 'approved')) return { kind: 'partly', numbers, estimateId };
+  const member = job.membership?.plan === 'deep_freeze' && job.membership.status === 'active';
+  return { kind: job.diagnosticVisit && !member ? 'diagnosticOnly' : 'notBilled', numbers, estimateId };
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IAS brand: app background (status/navigation bars, splash) and notification accent. -->
+    <color name="ias_brand_background">#050b14</color>
+    <color name="ias_brand_accent">#7dd3fc</color>
+</resources>

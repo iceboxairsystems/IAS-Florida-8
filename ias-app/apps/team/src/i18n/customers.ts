@@ -134,6 +134,21 @@ export const customers = defineDictionaries({
     'customers.archiveBody': 'They disappear from the list and searches. History is kept and you can restore them anytime.',
     'customers.archivedToast': 'Customer archived',
     'customers.restore': 'Restore customer',
+    'customers.archiveAddress': 'Archive address',
+    'customers.archiveAddressTitle': 'Archive {address}?',
+    'customers.archiveAddressBody':
+      'It no longer appears for new jobs or in the customer’s app. Its visits and equipment history are kept, and you can restore it anytime. An address with no history is deleted instead.',
+    'customers.addressArchived': 'Address archived',
+    'customers.addressDeleted': 'Address deleted (it had no history)',
+    'customers.archivedAddresses': 'Archived addresses',
+    'customers.restoreAddress': 'Restore',
+    'customers.addressRestored': 'Address restored',
+    'customers.removeEquipment': 'Delete equipment',
+    'customers.removeEquipmentTitle': 'Delete {name}?',
+    'customers.removeEquipmentBody':
+      'Equipment with findings, photos or requests is kept as retired so its history stays; otherwise it is deleted.',
+    'customers.equipmentDeleted': 'Equipment deleted',
+    'customers.equipmentRetired': 'Equipment has history, so it was marked retired',
 
     'county.miami_dade': 'Miami-Dade',
     'county.broward': 'Broward',
@@ -321,6 +336,21 @@ export const customers = defineDictionaries({
     'customers.archiveBody': 'Desaparece de la lista y las búsquedas. El historial se conserva y puedes restaurarlo cuando quieras.',
     'customers.archivedToast': 'Cliente archivado',
     'customers.restore': 'Restaurar cliente',
+    'customers.archiveAddress': 'Archivar dirección',
+    'customers.archiveAddressTitle': '¿Archivar {address}?',
+    'customers.archiveAddressBody':
+      'Ya no aparece para trabajos nuevos ni en la app del cliente. Se conserva el historial de visitas y equipos, y puedes restaurarla cuando quieras. Si no tiene historial, se borra.',
+    'customers.addressArchived': 'Dirección archivada',
+    'customers.addressDeleted': 'Dirección borrada (no tenía historial)',
+    'customers.archivedAddresses': 'Direcciones archivadas',
+    'customers.restoreAddress': 'Restaurar',
+    'customers.addressRestored': 'Dirección restaurada',
+    'customers.removeEquipment': 'Borrar equipo',
+    'customers.removeEquipmentTitle': '¿Borrar {name}?',
+    'customers.removeEquipmentBody':
+      'Si el equipo tiene hallazgos, fotos o solicitudes, se marca como retirado para conservar su historial; si no, se borra.',
+    'customers.equipmentDeleted': 'Equipo borrado',
+    'customers.equipmentRetired': 'El equipo tiene historial, así que se marcó como retirado',
 
     'county.miami_dade': 'Miami-Dade',
     'county.broward': 'Broward',

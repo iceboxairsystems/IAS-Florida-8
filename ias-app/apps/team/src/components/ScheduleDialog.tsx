@@ -7,7 +7,7 @@ import { useConflictCheck, useForceableBooking } from '../api/schedule';
 import { errorMessage } from '../lib/errors';
 import { localClock, localDate, todayLocal, zonedToUtc } from '../lib/time';
 import { useAppT } from '../i18n';
-import { ConflictDialog, ConflictPanel } from './ScheduleWarnings';
+import { ConflictDialog, ConflictPanel, useWarningText } from './ScheduleWarnings';
 import { TechnicianPicker } from './TechnicianPicker';
 
 export interface SchedulableJob {
@@ -34,6 +34,7 @@ export function ScheduleDialog({
   initial?: { date?: string; window?: TimeWindow; technicianIds?: string[] };
 }) {
   const t = useAppT();
+  const warningText = useWarningText();
   const toast = useToast();
   const technicians = useTechnicians();
   const schedule = useScheduleJob(job.id);

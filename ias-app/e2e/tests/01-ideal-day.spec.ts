@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { customerActor, newActor, signInCustomerUi, staffActor, type Actor } from '../support/actors';
 import { CLIENT_URL, STAFF, TEAM_URL } from '../support/env';
 import { one, query } from '../support/db';
+import { drawSignature, fillEstimateOptions, openPdf, sendEstimate } from '../support/flows';
 import { messageCount, waitForCode, waitForMessage } from '../support/messages';
 
 test.describe.configure({ mode: 'serial' });
@@ -94,7 +95,7 @@ test('a. a new customer registers, the office approves and links a new customer,
   await dispatcher.close();
 });
 
-export async function addHomeAddress(page: Page) {
+async function addHomeAddress(page: Page) {
   await page.goto(`${CLIENT_URL}/my-home/new`);
   await page.getByLabel('Name for this place').fill('Home');
   await page.getByLabel('Street address').fill(CUSTOMER.street);
@@ -167,18 +168,6 @@ test('b. the customer requests a visit; the office schedules it for a technician
 
 const FIXTURE_JPEG = path.join(import.meta.dirname, '../fixtures/unit.jpg');
 
-/** Draws a short squiggle on the signature canvas with the mouse. */
-async function sign(page: Page) {
-  const canvas = page.getByRole('img', { name: /signature|firma/i }).or(page.locator('canvas')).first();
-  await canvas.scrollIntoViewIfNeeded();
-  const box = (await canvas.boundingBox())!;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + 30, y);
-  await page.mouse.down();
-  for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + 30 + i * 18, y + (i % 2 ? -25 : 25), { steps: 3 });
-  await page.mouse.up();
-}
-
 test('c. the technician works the job on a phone: en route, inspection, photo, estimate signed on site, invoice paid in cash', async ({ browser }) => {
   const tech = await staffActor(browser, 'carlos', { phone: true });
   const page = tech.page;
@@ -193,6 +182,12 @@ test('c. the technician works the job on a phone: en route, inspection, photo, e
   await page.getByRole('button', { name: 'I’m on my way' }).or(page.getByRole('button', { name: "I'm on my way" })).click();
   await expect(page.getByText('On your way')).toBeVisible();
   await waitForMessage(CUSTOMER.phone, new RegExp(`Carlos.*on the way.*${jobNumber}`), since);
+  // The outbox row: queued by the API, sent by the worker, linked to the job.
+  const outbox = await query<{ channel: string; status: string }>(
+    `SELECT channel, status FROM notifications WHERE key = 'tech_en_route' AND related_entity_id = $1`,
+    [jobId],
+  );
+  expect(outbox).toContainEqual({ channel: 'sms', status: 'sent' });
 
   // Start (Saturday morning: after hours).
   await page.getByRole('button', { name: /Start job/ }).click();
@@ -235,31 +230,19 @@ test('c. the technician works the job on a phone: en route, inspection, photo, e
   await expect(page).toHaveURL(/\/estimates\/[0-9a-f-]{36}/);
   estimateId = /\/estimates\/([0-9a-f-]{36})/.exec(page.url())![1]!;
 
-  const options = page.getByRole('tablist', { name: 'Options' }).getByRole('tab');
-  await expect(options).toHaveCount(3);
-  const plan: string[][] = [
+  await expect(page.getByRole('tablist', { name: 'Options' }).getByRole('tab')).toHaveCount(3);
+  await fillEstimateOptions(page, [
     ['Dual run capacitor', 'Labor (per hour)'],
     ['Dual run capacitor', 'Contactor replacement', 'Labor (per hour)'],
     ['Blower motor replacement', 'Labor (per hour)'],
-  ];
-  for (const [index, items] of plan.entries()) {
-    await options.nth(index).click();
-    await page.getByRole('button', { name: 'Add from price list' }).click();
-    const book = page.getByRole('dialog');
-    for (const item of items) {
-      await book.getByRole('button', { name: new RegExp(`Add ${item.replace(/[()]/g, '.')}`) }).click();
-      await expect(book.getByRole('status')).toContainText(`Added to`);
-    }
-    await book.getByRole('button', { name: /Close|Done/ }).first().click();
-    await expect(options.nth(index)).toContainText(`${items.length} items`);
-  }
+  ]);
 
   // The customer signs the first option on the technician's phone.
   await page.getByRole('link', { name: 'Customer signs' }).or(page.getByRole('button', { name: 'Customer signs' })).first().click();
   await page.getByRole('radio', { name: /Good|Option 1/ }).first().check({ force: true });
   await page.getByRole('button', { name: /Continue · \$/ }).click();
   await page.getByLabel('Your full name').fill(CUSTOMER.name);
-  await sign(page);
+  await drawSignature(page);
   await page.getByRole('button', { name: 'Approve & sign' }).click();
   await expect(page.getByRole('heading', { name: 'Approved' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Signed and sealed')).toBeVisible();
@@ -316,20 +299,6 @@ test('c. the technician works the job on a phone: en route, inspection, photo, e
   await tech.close();
 });
 
-/** Clicks a "Download PDF" button and returns the PDF the browser received. */
-export async function openPdf(page: Page, button = page.getByRole('button', { name: /Download PDF|Descargar PDF/ })): Promise<Buffer> {
-  const pdf = page.context().waitForEvent('response', {
-    predicate: (r) => (r.headers()['content-type'] ?? '').includes('application/pdf'),
-    timeout: 20_000,
-  });
-  await button.click();
-  const response = await pdf;
-  expect(response.status()).toBe(200);
-  const body = await response.body();
-  expect(body.subarray(0, 5).toString()).toBe('%PDF-');
-  return body;
-}
-
 test('d. the customer sees the finished visit with findings and photos, the sealed estimate and the paid bill with its PDF', async ({ browser }) => {
   const customer = await customerActor(browser, CUSTOMER.phoneDigits, CUSTOMER.phone);
   const page = customer.page;
@@ -344,7 +313,8 @@ test('d. the customer sees the finished visit with findings and photos, the seal
   await expect(page.getByText('Run capacitor is swollen and weak', { exact: false })).toBeVisible();
   await expect(page.getByText('Hallway air handler').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Photos' })).toBeVisible();
-  const photo = page.locator('#photos img, [id="photos"] img').first();
+  await expect(page.getByText('1 photo', { exact: true })).toBeVisible();
+  const photo = page.getByRole('button', { name: 'Open photo 1 of 1' }).locator('img');
   await expect(photo).toBeVisible();
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   // Team-only data never reaches the customer.
@@ -375,4 +345,80 @@ test('d. the customer sees the finished visit with findings and photos, the seal
 
   await expectNoErrors(customer);
   await customer.close();
+});
+
+/**
+ * The office builds an estimate for the customer of the day and sends it.
+ * Each entry of `options` is the list of price-book items of one option.
+ */
+async function officeSendsEstimate(page: Page, title: string, options: string[][]): Promise<string> {
+  await page.goto(`${TEAM_URL}/estimates`);
+  await page.getByRole('button', { name: 'New estimate' }).first().click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('combobox', { name: 'Customer' }).fill('Sofia');
+  await page.getByRole('option', { name: new RegExp(CUSTOMER.name) }).click();
+  await expect(sheet.getByLabel('Address')).toHaveValue(/[0-9a-f-]{36}/);
+  await sheet.getByLabel('Title').fill(title);
+  await sheet.getByRole('switch', { name: /Start with 3 options/ }).uncheck();
+  await sheet.getByRole('button', { name: 'Create estimate' }).click();
+  await expect(page).toHaveURL(/\/estimates\/[0-9a-f-]{36}/);
+  const id = /\/estimates\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+
+  await fillEstimateOptions(page, options, true);
+  await sendEstimate(page);
+  return id;
+}
+
+test('e. the customer signs an estimate the office sent and declines another, from the client app', async ({ browser }) => {
+  const dispatcher = await staffActor(browser, 'dispatcher');
+  const office = dispatcher.page;
+  let since = messageCount();
+  const toSign = await officeSendsEstimate(office, 'Thermostat upgrade', [['Programmable thermostat, installed'], ['Programmable thermostat, installed', 'Air filter, 1 inch']]);
+  await waitForMessage(CUSTOMER.phone, /estimate|presupuesto/i, since);
+  since = messageCount();
+  const toDecline = await officeSendsEstimate(office, 'UV light for the air handler', [['UV germicidal light, installed']]);
+  await waitForMessage(CUSTOMER.phone, /estimate|presupuesto/i, since);
+
+  const customer = await customerActor(browser, CUSTOMER.phoneDigits, CUSTOMER.phone);
+  const page = customer.page;
+  await expect(page.getByText('2 estimates ready to review')).toBeVisible();
+
+  // Sign the second option of the first estimate.
+  await page.goto(`${CLIENT_URL}/estimates/${toSign}`);
+  await expect(page.getByRole('heading', { name: 'Thermostat upgrade' })).toBeVisible();
+  await page.getByRole('radio', { name: /^Option 2/ }).check({ force: true });
+  await page.getByRole('button', { name: 'Approve and sign' }).click();
+  await expect(page).toHaveURL(/\/sign\?option=/);
+  await page.getByLabel('Your full name').fill(CUSTOMER.name);
+  await drawSignature(page);
+  await page.getByRole('button', { name: 'Sign and approve' }).click();
+  await expect(page.getByText('Approved and sealed')).toBeVisible();
+  const signed = await one<{ status: string; signed_via: string; sealed: boolean; option_name: string }>(
+    `SELECT e.status, e.signed_via, e.snapshot_sha256 IS NOT NULL AS sealed, o.name AS option_name
+       FROM estimates e JOIN estimate_options o ON o.id = e.approved_option_id WHERE e.id = $1`,
+    [toSign],
+  );
+  expect(signed).toMatchObject({ status: 'approved', sealed: true, option_name: 'Option 2' });
+
+  // Decline the other one, with a reason.
+  await page.goto(`${CLIENT_URL}/estimates/${toDecline}`);
+  await page.getByRole('button', { name: 'Decline estimate' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Why? (optional)').fill('Not this year, thanks.');
+  await dialog.getByRole('button', { name: 'Decline estimate' }).click();
+  await expect(page.getByText('Estimate declined')).toBeVisible();
+  await expect(page.getByText(/You declined this estimate/)).toBeVisible();
+  expect((await one<{ status: string }>(`SELECT status FROM estimates WHERE id = $1`, [toDecline])).status).toBe('declined');
+
+  // The office sees both outcomes.
+  await office.goto(`${TEAM_URL}/estimates/${toSign}`);
+  await expect(office.getByText('Signed and sealed')).toBeVisible();
+  await expect(office.getByText('Signed in the customer app')).toBeVisible();
+  await office.goto(`${TEAM_URL}/estimates/${toDecline}`);
+  await expect(office.getByText('The customer declined this estimate')).toBeVisible();
+
+  await expectNoErrors(customer);
+  await expectNoErrors(dispatcher);
+  await customer.close();
+  await dispatcher.close();
 });

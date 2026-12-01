@@ -11,8 +11,38 @@ coverage/
 *.tsbuildinfo
 playwright-report/
 test-results/
+# Native apps (Capacitor): commit the projects, never their build outputs,
+# copied web assets or machine-specific files. See docs/MOBILE.md.
 apps/*/ios/App/Pods/
+apps/*/ios/App/build/
+apps/*/ios/App/output/
+apps/*/ios/DerivedData/
+apps/*/ios/App/App/public/
+apps/*/ios/App/App/capacitor.config.json
+apps/*/ios/App/App/config.xml
+apps/*/ios/capacitor-cordova-ios-plugins/
+apps/*/ios/App/CapApp-SPM/.build/
+apps/*/ios/App/CapApp-SPM/.swiftpm/
+xcuserdata/
+*.xcuserstate
 apps/*/android/.gradle/
+apps/*/android/.idea/
+apps/*/android/build/
 apps/*/android/app/build/
+apps/*/android/app/release/
+apps/*/android/local.properties
+apps/*/android/capacitor-cordova-android-plugins/
+apps/*/android/app/src/main/assets/public/
+apps/*/android/app/src/main/assets/capacitor.config.json
+apps/*/android/app/src/main/assets/capacitor.plugins.json
+apps/*/android/app/src/main/res/xml/config.xml
+# Signing keys and certificates (keep them in a password manager, never in git).
+*.jks
+*.keystore
+keystore.properties
+*.p8
+*.p12
+*.mobileprovision
+*.cer
 uploads/
 backups/

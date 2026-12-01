@@ -49,7 +49,7 @@ import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';
 import { LinkButton } from '../../components/LinkButton';
 import { errorMessage, isNotFound } from '../../lib/errors';
-import { openSignedFile } from '../../lib/signedUrls';
+import { usePdfOpener } from '../../lib/signedUrls';
 import { bpsToPercentText, centsToInput, parseCentsInput } from '../../lib/money';
 import { usePageTitle } from '../../lib/title';
 import { useBack } from '../../lib/useBack';
@@ -98,7 +98,9 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [refunding, setRefunding] = useState<TeamPaymentDto | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const pdfLink = usePdfOpener({ kind: 'invoice_pdf', id: inv.id, lang: inv.customer.language });
   const payable = inv.status === 'open' || inv.status === 'partially_paid';
+  const sortedLines = [...inv.lines].sort((a, b) => a.sortOrder - b.sortOrder);
 
   const run = async (fn: () => Promise<unknown>, success: string) => {
     try {
@@ -112,7 +114,7 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
   const pdf = async () => {
     setPdfBusy(true);
     try {
-      await openSignedFile({ kind: 'invoice_pdf', id: inv.id, lang: inv.customer.language });
+      await pdfLink.open();
     } catch {
       toast.error(t('common.errorRetry'));
     } finally {
@@ -193,9 +195,38 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
               </dl>
             </div>
 
-            {/* Lines */}
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-sm">
+            {/* Lines: stacked on phones (no sideways scrolling), a table from the sm breakpoint. */}
+            <ul className="divide-y divide-border border-y border-border sm:hidden" aria-label={t('invoices.lines')}>
+              {sortedLines.map((line) => {
+                const auto = AUTOMATIC_LINE_LABELS[line.kind];
+                return (
+                  <li key={line.id} className={`px-5 py-3 text-sm ${line.automatic ? 'bg-primary/[0.04]' : ''}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 font-medium break-words">{auto && line.automatic ? L(auto) : line.description}</span>
+                      <MoneyText cents={line.amountCents} strong className="shrink-0" />
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-subtle">
+                      <span className="tabular-nums">
+                        {line.quantity} × <MoneyText cents={line.kind.includes('discount') ? -line.unitPriceCents : line.unitPriceCents} tone="muted" size="sm" />
+                      </span>
+                      {owner && line.unitCostCents != null ? (
+                        <span>
+                          {t('invoices.col.cost')} <MoneyText cents={line.unitCostCents} tone="muted" size="sm" />
+                        </span>
+                      ) : null}
+                      {line.automatic ? (
+                        <Badge size="sm" tone="primary" icon={Sparkles}>
+                          {t('invoices.automatic')}
+                        </Badge>
+                      ) : null}
+                      {line.taxable ? <span>{t('invoices.taxable')}</span> : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden sm:block">
+              <table className="w-full text-sm">
                 <caption className="sr-only">{t('invoices.lines')}</caption>
                 <thead>
                   <tr className="border-b border-border text-left text-caption text-subtle">
@@ -219,9 +250,7 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {[...inv.lines]
-                    .sort((a, b) => a.sortOrder - b.sortOrder)
-                    .map((line) => {
+                  {sortedLines.map((line) => {
                       const auto = AUTOMATIC_LINE_LABELS[line.kind];
                       return (
                         <tr key={line.id} className={line.automatic ? 'bg-primary/[0.04]' : undefined}>

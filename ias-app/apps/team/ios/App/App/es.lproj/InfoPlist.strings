@@ -1,0 +1,5 @@
+/* Localized Info.plist values (system permission prompts, home screen name). */
+"CFBundleDisplayName" = "IAS Team";
+"NSCameraUsageDescription" = "IAS Team usa la cámara para tomar fotos de los equipos y del trabajo para el registro del servicio.";
+"NSPhotoLibraryUsageDescription" = "IAS Team abre tu fototeca para que puedas adjuntar a un servicio fotos que ya tomaste.";
+"NSPhotoLibraryAddUsageDescription" = "IAS Team puede guardar las fotos del servicio en tu fototeca.";

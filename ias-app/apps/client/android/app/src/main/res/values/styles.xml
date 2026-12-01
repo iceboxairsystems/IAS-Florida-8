@@ -13,10 +13,18 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Dark app: brand color behind the system bars, light status bar icons. -->
+        <item name="android:windowBackground">@color/ias_brand_background</item>
+        <item name="android:statusBarColor">@color/ias_brand_background</item>
+        <item name="android:navigationBarColor">@color/ias_brand_background</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+ splash: the launcher icon on the brand color. -->
+        <item name="windowSplashScreenBackground">@color/ias_brand_background</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

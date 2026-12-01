@@ -177,7 +177,7 @@ Also fixed: 12 ESLint errors (type-only `import()` annotations in tests, comma e
 - **`GET /team/notifications`** shows the message provider's `lastError` to dispatchers (no secrets expected, but provider text is not controlled by us).
 - **`GET /team/settings`** is readable by every staff role, technicians included (fees, tax, hours; no secrets or costs).
 - **Demo seed** (`SEED_DEMO=true`) creates staff with a known development password. It refuses `NODE_ENV=production`; never run it on an internet-reachable staging server either.
-- **`Cross-Origin-Resource-Policy: same-site`** on API responses: the native apps (`capacitor://localhost`) must fetch photos and PDFs with `fetch` + the Bearer token (which they need anyway, since files require a session), not with a bare `<img src>`.
+- **`Cross-Origin-Resource-Policy: same-site`** on API responses. Photos and PDFs are therefore never loaded with a credentialed `<img src>` across origins: both apps ask an authenticated endpoint (`GET …/attachments/:id/url`, `…/estimates/:id/pdf-url`, `…/invoices/:id/pdf-url`) for a short-lived link — an R2 presigned URL, or `/api/v1/files/<token>` signed with `APP_HMAC_KEY`, valid 5 minutes, bound to one file and the requesting session, re-checked against the session and access rules when used (`modules/files`).
 
 ### Production hardening checklist
 

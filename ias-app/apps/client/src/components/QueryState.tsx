@@ -22,12 +22,14 @@ export function useErrorMessage() {
 export function LoadError({ error, onRetry, retrying, className }: { error: unknown; onRetry?: () => void; retrying?: boolean; className?: string }) {
   const t = useAppT();
   const message = useErrorMessage();
+  // Trying again can't help when the record isn't there (or isn't this account's).
+  const missing = error instanceof ApiError && (error.status === 404 || error.status === 403);
   return (
     <ErrorState
       className={className}
-      title={t('common.error.title')}
+      title={missing ? t('common.notFound.title') : t('common.error.title')}
       description={message(error)}
-      onRetry={onRetry}
+      onRetry={missing ? undefined : onRetry}
       retrying={retrying}
     />
   );

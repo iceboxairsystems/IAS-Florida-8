@@ -62,7 +62,7 @@ export function FindingCard({ finding, title, className }: { finding: FindingLik
         <details className="group border-t border-border">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-sm font-semibold text-success [&::-webkit-details-marker]:hidden">
             <CircleCheck aria-hidden className="size-4.5 shrink-0" />
-            <span className="flex-1">{t('visit.allGood', { count: fine.length })}</span>
+            <span className="flex-1">{fine.length === 1 ? t('visit.allGoodOne') : t('visit.allGood', { count: fine.length })}</span>
             <ChevronDown aria-hidden className="size-4 text-subtle transition-transform group-open:rotate-180" />
           </summary>
           <ul className="flex flex-col divide-y divide-border">{fine.map(renderItem)}</ul>

@@ -10,6 +10,7 @@ import {
   primaryAction,
   secondaryActions,
   stepIndex,
+  unsignedEstimateWarning,
   type JobAction,
   type JobStateLike,
 } from './jobState';
@@ -121,5 +122,38 @@ describe('job workflow state machine', () => {
       pickNextJob([...list, { id: 'e', status: 'in_progress' as const, window: null }])?.id,
     ).toBe('e');
     expect(pickNextJob([list[1]!])).toBeNull();
+  });
+});
+
+describe('unsignedEstimateWarning', () => {
+  const est = (displayNumber: string, status: string) => ({ id: `id-${displayNumber}`, displayNumber, status });
+  const base = { diagnosticVisit: true, membership: null };
+
+  it('says nothing when every estimate is signed, a draft or closed', () => {
+    expect(unsignedEstimateWarning({ ...base, estimates: [] })).toBeNull();
+    expect(unsignedEstimateWarning({ ...base, estimates: [est('E-1', 'approved'), est('E-2', 'draft'), est('E-3', 'declined')] })).toBeNull();
+  });
+
+  it('warns that only the diagnostic is billed when the customer signed nothing', () => {
+    expect(unsignedEstimateWarning({ ...base, estimates: [est('E-1', 'sent'), est('E-2', 'viewed')] })).toEqual({
+      kind: 'diagnosticOnly',
+      numbers: 'E-1, E-2',
+      estimateId: 'id-E-1',
+    });
+  });
+
+  it("warns that the work isn't billed when there is no diagnostic fee (not a diagnostic visit, or a member)", () => {
+    expect(unsignedEstimateWarning({ ...base, diagnosticVisit: false, estimates: [est('E-1', 'sent')] })?.kind).toBe('notBilled');
+    expect(
+      unsignedEstimateWarning({ ...base, membership: { plan: 'deep_freeze', status: 'active' }, estimates: [est('E-1', 'sent')] })?.kind,
+    ).toBe('notBilled');
+  });
+
+  it('only flags the unsigned one when another estimate is signed', () => {
+    expect(unsignedEstimateWarning({ ...base, estimates: [est('E-1', 'approved'), est('E-2', 'sent')] })).toEqual({
+      kind: 'partly',
+      numbers: 'E-2',
+      estimateId: 'id-E-2',
+    });
   });
 });

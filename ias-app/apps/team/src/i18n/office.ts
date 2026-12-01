@@ -126,6 +126,10 @@ export const office = defineDictionaries({
     'conflict.force': 'Schedule anyway',
     'conflict.change': 'Change time',
     'warning.title': 'Heads up',
+    'warning.in_the_past': 'This window starts in the past',
+    'warning.after_hours': 'This visit is outside regular hours, so the after-hours fee may apply',
+    'warning.outside_emergency_dispatch': 'Outside emergency dispatch hours ({hours})',
+    'warning.outside_emergency_dispatch_short': 'Outside emergency dispatch hours',
 
     'schedule.title': 'Schedule',
     'schedule.subtitle': 'Tap a job to open it, tap an empty slot to book.',
@@ -395,6 +399,10 @@ export const office = defineDictionaries({
     'conflict.force': 'Agendar de todos modos',
     'conflict.change': 'Cambiar horario',
     'warning.title': 'Atención',
+    'warning.in_the_past': 'Este horario empieza en el pasado',
+    'warning.after_hours': 'Esta visita es fuera del horario normal, así que puede aplicar el cargo fuera de horario',
+    'warning.outside_emergency_dispatch': 'Fuera del horario de emergencias ({hours})',
+    'warning.outside_emergency_dispatch_short': 'Fuera del horario de emergencias',
 
     'schedule.title': 'Agenda',
     'schedule.subtitle': 'Toca un trabajo para abrirlo o un espacio libre para agendar.',

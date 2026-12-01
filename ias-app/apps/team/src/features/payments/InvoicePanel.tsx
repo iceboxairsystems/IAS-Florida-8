@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CircleCheckBig, CreditCard, FileDown, Info } from 'lucide-react';
 import { APPLIED_RULE_LABELS, AUTOMATIC_LINE_LABELS, type InvoiceDto } from '@ias/shared';
 import { Button, Card, MoneyText, StatusPill, cn, useFormatters, useI18n, useToast } from '@ias/ui';
-import { openSignedFile } from '../../lib/signedUrls';
+import { usePdfOpener } from '../../lib/signedUrls';
 import { CollectPaymentDialog } from './CollectPaymentDialog';
 import { usePaymentsT } from './i18n';
 
@@ -16,10 +16,11 @@ export function InvoicePanel({ invoice, onPaid }: { invoice: InvoiceDto; onPaid?
   const [collecting, setCollecting] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const toast = useToast();
+  const pdf = usePdfOpener({ kind: 'invoice_pdf', id: invoice.id, lang: invoice.customer.language });
   const openPdf = async () => {
     setPdfBusy(true);
     try {
-      await openSignedFile({ kind: 'invoice_pdf', id: invoice.id, lang: invoice.customer.language });
+      await pdf.open();
     } catch {
       toast.error(t('payments.error.generic'));
     } finally {

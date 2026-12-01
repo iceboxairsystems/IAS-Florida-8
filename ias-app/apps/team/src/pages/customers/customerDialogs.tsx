@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { Button, Checkbox, DateInput, Dialog, Input, Select, Switch, Textarea, useToast } from '@ias/ui';
 import {
   EQUIPMENT_TYPES,
@@ -202,7 +203,8 @@ export function EquipmentDialog({
 }) {
   const t = useAppT();
   const toast = useToast();
-  const { addEquipment, updateEquipment } = useCustomerMutations(customerId);
+  const { addEquipment, updateEquipment, removeEquipment } = useCustomerMutations(customerId);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [form, setForm] = useState<EquipmentForm>({
     type: equipment?.type ?? 'split_system',
     name: equipment?.name ?? '',
@@ -264,8 +266,47 @@ export function EquipmentDialog({
       onClose={onClose}
       size="lg"
       title={equipment ? t('customers.editEquipment') : t('customers.addEquipment')}
-      footer={<Footer onClose={onClose} busy={busy} onSave={save} />}
+      footer={
+        <>
+          {equipment ? (
+            <Button variant="ghost" className="text-danger sm:mr-auto" iconLeft={<Trash2 aria-hidden />} onClick={() => setConfirmRemove(true)} disabled={busy}>
+              {t('customers.removeEquipment')}
+            </Button>
+          ) : null}
+          <Footer onClose={onClose} busy={busy} onSave={save} />
+        </>
+      }
     >
+      {equipment && confirmRemove ? (
+        <div role="alert" className="mb-4 rounded-lg border border-danger/30 bg-danger/10 p-4">
+          <p className="font-semibold text-fg">
+            {t('customers.removeEquipmentTitle', { name: equipment.name || t(`equipment.type.${equipment.type}`) })}
+          </p>
+          <p className="mt-1 text-sm text-muted">{t('customers.removeEquipmentBody')}</p>
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)} disabled={removeEquipment.isPending}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              loading={removeEquipment.isPending}
+              onClick={async () => {
+                try {
+                  const { result } = await removeEquipment.mutateAsync(equipment.id);
+                  toast.success(result === 'deleted' ? t('customers.equipmentDeleted') : t('customers.equipmentRetired'));
+                  onClose();
+                } catch (err) {
+                  setConfirmRemove(false);
+                  setError(errorMessage(err, t('common.errorRetry')));
+                }
+              }}
+            >
+              {t('customers.removeEquipment')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div className="grid gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Select

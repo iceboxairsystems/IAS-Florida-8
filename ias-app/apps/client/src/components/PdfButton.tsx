@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FileDown } from 'lucide-react';
 import { Button, useI18n, useToast } from '@ias/ui';
-import { openSignedFile } from '../lib/signedUrls';
+import { usePdfOpener } from '../lib/signedUrls';
 import { useAppT } from '../i18n';
 
 /**
@@ -14,6 +14,8 @@ export function PdfButton({ kind, id }: { kind: 'estimate' | 'invoice'; id: stri
   const { language } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  // The link is fetched ahead so the tap opens it right away (the iPhone app requires that).
+  const pdf = usePdfOpener({ kind: kind === 'estimate' ? 'estimate_pdf' : 'invoice_pdf', id, lang: language });
 
   return (
     <Button
@@ -23,7 +25,7 @@ export function PdfButton({ kind, id }: { kind: 'estimate' | 'invoice'; id: stri
       onClick={async () => {
         setBusy(true);
         try {
-          await openSignedFile({ kind: kind === 'estimate' ? 'estimate_pdf' : 'invoice_pdf', id, lang: language });
+          await pdf.open();
         } catch {
           toast.error(t('common.error.body'));
         } finally {

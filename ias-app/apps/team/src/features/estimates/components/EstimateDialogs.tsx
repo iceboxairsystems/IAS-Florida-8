@@ -4,8 +4,8 @@ import { Ban, Copy, FileDown, Mail, MessageSquareText, Send, ThumbsDown } from '
 import type { EstimateDto } from '@ias/shared';
 import { Button, Dialog, Sheet, Textarea, cn, useToast } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
+import { usePdfOpener } from '../../../lib/signedUrls';
 import {
-  openEstimatePdf,
   useDeclineEstimate,
   useDuplicateEstimate,
   useSendEstimate,
@@ -120,9 +120,16 @@ export function MoreSheet({
 
   const row =
     'flex h-14 w-full items-center gap-3 rounded-lg px-3 text-left text-[0.9375rem] font-semibold transition-colors hover:bg-fg/6 [&_svg]:size-5';
+  // PDF links are fetched while the sheet is open, so a tap opens them right away.
+  const otherLanguage = estimate.customer.language === 'es' ? 'en' : 'es';
+  const pdfs = {
+    [estimate.customer.language]: usePdfOpener({ kind: 'estimate_pdf', id: estimate.id, lang: estimate.customer.language }, open),
+    [otherLanguage]: usePdfOpener({ kind: 'estimate_pdf', id: estimate.id, lang: otherLanguage }, open),
+  };
   const openPdf = (lang: 'en' | 'es') => {
+    const opening = pdfs[lang]!.open();
     onClose();
-    openEstimatePdf(estimate.id, lang).catch((e: unknown) =>
+    opening.catch((e: unknown) =>
       toast.error(t('estimates.more.failed'), errorMessage(e, t('estimates.error.generic'))),
     );
   };

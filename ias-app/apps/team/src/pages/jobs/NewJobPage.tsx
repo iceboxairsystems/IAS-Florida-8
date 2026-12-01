@@ -34,7 +34,7 @@ import { useCreateJob, useTechnicians } from '../../api/jobs';
 import { useConflictCheck, useForceableBooking, useSettings } from '../../api/schedule';
 import { LinkButton } from '../../components/LinkButton';
 import { ScheduleCheckStatus } from '../../components/ScheduleDialog';
-import { ConflictDialog, ConflictPanel } from '../../components/ScheduleWarnings';
+import { ConflictDialog, ConflictPanel, useWarningText } from '../../components/ScheduleWarnings';
 import { TechnicianPicker } from '../../components/TechnicianPicker';
 import { apiFieldErrors, errorMessage, zodFieldErrors, type FieldErrors } from '../../lib/errors';
 import { addMinutesToClock, todayLocal, zonedToUtc } from '../../lib/time';
@@ -55,6 +55,7 @@ const DURATIONS = [30, 60, 90, 120, 180, 240, 360, 480];
 
 export function NewJobPage() {
   const t = useAppT();
+  const warningText = useWarningText();
   const toast = useToast();
   const navigate = useNavigate();
   usePageTitle(t('jobForm.title'));

@@ -132,7 +132,16 @@ export function useCustomerMutations(customerId: string) {
       mutationFn: ({ id, input }: { id: string; input: EquipmentUpdateInput }) => api.patch<EquipmentDto>(`/team/equipment/${id}`, input),
       ...opts,
     }),
-    removeEquipment: useMutation({ mutationFn: (id: string) => api.delete<{ result: string }>(`/team/equipment/${id}`), ...opts }),
+    removeEquipment: useMutation({
+      mutationFn: (id: string) => api.delete<{ result: 'deleted' | 'retired' }>(`/team/equipment/${id}`),
+      ...opts,
+    }),
+    /** Archives the address, or deletes it when it has no history. */
+    removeProperty: useMutation({
+      mutationFn: (id: string) => api.delete<{ result: 'deleted' | 'archived' }>(`/team/properties/${id}`),
+      ...opts,
+    }),
+    restoreProperty: useMutation({ mutationFn: (id: string) => api.post<PropertyDto>(`/team/properties/${id}/restore`), ...opts }),
     updatePortalUser: useMutation({
       mutationFn: ({ id, input }: { id: string; input: PortalUserUpdateInput }) => api.patch<PortalUserAdminDto>(`/team/portal-users/${id}`, input),
       ...opts,

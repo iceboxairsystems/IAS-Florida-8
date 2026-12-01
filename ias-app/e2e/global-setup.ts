@@ -194,9 +194,15 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
   start('api', process.execPath, ['--import', CLOCK, '--import', 'tsx', 'src/server.ts'], API_ROOT);
   start('outbox', process.execPath, ['--import', CLOCK, '--import', 'tsx', path.join(E2E_ROOT, 'support/outbox-runner.ts')], APP_ROOT);
-  const viteEnv = { IAS_API_PROXY: API_URL, VITE_API_URL: '' };
-  start('client', path.join(BIN, 'vite'), ['--port', String(PORTS.client), '--strictPort', '--host', '127.0.0.1'], path.join(APP_ROOT, 'apps/client'), viteEnv);
-  start('team', path.join(BIN, 'vite'), ['--port', String(PORTS.team), '--strictPort', '--host', '127.0.0.1'], path.join(APP_ROOT, 'apps/team'), viteEnv);
+  // Each app's own Vite config, without hot reload (see vite.e2e.config.ts), proxying /api to this run's API.
+  const vite = (app: 'client' | 'team', port: number) =>
+    start(app, path.join(BIN, 'vite'), ['--config', path.join(E2E_ROOT, 'vite.e2e.config.ts'), '--port', String(port), '--strictPort', '--host', '127.0.0.1'], path.join(APP_ROOT, 'apps', app), {
+      IAS_E2E_APP: app,
+      IAS_API_PROXY: API_URL,
+      VITE_API_URL: '',
+    });
+  vite('client', PORTS.client);
+  vite('team', PORTS.team);
   writeFileSync(PIDS_FILE, JSON.stringify(children.map((c) => c.pid).filter(Boolean)));
 
   const teardown = async () => {

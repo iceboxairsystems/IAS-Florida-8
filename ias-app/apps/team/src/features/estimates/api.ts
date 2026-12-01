@@ -20,7 +20,6 @@ import type {
 } from '@ias/shared';
 import { useAuth } from '../../auth/AuthProvider';
 import { api } from '../../lib/api';
-import { openSignedFile } from '../../lib/signedUrls';
 
 export const estimateKeys = {
   all: ['estimates'] as const,
@@ -249,7 +248,3 @@ export function useSignEstimate(id: string) {
   );
 }
 
-/** Opens the estimate PDF (new tab on the web, system browser in the app) through a signed link. */
-export function openEstimatePdf(id: string, lang?: 'en' | 'es'): Promise<void> {
-  return openSignedFile({ kind: 'estimate_pdf', id, lang });
-}

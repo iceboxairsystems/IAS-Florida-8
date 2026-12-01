@@ -9,7 +9,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, request, type APIRequestContext, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { CLIENT_URL, DEMO_PASSWORD, RUN_DIR, STAFF, TEAM_URL, now, type StaffKey } from './env';
 import { messageCount, waitForCode } from './messages';
 import { hotp, totpStep } from './totp';
@@ -174,13 +174,44 @@ export async function signInCustomerUi(page: Page, phoneDigits: string, phoneE16
   await page.getByLabel(/^(6-digit code|Código de 6 dígitos)$/).fill(code);
 }
 
+/**
+ * A customer's phone, signed in. The session is saved after the first sign-in
+ * and reused (each phone gets at most 5 codes an hour).
+ */
 export async function customerActor(
   browser: Browser,
   phoneDigits: string,
   phoneE164: string,
   options: Parameters<typeof newActor>[1] = {},
 ): Promise<Actor> {
-  const actor = await newActor(browser, { phone: true, ...options });
+  const file = path.join(RUN_DIR, `state-customer-${phoneDigits}.json`);
+  const actor = await newActor(browser, { phone: true, ...options, ...(existsSync(file) ? { storageState: file } : {}) });
+  if (existsSync(file)) {
+    await actor.page.goto(CLIENT_URL);
+    const home = actor.page.getByRole('navigation').first();
+    const signedOut = actor.page.getByRole('link', { name: /^(Sign in|Entrar)$/ }).or(actor.page.getByRole('button', { name: /^(Send my code|Enviar mi código)$/ }));
+    await expect(home.or(signedOut).first()).toBeVisible();
+    if (await home.isVisible()) return actor;
+  }
   await signInCustomerUi(actor.page, phoneDigits, phoneE164);
+  await expect(actor.page.getByRole('navigation').first()).toBeVisible();
+  await actor.context.storageState({ path: file });
   return actor;
+}
+
+/** Forget a saved customer session (after signing out on purpose). */
+export function forgetCustomerSession(phoneDigits: string): void {
+  const file = path.join(RUN_DIR, `state-customer-${phoneDigits}.json`);
+  if (existsSync(file)) writeFileSync(file, JSON.stringify({ cookies: [], origins: [] }));
+}
+
+/** The API as a signed-in staff member (for test setup that isn't the point of the test). */
+export async function staffApi(browser: Browser, who: StaffKey): Promise<APIRequestContext> {
+  const file = storageFile(who);
+  if (!existsSync(file)) await (await staffActor(browser, who)).close();
+  return request.newContext({
+    baseURL: `${TEAM_URL}/api/v1/`,
+    storageState: file,
+    extraHTTPHeaders: { 'X-Requested-With': 'ias-app', Origin: TEAM_URL },
+  });
 }
