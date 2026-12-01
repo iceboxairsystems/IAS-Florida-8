@@ -41,6 +41,25 @@ export default defineConfig(({ mode }) => {
       // In development the API is proxied so the session cookie is same-origin.
       proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false } },
     },
-    build: { target: 'es2022', sourcemap: true },
+    build: {
+      target: 'es2022',
+      sourcemap: true,
+      rollupOptions: {
+        output: {
+          // Long-lived vendor chunks: app deploys don't invalidate them in the browser cache.
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+            if (id.includes('node_modules/react-router')) return 'router';
+            if (id.includes('node_modules/@tanstack')) return 'query';
+            if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) return 'motion';
+            if (id.includes('node_modules/zod')) return 'zod';
+            if (id.includes('node_modules/lucide-react')) return 'icons';
+            if (id.includes('node_modules/@capacitor')) return 'capacitor';
+            return undefined;
+          },
+        },
+      },
+    },
   };
 });

@@ -1,5 +1,15 @@
-import { useState, type ReactNode } from 'react';
-import { CircleCheckBig, FileText, Pause, Play, Receipt, Sparkles, Truck, TriangleAlert } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  CircleCheckBig,
+  FileText,
+  Pause,
+  Play,
+  Receipt,
+  Sparkles,
+  Truck,
+  TriangleAlert,
+} from 'lucide-react';
 import type { CompleteJobResultDto, JobDetailDto } from '@ias/shared';
 import { Button, Sheet, Textarea, createTranslator, cn, useToast } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
@@ -7,6 +17,7 @@ import { useJobAction } from '../api';
 import { draftKey, useDraft } from '../drafts';
 import { useFieldT, type FieldKey } from '../i18n';
 import { primaryAction, secondaryActions, type JobAction } from '../jobState';
+import { STICKY_BAR_CLASS, useStickyBarSpace } from '../stickyBar';
 import { summaryFromFindings } from '../workSummary';
 
 const ACTION_ICON: Record<JobAction, ReactNode> = {
@@ -39,9 +50,16 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
   const toast = useToast();
   const action = useJobAction(job.id);
   const [completeOpen, setCompleteOpen] = useState(false);
+  // Confirmations show inline next to the buttons: a toast would cover the next button on a phone.
+  const [notice, setNotice] = useState<{ id: number; title: string; detail?: string } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const primary = primaryAction(job);
   const secondary = secondaryActions(job);
-  if (!primary && !secondary.length) return null;
+  useStickyBarSpace(layout === 'bar' && Boolean(primary || secondary.length));
 
   const run = (name: JobAction) => {
     if (name === 'complete') {
@@ -53,9 +71,17 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
       {
         onSuccess: () => {
           const key = ACTION_DONE[name];
-          if (key) toast.success(t(key), name === 'en_route' ? t('field.action.enRouteDoneHint', { name: job.customer.displayName }) : undefined);
+          if (key)
+            setNotice({
+              id: Date.now(),
+              title: t(key),
+              ...(name === 'en_route'
+                ? { detail: t('field.action.enRouteDoneHint', { name: job.customer.displayName }) }
+                : {}),
+            });
         },
-        onError: (e) => toast.error(t('field.action.failed'), errorMessage(e, t('field.error.generic'))),
+        onError: (e) =>
+          toast.error(t('field.action.failed'), errorMessage(e, t('field.error.generic'))),
       },
     );
   };
@@ -72,7 +98,7 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
           loading={pendingAction === name}
           disabled={action.isPending}
           iconLeft={ACTION_ICON[name]}
-          className={cn(layout === 'bar' && 'h-14 shrink-0 px-5')}
+          className={cn(layout === 'bar' && 'h-14 shrink-0 px-4')}
         >
           {t(`field.action.${name}`)}
         </Button>
@@ -84,7 +110,7 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
           loading={pendingAction === primary}
           disabled={action.isPending}
           iconLeft={ACTION_ICON[primary]}
-          className={cn(layout === 'bar' && 'h-14 min-w-0 flex-1 text-[1.0625rem]')}
+          className={cn(layout === 'bar' && 'h-14 min-w-0 flex-1 px-4 text-[1.0625rem]')}
         >
           {t(`field.action.${primary}`)}
         </Button>
@@ -92,14 +118,46 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
     </>
   );
 
+  const noticeView = (
+    <AnimatePresence>
+      {notice ? (
+        <motion.p
+          key={notice.id}
+          role="status"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 4 }}
+          transition={{ duration: 0.2 }}
+          className={cn(
+            'flex items-start gap-2 rounded-lg border border-success/30 bg-surface-1 px-3.5 py-2.5 text-sm shadow-card',
+            layout === 'bar' ? 'mb-2' : 'basis-full',
+          )}
+        >
+          <CircleCheckBig aria-hidden className="mt-0.5 size-4.5 shrink-0 text-success" />
+          <span>
+            <span className="font-bold text-fg">{notice.title}</span>
+            {notice.detail ? <span className="text-muted"> · {notice.detail}</span> : null}
+          </span>
+        </motion.p>
+      ) : null}
+    </AnimatePresence>
+  );
+
+  const hasActions = Boolean(primary || secondary.length);
   return (
     <>
-      {layout === 'bar' ? (
-        <div className="sticky bottom-[calc(var(--ias-bottom-offset,0px)+0.75rem)] z-20 -mx-1 mt-2 lg:hidden">
-          <div className="glass-strong flex gap-2 rounded-pill border border-border p-1.5 shadow-pop">{buttons}</div>
+      {!hasActions ? null : layout === 'bar' ? (
+        <div className={cn(STICKY_BAR_CLASS, '-mx-1 mt-2 lg:hidden')}>
+          {noticeView}
+          <div className="glass-strong flex gap-2 rounded-pill border border-border p-1.5 shadow-pop">
+            {buttons}
+          </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2.5">{buttons}</div>
+        <div className="flex flex-wrap justify-end gap-2.5">
+          {buttons}
+          {noticeView}
+        </div>
       )}
       <CompleteJobSheet
         job={job}
@@ -123,18 +181,28 @@ interface CompleteJobSheetProps {
   onCompleted: (result: CompleteJobResultDto) => void;
 }
 
-function CompleteJobSheet({ job, open, pendingUploads, onClose, onCompleted }: CompleteJobSheetProps) {
+function CompleteJobSheet({
+  job,
+  open,
+  pendingUploads,
+  onClose,
+  onCompleted,
+}: CompleteJobSheetProps) {
   const t = useFieldT();
   const toast = useToast();
   const action = useJobAction(job.id);
-  const summary = useDraft(draftKey('job', job.id, 'summary'), job.workSummary ?? '', { isEmpty: (v) => !v.trim() });
+  const summary = useDraft(draftKey('job', job.id, 'summary'), job.workSummary ?? '', {
+    isEmpty: (v) => !v.trim(),
+  });
   const [error, setError] = useState<string | null>(null);
   const approved = job.estimates.find((e) => e.status === 'approved');
   const unsigned = job.estimates.filter((e) => e.status === 'sent' || e.status === 'viewed');
 
   const fillFromFindings = () => {
     const tc = createTranslator(job.customer.language);
-    const text = summaryFromFindings(job.findings, job.equipment, job.customer.language, (type) => tc(`equipment.type.${type}`));
+    const text = summaryFromFindings(job.findings, job.equipment, job.customer.language, (type) =>
+      tc(`equipment.type.${type}`),
+    );
     if (text) summary.setValue((prev) => (prev.trim() ? `${prev.trim()}\n${text}` : text));
   };
 
@@ -145,18 +213,19 @@ function CompleteJobSheet({ job, open, pendingUploads, onClose, onCompleted }: C
       return;
     }
     setError(null);
-    action.mutate(
-      { action: 'complete', body: { workSummary } },
-      {
-        onSuccess: (result) => {
-          summary.clear();
-          const res = result as CompleteJobResultDto;
-          toast.success(t('field.complete.done'), res.invoiceId ? t('field.complete.doneInvoice') : t('field.complete.doneNoInvoice'));
-          onCompleted(res);
-        },
-        onError: (e) => setError(errorMessage(e, t('field.error.generic'))),
-      },
-    );
+    // mutateAsync: the promise settles even if this sheet's parent re-renders without actions (job completed).
+    action
+      .mutateAsync({ action: 'complete', body: { workSummary } })
+      .then((result) => {
+        summary.clear();
+        const res = result as CompleteJobResultDto;
+        toast.success(
+          t('field.complete.done'),
+          res.invoiceId ? t('field.complete.doneInvoice') : t('field.complete.doneNoInvoice'),
+        );
+        onCompleted(res);
+      })
+      .catch((e: unknown) => setError(errorMessage(e, t('field.error.generic'))));
   };
 
   return (
@@ -170,7 +239,12 @@ function CompleteJobSheet({ job, open, pendingUploads, onClose, onCompleted }: C
           <Button variant="ghost" onClick={onClose}>
             {t('field.common.cancel')}
           </Button>
-          <Button size="lg" onClick={submit} loading={action.isPending} iconLeft={<Receipt aria-hidden />}>
+          <Button
+            size="lg"
+            onClick={submit}
+            loading={action.isPending}
+            iconLeft={<Receipt aria-hidden />}
+          >
             {t('field.complete.confirm')}
           </Button>
         </>
@@ -180,7 +254,9 @@ function CompleteJobSheet({ job, open, pendingUploads, onClose, onCompleted }: C
         <div>
           <Textarea
             label={t('field.complete.summary')}
-            hint={t('field.complete.summaryHint', { language: t(`field.customer.language.${job.customer.language}`) })}
+            hint={t('field.complete.summaryHint', {
+              language: t(`field.customer.language.${job.customer.language}`),
+            })}
             value={summary.value}
             onChange={(e) => summary.setValue(e.target.value)}
             rows={5}
@@ -190,13 +266,20 @@ function CompleteJobSheet({ job, open, pendingUploads, onClose, onCompleted }: C
           />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             {job.findings.length ? (
-              <Button variant="secondary" size="sm" onClick={fillFromFindings} iconLeft={<Sparkles aria-hidden />}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={fillFromFindings}
+                iconLeft={<Sparkles aria-hidden />}
+              >
                 {t('field.complete.fromFindings')}
               </Button>
             ) : (
               <span />
             )}
-            {summary.restored && summary.value ? <span className="text-caption text-subtle">{t('field.draft.restored')}</span> : null}
+            {summary.restored && summary.value ? (
+              <span className="text-caption text-subtle">{t('field.draft.restored')}</span>
+            ) : null}
           </div>
         </div>
 
@@ -207,7 +290,9 @@ function CompleteJobSheet({ job, open, pendingUploads, onClose, onCompleted }: C
         ) : null}
         {unsigned.length ? (
           <Notice tone="warning" icon={<TriangleAlert aria-hidden />}>
-            {t('field.complete.unsigned', { number: unsigned.map((e) => e.displayNumber).join(', ') })}
+            {t('field.complete.unsigned', {
+              number: unsigned.map((e) => e.displayNumber).join(', '),
+            })}
           </Notice>
         ) : null}
 
@@ -219,7 +304,11 @@ function CompleteJobSheet({ job, open, pendingUploads, onClose, onCompleted }: C
           <ul className="mt-2.5 flex flex-col gap-2 text-sm text-muted">
             <li className="flex gap-2">
               <CircleCheckBig aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-              <span>{approved ? t('field.complete.nextInvoiceEstimate', { number: approved.displayNumber }) : t('field.complete.nextInvoice')}</span>
+              <span>
+                {approved
+                  ? t('field.complete.nextInvoiceEstimate', { number: approved.displayNumber })
+                  : t('field.complete.nextInvoice')}
+              </span>
             </li>
             <li className="flex gap-2">
               <CircleCheckBig aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -236,12 +325,22 @@ function CompleteJobSheet({ job, open, pendingUploads, onClose, onCompleted }: C
   );
 }
 
-function Notice({ tone, icon, children }: { tone: 'warning' | 'info'; icon: ReactNode; children: ReactNode }) {
+function Notice({
+  tone,
+  icon,
+  children,
+}: {
+  tone: 'warning' | 'info';
+  icon: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div
       className={cn(
         'flex gap-2.5 rounded-lg border px-3.5 py-3 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0',
-        tone === 'warning' ? 'border-warning/30 bg-warning/10 text-fg [&_svg]:text-warning' : 'border-info/30 bg-info/10 text-fg [&_svg]:text-info',
+        tone === 'warning'
+          ? 'border-warning/30 bg-warning/10 text-fg [&_svg]:text-warning'
+          : 'border-info/30 bg-info/10 text-fg [&_svg]:text-info',
       )}
     >
       {icon}

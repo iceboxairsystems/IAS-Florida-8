@@ -14,7 +14,7 @@ export interface JobCardProps {
 
 /** Start time in two parts so it reads at a glance: "10:30" + "AM". */
 export function splitTime(formatted: string): { time: string; period: string } {
-  const match = /^(.*?)[\s ]*([ap]\.?\s?m\.?|AM|PM)$/i.exec(formatted.trim());
+  const match = /^(.*?)[\s\u202f]*([ap]\.?\s?m\.?|AM|PM)$/i.exec(formatted.trim());
   return match ? { time: match[1]!, period: match[2]! } : { time: formatted, period: '' };
 }
 
@@ -41,7 +41,11 @@ export function JobBadges({
         </Badge>
       ) : null}
       {member ? (
-        <Badge tone={member === 'glacier' ? 'warning' : 'primary'} size={size} icon={<Snowflake aria-hidden />}>
+        <Badge
+          tone={member === 'glacier' ? 'warning' : 'primary'}
+          size={size}
+          icon={<Snowflake aria-hidden />}
+        >
           {t(`membership.${member}`)}
         </Badge>
       ) : null}
@@ -76,8 +80,12 @@ export function JobCard({ job, member, className }: JobCardProps) {
       >
         {start ? (
           <>
-            <span className="font-display text-[1.375rem] leading-none font-medium tracking-tight tabular-nums">{start.time}</span>
-            <span className="mt-1 text-[0.6875rem] font-bold tracking-wide text-subtle uppercase">{start.period}</span>
+            <span className="font-display text-[1.375rem] leading-none font-medium tracking-tight tabular-nums">
+              {start.time}
+            </span>
+            <span className="mt-1 text-[0.6875rem] font-bold tracking-wide text-subtle uppercase">
+              {start.period}
+            </span>
           </>
         ) : (
           <Clock aria-hidden className="size-5 text-subtle" />
@@ -86,7 +94,7 @@ export function JobCard({ job, member, className }: JobCardProps) {
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 text-base leading-snug font-semibold text-fg">
+          <h3 className="min-w-0 flex-1 font-sans text-base leading-snug font-bold tracking-normal text-fg">
             <Link
               to={`/field/jobs/${job.id}`}
               className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-focus"
@@ -94,7 +102,6 @@ export function JobCard({ job, member, className }: JobCardProps) {
               <span className="line-clamp-2">{job.customer.displayName}</span>
             </Link>
           </h3>
-          <StatusPill kind="job" status={job.status} size="sm" />
         </div>
         <p className="line-clamp-1 text-sm text-muted">
           <span className="font-medium text-fg/90">{t(`field.type.${job.type}`)}</span>
@@ -105,6 +112,7 @@ export function JobCard({ job, member, className }: JobCardProps) {
           <AddressLink address={job.property} className="min-h-9 py-1" />
         </div>
         <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+          <StatusPill kind="job" status={job.status} size="sm" />
           {job.window ? (
             <span className="inline-flex items-center gap-1 text-caption text-subtle tabular-nums">
               <Clock aria-hidden className="size-3.5" />
@@ -115,7 +123,10 @@ export function JobCard({ job, member, className }: JobCardProps) {
           <span className="text-caption text-subtle">{job.displayNumber}</span>
         </div>
       </div>
-      <ChevronRight aria-hidden className="mt-1 size-5 shrink-0 self-center text-subtle transition-transform group-hover:translate-x-0.5" />
+      <ChevronRight
+        aria-hidden
+        className="mt-1 size-5 shrink-0 self-center text-subtle transition-transform group-hover:translate-x-0.5"
+      />
     </article>
   );
 }

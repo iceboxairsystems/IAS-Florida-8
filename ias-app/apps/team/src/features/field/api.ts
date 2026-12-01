@@ -3,7 +3,13 @@
  * Status taps (en route, start, pause, resume, complete) update the screen at
  * once and roll back if the server says no.
  */
-import { useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type {
   AttachmentDto,
   CompleteJobResultDto,
@@ -61,11 +67,17 @@ export function useJob(id: string | undefined) {
  * instantly (and are still there if the signal drops at the customer's house).
  * Returns what is loaded so far, by job id.
  */
-export function useJobDetails(jobs: readonly JobSummaryDto[] | undefined): Map<string, JobDetailDto> {
+export function useJobDetails(
+  jobs: readonly JobSummaryDto[] | undefined,
+): Map<string, JobDetailDto> {
   const results = useQueries({
     queries: (jobs ?? [])
       .filter((j) => j.status !== 'canceled')
-      .map((j) => ({ queryKey: fieldKeys.job(j.id), queryFn: () => fetchJob(j.id), staleTime: 60_000 })),
+      .map((j) => ({
+        queryKey: fieldKeys.job(j.id),
+        queryFn: () => fetchJob(j.id),
+        staleTime: 60_000,
+      })),
   });
   const map = new Map<string, JobDetailDto>();
   results.forEach((r) => {
@@ -125,7 +137,10 @@ export interface JobActionVariables {
   body?: Record<string, unknown>;
 }
 
-type Snapshot = { detail: JobDetailDto | undefined; lists: [readonly unknown[], MyJobsDto | undefined][] };
+type Snapshot = {
+  detail: JobDetailDto | undefined;
+  lists: [readonly unknown[], MyJobsDto | undefined][];
+};
 
 /** En route / start / pause / resume / complete with optimistic UI and rollback. */
 export function useJobAction(jobId: string) {
@@ -133,7 +148,10 @@ export function useJobAction(jobId: string) {
   return useMutation<JobDto | CompleteJobResultDto, Error, JobActionVariables, Snapshot>({
     mutationKey: ['field', 'job-action', jobId],
     mutationFn: ({ action, body }) =>
-      api.post<JobDto | CompleteJobResultDto>(`/team/jobs/${jobId}/${JOB_ACTION_PATH[action]}`, body ?? {}),
+      api.post<JobDto | CompleteJobResultDto>(
+        `/team/jobs/${jobId}/${JOB_ACTION_PATH[action]}`,
+        body ?? {},
+      ),
     onMutate: async ({ action }) => {
       await qc.cancelQueries({ queryKey: fieldKeys.job(jobId), exact: true });
       await qc.cancelQueries({ queryKey: fieldKeys.myJobsAll });
@@ -189,11 +207,17 @@ export function useJobAction(jobId: string) {
 export function useSaveEquipment(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: JobEquipmentInput) => api.post<EquipmentDto>(`/team/jobs/${jobId}/equipment`, input),
+    mutationFn: (input: JobEquipmentInput) =>
+      api.post<EquipmentDto>(`/team/jobs/${jobId}/equipment`, input),
     onSuccess: (saved) => {
       patchJobDetail(qc, jobId, (old) => {
         const exists = old.equipment.some((e) => e.id === saved.id);
-        return { ...old, equipment: exists ? old.equipment.map((e) => (e.id === saved.id ? saved : e)) : [...old.equipment, saved] };
+        return {
+          ...old,
+          equipment: exists
+            ? old.equipment.map((e) => (e.id === saved.id ? saved : e))
+            : [...old.equipment, saved],
+        };
       });
     },
   });
@@ -213,7 +237,12 @@ export function useSaveFinding(jobId: string) {
     onSuccess: (saved) => {
       patchJobDetail(qc, jobId, (old) => {
         const exists = old.findings.some((f) => f.id === saved.id);
-        return { ...old, findings: exists ? old.findings.map((f) => (f.id === saved.id ? saved : f)) : [...old.findings, saved] };
+        return {
+          ...old,
+          findings: exists
+            ? old.findings.map((f) => (f.id === saved.id ? saved : f))
+            : [...old.findings, saved],
+        };
       });
     },
   });
@@ -222,8 +251,13 @@ export function useSaveFinding(jobId: string) {
 export function useDeleteFinding(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (findingId: string) => api.delete<void>(`/team/jobs/${jobId}/findings/${findingId}`),
-    onSuccess: (_r, findingId) => patchJobDetail(qc, jobId, (old) => ({ ...old, findings: old.findings.filter((f) => f.id !== findingId) })),
+    mutationFn: (findingId: string) =>
+      api.delete<void>(`/team/jobs/${jobId}/findings/${findingId}`),
+    onSuccess: (_r, findingId) =>
+      patchJobDetail(qc, jobId, (old) => ({
+        ...old,
+        findings: old.findings.filter((f) => f.id !== findingId),
+      })),
   });
 }
 
@@ -240,8 +274,13 @@ export function useAddPhotosToCache(jobId: string) {
 export function useUpdatePhoto(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateAttachmentInput }) => api.patch<AttachmentDto>(`/team/attachments/${id}`, input),
-    onSuccess: (saved) => patchJobDetail(qc, jobId, (old) => ({ ...old, photos: old.photos.map((p) => (p.id === saved.id ? saved : p)) })),
+    mutationFn: ({ id, input }: { id: string; input: UpdateAttachmentInput }) =>
+      api.patch<AttachmentDto>(`/team/attachments/${id}`, input),
+    onSuccess: (saved) =>
+      patchJobDetail(qc, jobId, (old) => ({
+        ...old,
+        photos: old.photos.map((p) => (p.id === saved.id ? saved : p)),
+      })),
   });
 }
 
@@ -249,7 +288,11 @@ export function useDeletePhoto(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/team/attachments/${id}`),
-    onSuccess: (_r, id) => patchJobDetail(qc, jobId, (old) => ({ ...old, photos: old.photos.filter((p) => p.id !== id) })),
+    onSuccess: (_r, id) =>
+      patchJobDetail(qc, jobId, (old) => ({
+        ...old,
+        photos: old.photos.filter((p) => p.id !== id),
+      })),
   });
 }
 

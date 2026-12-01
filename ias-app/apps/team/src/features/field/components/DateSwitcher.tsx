@@ -41,11 +41,19 @@ export function DateSwitcher({ value, today, onChange, className }: DateSwitcher
 
   return (
     <div
-      className={cn('flex items-center gap-1 rounded-pill border border-border bg-surface-1 p-1 shadow-card', className)}
+      className={cn(
+        'flex items-center gap-1 rounded-pill border border-border bg-surface-1 p-1 shadow-card',
+        className,
+      )}
       role="group"
       aria-label={t('field.day.switcher')}
     >
-      <button type="button" className={arrow} onClick={() => onChange(addDays(value, -1))} aria-label={t('field.day.previous')}>
+      <button
+        type="button"
+        className={arrow}
+        onClick={() => onChange(addDays(value, -1))}
+        aria-label={t('field.day.previous')}
+      >
         <ChevronLeft aria-hidden className="size-6" />
       </button>
       <button
@@ -56,8 +64,12 @@ export function DateSwitcher({ value, today, onChange, className }: DateSwitcher
       >
         <CalendarDays aria-hidden className="size-4.5 shrink-0 text-primary" />
         <span className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-[0.9375rem] font-bold text-fg">{relative ?? f.date(value, 'weekday')}</span>
-          {relative ? <span className="truncate text-caption text-muted">{f.date(value, 'weekday')}</span> : null}
+          <span className="truncate text-[0.9375rem] font-bold text-fg">
+            {relative ?? f.date(value, 'weekday')}
+          </span>
+          {relative ? (
+            <span className="truncate text-caption text-muted">{f.date(value, 'weekday')}</span>
+          ) : null}
         </span>
         <input
           ref={picker}
@@ -78,7 +90,12 @@ export function DateSwitcher({ value, today, onChange, className }: DateSwitcher
           {t('field.day.today')}
         </button>
       ) : null}
-      <button type="button" className={arrow} onClick={() => onChange(addDays(value, 1))} aria-label={t('field.day.next')}>
+      <button
+        type="button"
+        className={arrow}
+        onClick={() => onChange(addDays(value, 1))}
+        aria-label={t('field.day.next')}
+      >
         <ChevronRight aria-hidden className="size-6" />
       </button>
     </div>

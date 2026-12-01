@@ -27,8 +27,11 @@ export async function uploadJobPhotos(
   if (fields.equipmentId) form.append('equipmentId', fields.equipmentId);
   if (fields.findingId) form.append('findingId', fields.findingId);
   if (fields.caption) form.append('caption', fields.caption);
-  if (fields.visibleToCustomer !== undefined) form.append('visibleToCustomer', String(fields.visibleToCustomer));
-  files.forEach((file, index) => form.append(`photo${index}`, file, file.name || `photo-${index + 1}.jpg`));
+  if (fields.visibleToCustomer !== undefined)
+    form.append('visibleToCustomer', String(fields.visibleToCustomer));
+  files.forEach((file, index) =>
+    form.append(`photo${index}`, file, file.name || `photo-${index + 1}.jpg`),
+  );
 
   return new Promise<AttachmentDto[]>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -41,7 +44,8 @@ export async function uploadJobPhotos(
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
     xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) onProgress?.(Math.min(0.99, event.loaded / event.total));
+      if (event.lengthComputable && event.total > 0)
+        onProgress?.(Math.min(0.99, event.loaded / event.total));
     };
     xhr.onload = () => {
       let data: unknown = null;
@@ -63,10 +67,14 @@ export async function uploadJobPhotos(
         err?.fields,
         err?.requestId,
       );
-      if (xhr.status === 401) window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: error }));
+      if (xhr.status === 401)
+        window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: error }));
       reject(error);
     };
-    xhr.onerror = () => reject(new ApiError(0, 'service_unavailable', 'No connection. Check your internet and try again.'));
+    xhr.onerror = () =>
+      reject(
+        new ApiError(0, 'service_unavailable', 'No connection. Check your internet and try again.'),
+      );
     xhr.ontimeout = xhr.onerror;
     xhr.onabort = () => reject(new DOMException('Upload canceled', 'AbortError'));
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });
@@ -99,7 +107,9 @@ export async function shrinkPhoto(file: File): Promise<File> {
     if (!ctx) return file;
     ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.85),
+    );
     if (!blob || blob.size >= file.size) return file;
     const name = file.name.replace(/\.(png|webp|jpe?g)$/i, '') + '.jpg';
     return new File([blob], name, { type: 'image/jpeg', lastModified: file.lastModified });

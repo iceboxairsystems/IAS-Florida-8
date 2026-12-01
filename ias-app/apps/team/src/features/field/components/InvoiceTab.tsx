@@ -7,7 +7,13 @@ import { useJobInvoices } from '../api';
 import { useFieldT } from '../i18n';
 
 /** After completion: the invoice built automatically, with "Collect payment". */
-export function InvoiceTab({ job, invoiceId: knownId }: { job: JobDetailDto; invoiceId?: string | null }) {
+export function InvoiceTab({
+  job,
+  invoiceId: knownId,
+}: {
+  job: JobDetailDto;
+  invoiceId?: string | null;
+}) {
   const t = useFieldT();
   const completed = job.status === 'completed';
   const list = useJobInvoices(job.id, completed && !knownId);
@@ -42,7 +48,13 @@ export function InvoiceTab({ job, invoiceId: knownId }: { job: JobDetailDto; inv
     );
   }
   if (!invoiceId || !invoice.data) {
-    return <EmptyState icon={<Receipt aria-hidden />} title={t('field.invoice.none')} description={t('field.invoice.noneHint')} />;
+    return (
+      <EmptyState
+        icon={<Receipt aria-hidden />}
+        title={t('field.invoice.none')}
+        description={t('field.invoice.noneHint')}
+      />
+    );
   }
   return <InvoicePanel invoice={invoice.data} onPaid={() => void invoice.refetch()} />;
 }

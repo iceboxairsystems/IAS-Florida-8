@@ -37,6 +37,7 @@ export const fieldDictionaries = defineDictionaries({
 
     'field.next.upNext': 'Up next',
     'field.next.now': 'Happening now',
+    'field.next.first': 'First job',
 
     'field.type.service_call': 'Service call',
     'field.type.maintenance': 'Maintenance',
@@ -90,6 +91,7 @@ export const fieldDictionaries = defineDictionaries({
     'field.customer.accessNotes': 'Access notes',
     'field.customer.noPhone': 'No phone number on file.',
     'field.customer.textAria': 'Send a text message to {name}',
+    'field.customer.callAria': 'Call {name}',
 
     'field.tabs.label': 'Job sections',
     'field.tabs.equipment': 'Findings',
@@ -103,11 +105,13 @@ export const fieldDictionaries = defineDictionaries({
     'field.result.repair': 'Repair',
 
     'field.equipment.none': 'No equipment on file at this address',
-    'field.equipment.noneHint': 'Add each unit you find: type, brand, model and serial from the nameplate.',
+    'field.equipment.noneHint':
+      'Add each unit you find: type, brand, model and serial from the nameplate.',
     'field.equipment.add': 'Add equipment',
     'field.equipment.addTitle': 'Add equipment',
     'field.equipment.editTitle': 'Equipment details',
-    'field.equipment.sheetHint': 'Copy what you can from the nameplate. Everything but the type is optional.',
+    'field.equipment.sheetHint':
+      'Copy what you can from the nameplate. Everything but the type is optional.',
     'field.equipment.details': 'Details',
     'field.equipment.editAria': 'Edit details of {name}',
     'field.equipment.type': 'Type',
@@ -134,6 +138,7 @@ export const fieldDictionaries = defineDictionaries({
     'field.inspection.eyebrow': 'Inspection',
     'field.inspection.notFound': "This equipment isn't at the job's address",
     'field.inspection.checklist': 'Checklist',
+    'field.inspection.notChecked': 'Not checked yet',
     'field.inspection.progress': '{checked} of {total} checked',
     'field.inspection.restOk': 'Mark the rest OK',
     'field.inspection.addNote': 'Add a note to {item}',
@@ -153,7 +158,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.inspection.visibleHint': 'Shows in their app and visit report.',
     'field.inspection.save': 'Save inspection',
     'field.inspection.saved': 'Inspection saved',
-    'field.inspection.saveFailed': "Couldn't save the inspection. Your notes are kept on this phone.",
+    'field.inspection.saveFailed':
+      "Couldn't save the inspection. Your notes are kept on this phone.",
 
     'field.photos.title': 'Job photos',
     'field.photos.hint': 'Nameplate, the unit, and anything broken or dirty.',
@@ -175,13 +181,15 @@ export const fieldDictionaries = defineDictionaries({
     'field.photos.visible': 'Customer can see this photo',
     'field.photos.delete': 'Delete photo',
     'field.photos.deleteTitle': 'Delete this photo?',
-    'field.photos.deleteBody': "It's removed from the job and the customer's app. This can't be undone.",
+    'field.photos.deleteBody':
+      "It's removed from the job and the customer's app. This can't be undone.",
     'field.photos.deleted': 'Photo deleted',
     'field.photos.deleteFailed': "Couldn't delete the photo",
     'field.photos.saveFailed': "Couldn't save the change",
 
     'field.estimate.none': 'No estimate yet',
-    'field.estimate.noneHint': 'Build options from the price list and let the customer sign right here.',
+    'field.estimate.noneHint':
+      'Build options from the price list and let the customer sign right here.',
     'field.estimate.create': 'Build estimate',
     'field.estimate.createAnother': 'New estimate',
     'field.estimate.edit': 'Edit',
@@ -192,9 +200,11 @@ export const fieldDictionaries = defineDictionaries({
     'field.estimate.signedOn': 'Signed {date}',
 
     'field.invoice.notYet': 'The invoice comes after the job',
-    'field.invoice.notYetHint': 'Complete the job and the invoice is made for you, with fees and member discounts applied.',
+    'field.invoice.notYetHint':
+      'Complete the job and the invoice is made for you, with fees and member discounts applied.',
     'field.invoice.none': 'Nothing to bill',
-    'field.invoice.noneHint': 'No charges apply to this visit (for example a member visit with no extra work).',
+    'field.invoice.noneHint':
+      'No charges apply to this visit (for example a member visit with no extra work).',
 
     'field.activity.none': 'Nothing has happened yet',
 
@@ -204,12 +214,15 @@ export const fieldDictionaries = defineDictionaries({
     'field.complete.summaryHint': 'The customer reads this on the invoice. Write it in {language}.',
     'field.complete.summaryRequired': 'Describe the work done',
     'field.complete.fromFindings': 'Fill in from findings',
-    'field.complete.uploading': '{count} photos are still uploading. Keep this screen open until they finish.',
+    'field.complete.uploading':
+      '{count} photos are still uploading. Keep this screen open until they finish.',
     'field.complete.unsigned': '{number} is not signed yet. Only signed work is billed.',
     'field.complete.nextTitle': 'When you complete it',
     'field.complete.nextInvoice': 'The invoice is created automatically.',
-    'field.complete.nextInvoiceEstimate': 'The invoice is created from the signed estimate {number}.',
-    'field.complete.nextRules': 'Diagnostic fee, after-hours fee and member discount are applied for you.',
+    'field.complete.nextInvoiceEstimate':
+      'The invoice is created from the signed estimate {number}.',
+    'field.complete.nextRules':
+      'Diagnostic fee, after-hours fee and member discount are applied for you.',
     'field.complete.nextNotify': 'The customer gets a message that the job is done.',
     'field.complete.confirm': 'Complete & create invoice',
     'field.complete.done': 'Job completed',
@@ -225,7 +238,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.common.close': 'Cerrar',
     'field.common.save': 'Guardar',
     'field.draft.restored': 'Borrador recuperado',
-    'field.draft.restoredLong': 'Guardamos lo que escribiste la última vez. Guárdalo cuando estés listo.',
+    'field.draft.restoredLong':
+      'Guardamos lo que escribiste la última vez. Guárdalo cuando estés listo.',
 
     'field.greeting.morning': 'Buenos días, {name}',
     'field.greeting.afternoon': 'Buenas tardes, {name}',
@@ -252,6 +266,7 @@ export const fieldDictionaries = defineDictionaries({
 
     'field.next.upNext': 'Siguiente',
     'field.next.now': 'En curso',
+    'field.next.first': 'Primer trabajo',
 
     'field.type.service_call': 'Visita de servicio',
     'field.type.maintenance': 'Mantenimiento',
@@ -265,10 +280,10 @@ export const fieldDictionaries = defineDictionaries({
     'field.badge.afterHours': 'Fuera de horario',
 
     'field.action.en_route': 'Voy en camino',
-    'field.action.start': 'Empezar trabajo',
+    'field.action.start': 'Empezar',
     'field.action.pause': 'Pausar',
     'field.action.resume': 'Reanudar',
-    'field.action.complete': 'Terminar trabajo',
+    'field.action.complete': 'Terminar',
     'field.action.arrivedStart': 'Ya llegué · Empezar',
     'field.action.openJob': 'Abrir trabajo',
     'field.action.directions': 'Cómo llegar',
@@ -290,7 +305,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.step.done': 'Terminado',
 
     'field.job.notFound': 'No encontramos el trabajo',
-    'field.job.notFoundHint': 'Puede que se lo hayan asignado a otra persona. Consulta con la oficina.',
+    'field.job.notFoundHint':
+      'Puede que se lo hayan asignado a otra persona. Consulta con la oficina.',
     'field.job.noWindow': 'Sin agendar',
     'field.job.canceled': 'Este trabajo se canceló',
     'field.job.description': 'Lo que dijo el cliente',
@@ -305,6 +321,7 @@ export const fieldDictionaries = defineDictionaries({
     'field.customer.accessNotes': 'Notas de acceso',
     'field.customer.noPhone': 'No hay teléfono registrado.',
     'field.customer.textAria': 'Enviar un mensaje de texto a {name}',
+    'field.customer.callAria': 'Llamar a {name}',
 
     'field.tabs.label': 'Secciones del trabajo',
     'field.tabs.equipment': 'Hallazgos',
@@ -318,7 +335,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.result.repair': 'Reparar',
 
     'field.equipment.none': 'No hay equipos registrados en esta dirección',
-    'field.equipment.noneHint': 'Agrega cada equipo que encuentres: tipo, marca, modelo y serie de la placa.',
+    'field.equipment.noneHint':
+      'Agrega cada equipo que encuentres: tipo, marca, modelo y serie de la placa.',
     'field.equipment.add': 'Agregar equipo',
     'field.equipment.addTitle': 'Agregar equipo',
     'field.equipment.editTitle': 'Datos del equipo',
@@ -349,6 +367,7 @@ export const fieldDictionaries = defineDictionaries({
     'field.inspection.eyebrow': 'Revisión',
     'field.inspection.notFound': 'Este equipo no está en la dirección del trabajo',
     'field.inspection.checklist': 'Lista de revisión',
+    'field.inspection.notChecked': 'Sin revisar',
     'field.inspection.progress': '{checked} de {total} revisados',
     'field.inspection.restOk': 'Marcar el resto bien',
     'field.inspection.addNote': 'Agregar una nota a {item}',
@@ -368,7 +387,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.inspection.visibleHint': 'Aparece en su app y en el informe de la visita.',
     'field.inspection.save': 'Guardar revisión',
     'field.inspection.saved': 'Revisión guardada',
-    'field.inspection.saveFailed': 'No se pudo guardar la revisión. Tus notas quedan guardadas en este teléfono.',
+    'field.inspection.saveFailed':
+      'No se pudo guardar la revisión. Tus notas quedan guardadas en este teléfono.',
 
     'field.photos.title': 'Fotos del trabajo',
     'field.photos.hint': 'La placa, el equipo y cualquier cosa rota o sucia.',
@@ -390,13 +410,15 @@ export const fieldDictionaries = defineDictionaries({
     'field.photos.visible': 'El cliente puede ver esta foto',
     'field.photos.delete': 'Borrar foto',
     'field.photos.deleteTitle': '¿Borrar esta foto?',
-    'field.photos.deleteBody': 'Se quita del trabajo y de la app del cliente. No se puede deshacer.',
+    'field.photos.deleteBody':
+      'Se quita del trabajo y de la app del cliente. No se puede deshacer.',
     'field.photos.deleted': 'Foto borrada',
     'field.photos.deleteFailed': 'No se pudo borrar la foto',
     'field.photos.saveFailed': 'No se pudo guardar el cambio',
 
     'field.estimate.none': 'Todavía no hay presupuesto',
-    'field.estimate.noneHint': 'Arma opciones con la lista de precios y que el cliente firme aquí mismo.',
+    'field.estimate.noneHint':
+      'Arma opciones con la lista de precios y que el cliente firme aquí mismo.',
     'field.estimate.create': 'Armar presupuesto',
     'field.estimate.createAnother': 'Nuevo presupuesto',
     'field.estimate.edit': 'Editar',
@@ -407,9 +429,11 @@ export const fieldDictionaries = defineDictionaries({
     'field.estimate.signedOn': 'Firmado {date}',
 
     'field.invoice.notYet': 'La factura llega al terminar',
-    'field.invoice.notYetHint': 'Termina el trabajo y la factura se hace sola, con cargos y descuentos de miembro aplicados.',
+    'field.invoice.notYetHint':
+      'Termina el trabajo y la factura se hace sola, con cargos y descuentos de miembro aplicados.',
     'field.invoice.none': 'No hay nada que cobrar',
-    'field.invoice.noneHint': 'Esta visita no tiene cargos (por ejemplo, una visita de miembro sin trabajo extra).',
+    'field.invoice.noneHint':
+      'Esta visita no tiene cargos (por ejemplo, una visita de miembro sin trabajo extra).',
 
     'field.activity.none': 'Todavía no ha pasado nada',
 
@@ -419,12 +443,14 @@ export const fieldDictionaries = defineDictionaries({
     'field.complete.summaryHint': 'El cliente lo lee en la factura. Escríbelo en {language}.',
     'field.complete.summaryRequired': 'Describe el trabajo realizado',
     'field.complete.fromFindings': 'Llenar con los hallazgos',
-    'field.complete.uploading': 'Todavía se están subiendo {count} fotos. Deja esta pantalla abierta hasta que terminen.',
+    'field.complete.uploading':
+      'Todavía se están subiendo {count} fotos. Deja esta pantalla abierta hasta que terminen.',
     'field.complete.unsigned': '{number} todavía no está firmado. Solo se cobra lo firmado.',
     'field.complete.nextTitle': 'Al terminar',
     'field.complete.nextInvoice': 'La factura se crea automáticamente.',
     'field.complete.nextInvoiceEstimate': 'La factura se crea con el presupuesto firmado {number}.',
-    'field.complete.nextRules': 'Se aplican solos el diagnóstico, el cargo fuera de horario y el descuento de miembro.',
+    'field.complete.nextRules':
+      'Se aplican solos el diagnóstico, el cargo fuera de horario y el descuento de miembro.',
     'field.complete.nextNotify': 'El cliente recibe un aviso de que el trabajo terminó.',
     'field.complete.confirm': 'Terminar y crear factura',
     'field.complete.done': 'Trabajo terminado',

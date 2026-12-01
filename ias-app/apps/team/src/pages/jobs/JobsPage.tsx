@@ -141,7 +141,7 @@ export function JobsPage() {
           </LinkButton>
         }
       >
-        <div className="grid gap-3">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           <Tabs value={filter} onValueChange={(v) => set('filter', v === 'open' ? '' : v)} variant="pill">
             <TabList aria-label={t('common.filters')}>
               {FILTERS.map((key) => (

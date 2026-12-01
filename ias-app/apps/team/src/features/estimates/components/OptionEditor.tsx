@@ -1,9 +1,26 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Copy, PenSquare, Star, Trash2 } from 'lucide-react';
 import type { EstimateDto, EstimateLineDto, EstimateOptionDto } from '@ias/shared';
-import { Button, Card, ConfirmDialog, EmptyState, IconButton, Input, Textarea, cn, useToast } from '@ias/ui';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  Input,
+  Textarea,
+  cn,
+  useI18n,
+  useToast,
+} from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
-import { useDeleteOption, useDuplicateOption, useRecommendOption, useReorderOptions, useUpdateOption } from '../api';
+import {
+  useDeleteOption,
+  useDuplicateOption,
+  useRecommendOption,
+  useReorderOptions,
+  useUpdateOption,
+} from '../api';
 import { useEstimatesT } from '../i18n';
 import { LineRow } from './LineRow';
 import { LineSheet } from './LineSheet';
@@ -36,15 +53,21 @@ export function OptionEditor({
   const [name, setName] = useState(option.name);
   const [description, setDescription] = useState(option.description ?? '');
   const [pricebookOpen, setPricebookOpen] = useState(false);
-  const [lineSheet, setLineSheet] = useState<{ open: boolean; line: EstimateLineDto | null }>({ open: false, line: null });
+  const [lineSheet, setLineSheet] = useState<{ open: boolean; line: EstimateLineDto | null }>({
+    open: false,
+    line: null,
+  });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const index = estimate.options.findIndex((o) => o.id === option.id);
+  // Lines read in the customer's language; the staff-facing totals follow the app language.
   const language = estimate.customer.language;
+  const { language: appLanguage } = useI18n();
 
   useEffect(() => setName(option.name), [option.id, option.name]);
   useEffect(() => setDescription(option.description ?? ''), [option.id, option.description]);
 
-  const fail = (e: Error) => toast.error(t('estimates.option.saveFailed'), errorMessage(e, t('estimates.error.generic')));
+  const fail = (e: Error) =>
+    toast.error(t('estimates.option.saveFailed'), errorMessage(e, t('estimates.error.generic')));
 
   const saveName = () => {
     const next = name.trim();
@@ -56,7 +79,8 @@ export function OptionEditor({
   };
   const saveDescription = () => {
     const next = description.trim();
-    if (next !== (option.description ?? '')) update.mutate({ optionId: option.id, description: next || null }, { onError: fail });
+    if (next !== (option.description ?? ''))
+      update.mutate({ optionId: option.id, description: next || null }, { onError: fail });
   };
   const move = (delta: number) => {
     const ids = estimate.options.map((o) => o.id);
@@ -91,8 +115,16 @@ export function OptionEditor({
               iconLeft={<Star aria-hidden className={cn(option.recommended && 'fill-current')} />}
               className="h-12 shrink-0"
             >
-              <span className="hidden sm:inline">{option.recommended ? t('estimates.option.recommended') : t('estimates.option.recommend')}</span>
-              <span className="sr-only sm:hidden">{option.recommended ? t('estimates.option.recommended') : t('estimates.option.recommend')}</span>
+              <span className="hidden sm:inline">
+                {option.recommended
+                  ? t('estimates.option.recommended')
+                  : t('estimates.option.recommend')}
+              </span>
+              <span className="sr-only sm:hidden">
+                {option.recommended
+                  ? t('estimates.option.recommended')
+                  : t('estimates.option.recommend')}
+              </span>
             </Button>
           </div>
         ) : (
@@ -123,7 +155,15 @@ export function OptionEditor({
         ) : null}
         {editable ? (
           <div className="flex flex-wrap items-center gap-1">
-            <IconButton label={t('estimates.option.moveLeft')} icon={<ArrowLeft aria-hidden />} size="sm" variant="ghost" tooltip disabled={index <= 0 || reorder.isPending} onClick={() => move(-1)} />
+            <IconButton
+              label={t('estimates.option.moveLeft')}
+              icon={<ArrowLeft aria-hidden />}
+              size="sm"
+              variant="ghost"
+              tooltip
+              disabled={index <= 0 || reorder.isPending}
+              onClick={() => move(-1)}
+            />
             <IconButton
               label={t('estimates.option.moveRight')}
               icon={<ArrowRight aria-hidden />}
@@ -142,7 +182,9 @@ export function OptionEditor({
               onClick={() =>
                 duplicate.mutate(option.id, {
                   onSuccess: (next) => {
-                    const copy = [...next.options].sort((a, b) => b.sortOrder - a.sortOrder).find((o) => !estimate.options.some((p) => p.id === o.id));
+                    const copy = [...next.options]
+                      .sort((a, b) => b.sortOrder - a.sortOrder)
+                      .find((o) => !estimate.options.some((p) => p.id === o.id));
                     if (copy) onSelect(copy.id);
                     toast.success(t('estimates.option.duplicated'));
                   },
@@ -166,37 +208,60 @@ export function OptionEditor({
         ) : null}
       </div>
 
-      <div className="px-4 sm:px-5">
-        {lines.length === 0 ? (
-          <EmptyState size="sm" title={t('estimates.option.empty')} description={editable ? t('estimates.option.emptyHint') : undefined} className="py-6" />
-        ) : (
-          <ul className="divide-y divide-border">
-            {lines.map((line) => (
-              <LineRow
-                key={line.id}
-                estimateId={estimate.id}
-                line={line}
-                editable={editable}
-                showCosts={showCosts}
-                onEdit={(l) => setLineSheet({ open: true, line: l })}
-              />
-            ))}
-          </ul>
-        )}
-        {editable ? (
-          <div className="grid grid-cols-1 gap-2 border-t border-border py-4 sm:grid-cols-2">
-            <Button variant="secondary" size="lg" iconLeft={<BookOpen aria-hidden />} onClick={() => setPricebookOpen(true)}>
-              {t('estimates.option.addFromPriceBook')}
-            </Button>
-            <Button variant="outline" size="lg" iconLeft={<PenSquare aria-hidden />} onClick={() => setLineSheet({ open: true, line: null })}>
-              {t('estimates.option.addCustom')}
-            </Button>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-2">
+        <div className="min-w-0 px-4 sm:px-5">
+          {lines.length === 0 ? (
+            <EmptyState
+              size="sm"
+              title={t('estimates.option.empty')}
+              description={editable ? t('estimates.option.emptyHint') : undefined}
+              className="py-6"
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {lines.map((line) => (
+                <LineRow
+                  key={line.id}
+                  estimateId={estimate.id}
+                  line={line}
+                  editable={editable}
+                  showCosts={showCosts}
+                  onEdit={(l) => setLineSheet({ open: true, line: l })}
+                />
+              ))}
+            </ul>
+          )}
+          {editable ? (
+            <div className="grid grid-cols-1 gap-2 border-t border-border py-4 sm:grid-cols-2">
+              <Button
+                variant="secondary"
+                size="lg"
+                iconLeft={<BookOpen aria-hidden />}
+                onClick={() => setPricebookOpen(true)}
+              >
+                {t('estimates.option.addFromPriceBook')}
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                iconLeft={<PenSquare aria-hidden />}
+                onClick={() => setLineSheet({ open: true, line: null })}
+              >
+                {t('estimates.option.addCustom')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        <div className="px-4 pb-4 sm:px-5 lg:pt-4 lg:pl-0">
+          <div className="lg:sticky lg:top-24">
+            <TotalsCard
+              pricing={option.pricing}
+              language={appLanguage}
+              showCosts={showCosts}
+              updating={updating}
+            />
           </div>
-        ) : null}
-      </div>
-
-      <div className="px-4 pb-4 sm:px-5">
-        <TotalsCard pricing={option.pricing} language={language} showCosts={showCosts} updating={updating} />
+        </div>
       </div>
 
       <PriceBookSheet

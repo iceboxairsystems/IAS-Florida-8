@@ -9,8 +9,10 @@ function currentLanguage(): Language {
   } catch {
     /* storage unavailable */
   }
-  if (typeof document !== 'undefined' && document.documentElement.lang.startsWith('es')) return 'es';
-  if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es')) return 'es';
+  if (typeof document !== 'undefined' && document.documentElement.lang.startsWith('es'))
+    return 'es';
+  if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es'))
+    return 'es';
   return 'en';
 }
 
@@ -27,6 +29,7 @@ export function liveLabel<T extends object>(
   return Object.defineProperty(item, 'label', {
     enumerable: true,
     configurable: true,
-    get: () => createTranslator(currentLanguage(), dictionaries as { en: Dictionary; es: Dictionary })(key),
+    get: () =>
+      createTranslator(currentLanguage(), dictionaries as { en: Dictionary; es: Dictionary })(key),
   }) as T & { label: string };
 }

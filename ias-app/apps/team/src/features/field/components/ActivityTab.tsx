@@ -16,9 +16,11 @@ export function ActivityTab({ jobId }: { jobId: string }) {
       </div>
     );
   }
-  if (timeline.isError) return <ErrorState onRetry={() => void timeline.refetch()} retrying={timeline.isFetching} />;
+  if (timeline.isError)
+    return <ErrorState onRetry={() => void timeline.refetch()} retrying={timeline.isFetching} />;
   const items = [...timeline.data.items].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  if (!items.length) return <EmptyState icon={<History aria-hidden />} title={t('field.activity.none')} />;
+  if (!items.length)
+    return <EmptyState icon={<History aria-hidden />} title={t('field.activity.none')} />;
   return (
     <Timeline
       highlightLatest

@@ -33,7 +33,8 @@ export function readDraft<T>(key: string, now = Date.now()): T | null {
     const raw = storage()?.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredDraft<T>> | null;
-    if (!parsed || parsed.v !== 1 || typeof parsed.savedAt !== 'number' || !('value' in parsed)) return null;
+    if (!parsed || parsed.v !== 1 || typeof parsed.savedAt !== 'number' || !('value' in parsed))
+      return null;
     if (now - parsed.savedAt > DRAFT_MAX_AGE_MS) {
       clearDraft(key);
       return null;
@@ -88,13 +89,18 @@ export function useDraft<T>(
   const [state, setState] = useState(() => {
     const stored = key ? readDraft<T>(key) : null;
     if (stored !== null) return { value: stored, restored: true };
-    return { value: typeof initial === 'function' ? (initial as () => T)() : initial, restored: false };
+    return {
+      value: typeof initial === 'function' ? (initial as () => T)() : initial,
+      restored: false,
+    };
   });
   const dirty = useRef(false);
 
   useEffect(() => {
     if (!key || !dirty.current) return;
     const id = window.setTimeout(() => {
+      // Cleared (saved) since this change was made: don't bring the draft back.
+      if (!dirty.current) return;
       if (isEmptyRef.current?.(state.value)) clearDraft(key);
       else writeDraft(key, state.value);
     }, delayMs);

@@ -184,8 +184,8 @@ export function NewJobPage() {
           </div>
         </div>
       ) : null}
-      <form onSubmit={submit} noValidate className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid min-w-0 content-start gap-6">
+      <form onSubmit={submit} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
           {/* Customer & address */}
           <Card padding="lg">
             <CardHeader title={t('jobForm.customer')} />

@@ -28,7 +28,10 @@ export function centsToInput(cents: number): string {
 export type AmountProblem = 'invalid' | 'zero' | 'over_balance';
 
 /** Checks an offline (cash/check) amount: more than zero and at most the balance. */
-export function checkOfflineAmount(input: string, balanceCents: number): { cents: number | null; problem: AmountProblem | null } {
+export function checkOfflineAmount(
+  input: string,
+  balanceCents: number,
+): { cents: number | null; problem: AmountProblem | null } {
   const cents = parseMoneyInput(input);
   if (cents === null) return { cents: null, problem: 'invalid' };
   if (cents <= 0) return { cents, problem: 'zero' };

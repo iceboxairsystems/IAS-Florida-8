@@ -18,7 +18,14 @@ export interface PhotoViewerProps {
 }
 
 /** Full-screen photo with swipe / arrows, caption, customer visibility and delete. */
-export function PhotoViewer({ jobId, photos, equipment, index, onIndexChange, editable }: PhotoViewerProps) {
+export function PhotoViewer({
+  jobId,
+  photos,
+  equipment,
+  index,
+  onIndexChange,
+  editable,
+}: PhotoViewerProps) {
   const open = index !== null && photos.length > 0;
   return (
     <Portal>
@@ -39,7 +46,14 @@ export function PhotoViewer({ jobId, photos, equipment, index, onIndexChange, ed
   );
 }
 
-function ViewerLayer({ jobId, photos, equipment, index, onIndexChange, editable }: PhotoViewerProps & { index: number }) {
+function ViewerLayer({
+  jobId,
+  photos,
+  equipment,
+  index,
+  onIndexChange,
+  editable,
+}: PhotoViewerProps & { index: number }) {
   const t = useFieldT();
   const f = useFormatters();
   const toast = useToast();
@@ -91,7 +105,10 @@ function ViewerLayer({ jobId, photos, equipment, index, onIndexChange, editable 
     if (next === (photo.caption ?? '')) return;
     update.mutate(
       { id: photo.id, input: { caption: next || null } },
-      { onError: (e) => toast.error(t('field.photos.saveFailed'), errorMessage(e, t('field.error.generic'))) },
+      {
+        onError: (e) =>
+          toast.error(t('field.photos.saveFailed'), errorMessage(e, t('field.error.generic'))),
+      },
     );
   };
 
@@ -122,7 +139,13 @@ function ViewerLayer({ jobId, photos, equipment, index, onIndexChange, editable 
       transition={{ duration: 0.18 }}
     >
       <div className="flex items-center gap-2 px-3 pt-[max(0.75rem,var(--ias-safe-top))] pb-2">
-        <button ref={closeRef} type="button" className={round} onClick={close} aria-label={t('field.common.close')}>
+        <button
+          ref={closeRef}
+          type="button"
+          className={round}
+          onClick={close}
+          aria-label={t('field.common.close')}
+        >
           <X aria-hidden className="size-6" />
         </button>
         <div className="min-w-0 flex-1 text-center">
@@ -130,11 +153,17 @@ function ViewerLayer({ jobId, photos, equipment, index, onIndexChange, editable 
             {index + 1} / {photos.length}
           </div>
           <div className="truncate text-caption text-white/70">
-            {unit ? unit.name || t(`equipment.type.${unit.type}`) : t('field.photos.general')} · {f.dateTime(photo.createdAt)}
+            {unit ? unit.name || t(`equipment.type.${unit.type}`) : t('field.photos.general')} ·{' '}
+            {f.dateTime(photo.createdAt)}
           </div>
         </div>
         {editable ? (
-          <button type="button" className={cn(round, 'text-[#fda4af]')} onClick={() => setConfirmDelete(true)} aria-label={t('field.photos.delete')}>
+          <button
+            type="button"
+            className={cn(round, 'text-[#fda4af]')}
+            onClick={() => setConfirmDelete(true)}
+            aria-label={t('field.photos.delete')}
+          >
             <Trash2 aria-hidden className="size-5.5" />
           </button>
         ) : (
@@ -142,10 +171,18 @@ function ViewerLayer({ jobId, photos, equipment, index, onIndexChange, editable 
         )}
       </div>
 
-      <div className="relative min-h-0 flex-1 touch-pan-y select-none" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+      <div
+        className="relative min-h-0 flex-1 touch-pan-y select-none"
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+      >
         {loaded !== photo.id ? (
           <div className="absolute inset-0 grid place-items-center">
-            <img src={attachmentUrl(photo, 'thumb')} alt="" className="max-h-full max-w-full scale-105 object-contain opacity-60 blur-md" />
+            <img
+              src={attachmentUrl(photo, 'thumb')}
+              alt=""
+              className="max-h-full max-w-full scale-105 object-contain opacity-60 blur-md"
+            />
             <Spinner className="absolute text-[2rem] text-white" />
           </div>
         ) : null}
@@ -154,15 +191,28 @@ function ViewerLayer({ jobId, photos, equipment, index, onIndexChange, editable 
           src={attachmentUrl(photo, 'full')}
           alt={photo.caption ?? t('field.photos.photoN', { n: index + 1 })}
           onLoad={() => setLoaded(photo.id)}
-          className={cn('absolute inset-0 m-auto max-h-full max-w-full object-contain transition-opacity duration-200', loaded === photo.id ? 'opacity-100' : 'opacity-0')}
+          className={cn(
+            'absolute inset-0 m-auto max-h-full max-w-full object-contain transition-opacity duration-200',
+            loaded === photo.id ? 'opacity-100' : 'opacity-0',
+          )}
           draggable={false}
         />
         {photos.length > 1 ? (
           <>
-            <button type="button" className={cn(round, 'absolute top-1/2 left-3 -translate-y-1/2')} onClick={() => go(-1)} aria-label={t('field.photos.previous')}>
+            <button
+              type="button"
+              className={cn(round, 'absolute top-1/2 left-3 -translate-y-1/2')}
+              onClick={() => go(-1)}
+              aria-label={t('field.photos.previous')}
+            >
               <ChevronLeft aria-hidden className="size-7" />
             </button>
-            <button type="button" className={cn(round, 'absolute top-1/2 right-3 -translate-y-1/2')} onClick={() => go(1)} aria-label={t('field.photos.next')}>
+            <button
+              type="button"
+              className={cn(round, 'absolute top-1/2 right-3 -translate-y-1/2')}
+              onClick={() => go(1)}
+              aria-label={t('field.photos.next')}
+            >
               <ChevronRight aria-hidden className="size-7" />
             </button>
           </>
@@ -173,7 +223,9 @@ function ViewerLayer({ jobId, photos, equipment, index, onIndexChange, editable 
         {editable ? (
           <>
             <label className="flex flex-col gap-1.5">
-              <span className="text-caption font-semibold text-white/75">{t('field.photos.caption')}</span>
+              <span className="text-caption font-semibold text-white/75">
+                {t('field.photos.caption')}
+              </span>
               <input
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
@@ -186,19 +238,29 @@ function ViewerLayer({ jobId, photos, equipment, index, onIndexChange, editable 
             </label>
             <div className="flex items-center justify-between gap-3 rounded-md bg-white/6 px-3.5 py-2">
               <span className="flex items-center gap-2 text-sm font-semibold">
-                {photo.visibleToCustomer ? <Eye aria-hidden className="size-4.5" /> : <EyeOff aria-hidden className="size-4.5" />}
+                {photo.visibleToCustomer ? (
+                  <Eye aria-hidden className="size-4.5" />
+                ) : (
+                  <EyeOff aria-hidden className="size-4.5" />
+                )}
                 {t('field.photos.visible')}
               </span>
               <Switch
-                  aria-label={t('field.photos.visible')}
-                  checked={photo.visibleToCustomer}
-                  onCheckedChange={(visibleToCustomer) =>
-                    update.mutate(
-                      { id: photo.id, input: { visibleToCustomer } },
-                      { onError: (e) => toast.error(t('field.photos.saveFailed'), errorMessage(e, t('field.error.generic'))) },
-                    )
-                  }
-                />
+                aria-label={t('field.photos.visible')}
+                checked={photo.visibleToCustomer}
+                onCheckedChange={(visibleToCustomer) =>
+                  update.mutate(
+                    { id: photo.id, input: { visibleToCustomer } },
+                    {
+                      onError: (e) =>
+                        toast.error(
+                          t('field.photos.saveFailed'),
+                          errorMessage(e, t('field.error.generic')),
+                        ),
+                    },
+                  )
+                }
+              />
             </div>
           </>
         ) : photo.caption ? (

@@ -1,13 +1,26 @@
-import { Building2, Home, KeyRound, Languages, MessageSquareText, NotebookPen, Snowflake } from 'lucide-react';
+import {
+  Building2,
+  Home,
+  KeyRound,
+  Languages,
+  MessageSquareText,
+  Navigation,
+  NotebookPen,
+  Phone,
+  Snowflake,
+} from 'lucide-react';
 import type { JobDetailDto } from '@ias/shared';
-import { AddressLink, Avatar, Badge, Card, PhoneLink, buttonClasses, cn } from '@ias/ui';
+import { AddressLink, Avatar, Badge, Card, cn, mapsUrl } from '@ias/ui';
 import { useFieldT } from '../i18n';
 
 /** Who and where: customer with call/text, language, membership, address with directions and access notes. */
 export function CustomerPanel({ job, className }: { job: JobDetailDto; className?: string }) {
   const t = useFieldT();
   const { customer, property, membership } = job;
-  const memberActive = membership && (membership.status === 'active' || membership.status === 'past_due');
+  const memberActive =
+    membership && (membership.status === 'active' || membership.status === 'past_due');
+  const tile =
+    'flex h-[4.25rem] flex-col items-center justify-center gap-1 rounded-lg border border-border-strong/60 bg-surface-1 px-1 text-[0.8125rem] font-bold text-fg transition-colors hover:border-primary/60 active:scale-[0.97] [&_svg]:size-5.5';
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
@@ -15,16 +28,31 @@ export function CustomerPanel({ job, className }: { job: JobDetailDto; className
         <div className="flex items-center gap-3">
           <Avatar name={customer.displayName} size="lg" colorSeed={customer.id} />
           <div className="min-w-0">
-            <div className="text-[1.0625rem] leading-snug font-bold text-fg">{customer.displayName}</div>
+            <div className="text-[1.0625rem] leading-snug font-bold text-fg">
+              {customer.displayName}
+            </div>
             <div className="flex flex-wrap gap-1.5 pt-1.5">
-              <Badge size="sm" icon={customer.type === 'commercial' ? <Building2 aria-hidden /> : <Home aria-hidden />}>
+              <Badge
+                size="sm"
+                icon={
+                  customer.type === 'commercial' ? <Building2 aria-hidden /> : <Home aria-hidden />
+                }
+              >
                 {t(`field.customer.${customer.type}`)}
               </Badge>
-              <Badge size="sm" tone={customer.language === 'es' ? 'accent' : 'neutral'} icon={<Languages aria-hidden />}>
+              <Badge
+                size="sm"
+                tone={customer.language === 'es' ? 'accent' : 'neutral'}
+                icon={<Languages aria-hidden />}
+              >
                 {t(`field.customer.speaks.${customer.language}`)}
               </Badge>
               {memberActive ? (
-                <Badge size="sm" tone={membership.plan === 'glacier' ? 'warning' : 'primary'} icon={<Snowflake aria-hidden />}>
+                <Badge
+                  size="sm"
+                  tone={membership.plan === 'glacier' ? 'warning' : 'primary'}
+                  icon={<Snowflake aria-hidden />}
+                >
                   {t(`membership.${membership.plan}`)}
                   {membership.status === 'past_due' ? ` · ${t('status.membership.past_due')}` : ''}
                 </Badge>
@@ -33,15 +61,25 @@ export function CustomerPanel({ job, className }: { job: JobDetailDto; className
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-4 flex items-start justify-between gap-3 border-t border-border pt-4">
+          <AddressLink address={property} multiline className="text-[0.9375rem]" />
+          {property.label ? <Badge size="sm">{property.label}</Badge> : null}
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2">
           {customer.phone ? (
             <>
-              <PhoneLink phone={customer.phone} variant="button" buttonVariant="secondary" className="h-12">
+              <a
+                href={`tel:${customer.phone}`}
+                className={tile}
+                aria-label={t('field.customer.callAria', { name: customer.displayName })}
+              >
+                <Phone aria-hidden />
                 {t('field.action.call')}
-              </PhoneLink>
+              </a>
               <a
                 href={`sms:${customer.phone}`}
-                className={buttonClasses({ variant: 'outline', className: 'h-12' })}
+                className={tile}
                 aria-label={t('field.customer.textAria', { name: customer.displayName })}
               >
                 <MessageSquareText aria-hidden />
@@ -49,18 +87,19 @@ export function CustomerPanel({ job, className }: { job: JobDetailDto; className
               </a>
             </>
           ) : (
-            <p className="col-span-2 text-sm text-subtle">{t('field.customer.noPhone')}</p>
+            <p className="col-span-2 self-center text-sm text-subtle">
+              {t('field.customer.noPhone')}
+            </p>
           )}
-        </div>
-
-        <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
-          <div className="flex items-start justify-between gap-3">
-            <AddressLink address={property} multiline className="text-[0.9375rem]" />
-            {property.label ? <Badge size="sm">{property.label}</Badge> : null}
-          </div>
-          <AddressLink address={property} directions variant="button" buttonVariant="outline" className="h-12 w-full">
+          <a
+            href={mapsUrl(property, 'auto', true)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(tile, 'border-primary/35 bg-primary/12 text-primary')}
+          >
+            <Navigation aria-hidden />
             {t('field.action.directions')}
-          </AddressLink>
+          </a>
         </div>
       </Card>
 

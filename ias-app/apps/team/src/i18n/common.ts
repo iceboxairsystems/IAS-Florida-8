@@ -84,6 +84,7 @@ export const common = defineDictionaries({
     'common.export': 'Export',
     'common.reset': 'Reset',
     'common.selected': 'Selected',
+    'common.ownerOnly': 'Owner only',
     'common.offline': "You're offline. Changes will fail until the connection is back.",
 
     'role.owner': 'Owner',
@@ -196,6 +197,7 @@ export const common = defineDictionaries({
     'common.export': 'Exportar',
     'common.reset': 'Restablecer',
     'common.selected': 'Seleccionado',
+    'common.ownerOnly': 'Solo el dueño',
     'common.offline': 'Estás sin conexión. Los cambios fallarán hasta que vuelva la conexión.',
 
     'role.owner': 'Dueño',

@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { InvoiceDto, OfflinePaymentInput, PaymentIntentResponse, TeamPaymentDto } from '@ias/shared';
+import type {
+  InvoiceDto,
+  OfflinePaymentInput,
+  PaymentIntentResponse,
+  TeamPaymentDto,
+} from '@ias/shared';
 import { api } from '../../lib/api';
 
 export const invoiceKeys = {
@@ -33,6 +38,7 @@ export function useRefreshAfterPayment() {
 
 export function useRecordOfflinePayment(invoiceId: string) {
   return useMutation({
-    mutationFn: (input: OfflinePaymentInput) => api.post<TeamPaymentDto>(`/team/invoices/${invoiceId}/payments/offline`, input),
+    mutationFn: (input: OfflinePaymentInput) =>
+      api.post<TeamPaymentDto>(`/team/invoices/${invoiceId}/payments/offline`, input),
   });
 }

@@ -10,7 +10,12 @@ import {
   type JobEquipmentInput,
 } from '@ias/shared';
 import { Button, Input, Select, Sheet, Textarea, useToast } from '@ias/ui';
-import { apiFieldErrors, errorMessage, zodFieldErrors, type FieldErrors } from '../../../lib/errors';
+import {
+  apiFieldErrors,
+  errorMessage,
+  zodFieldErrors,
+  type FieldErrors,
+} from '../../../lib/errors';
 import { useSaveEquipment } from '../api';
 import { useFieldT } from '../i18n';
 
@@ -88,12 +93,15 @@ export function EquipmentSheet({
     }
   }, [open, equipment]);
 
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     const values = equipmentPayload(form);
-    const parsed = equipment ? equipmentUpdateSchema.safeParse(values) : equipmentCreateSchema.safeParse(values);
+    const parsed = equipment
+      ? equipmentUpdateSchema.safeParse(values)
+      : equipmentCreateSchema.safeParse(values);
     if (!parsed.success) {
       setErrors(zodFieldErrors(parsed.error));
       return;
@@ -122,20 +130,32 @@ export function EquipmentSheet({
           <Button variant="ghost" onClick={onClose}>
             {t('field.common.cancel')}
           </Button>
-          <Button size="lg" onClick={() => submit()} loading={save.isPending} iconLeft={<Save aria-hidden />}>
+          <Button
+            size="lg"
+            onClick={() => submit()}
+            loading={save.isPending}
+            iconLeft={<Save aria-hidden />}
+          >
             {equipment ? t('field.common.save') : t('field.equipment.add')}
           </Button>
         </>
       }
     >
-      <form onSubmit={submit} className="grid grid-cols-1 gap-4 pb-2 sm:grid-cols-2" noValidate>
+      <form
+        onSubmit={submit}
+        className="grid grid-cols-2 gap-x-3 gap-y-4 pb-2 sm:gap-x-4"
+        noValidate
+      >
         <Select
           label={t('field.equipment.type')}
           value={form.type}
           onChange={(e) => set('type', e.target.value as EquipmentType)}
-          options={EQUIPMENT_TYPES.map((type) => ({ value: type, label: t(`equipment.type.${type}`) }))}
+          options={EQUIPMENT_TYPES.map((type) => ({
+            value: type,
+            label: t(`equipment.type.${type}`),
+          }))}
           error={errors.type}
-          wrapperClassName="sm:col-span-2"
+          wrapperClassName="col-span-2"
         />
         <Input
           label={t('field.equipment.name')}
@@ -144,11 +164,31 @@ export function EquipmentSheet({
           onChange={(e) => set('name', e.target.value)}
           error={errors.name}
           optional
-          wrapperClassName="sm:col-span-2"
+          wrapperClassName="col-span-2"
         />
-        <Input label={t('equipment.brand')} value={form.brand} onChange={(e) => set('brand', e.target.value)} error={errors.brand} optional />
-        <Input label={t('equipment.model')} value={form.model} onChange={(e) => set('model', e.target.value)} error={errors.model} optional autoCapitalize="characters" />
-        <Input label={t('equipment.serial')} value={form.serial} onChange={(e) => set('serial', e.target.value)} error={errors.serial} optional autoCapitalize="characters" />
+        <Input
+          label={t('equipment.brand')}
+          value={form.brand}
+          onChange={(e) => set('brand', e.target.value)}
+          error={errors.brand}
+          optional
+        />
+        <Input
+          label={t('equipment.model')}
+          value={form.model}
+          onChange={(e) => set('model', e.target.value)}
+          error={errors.model}
+          optional
+          autoCapitalize="characters"
+        />
+        <Input
+          label={t('equipment.serial')}
+          value={form.serial}
+          onChange={(e) => set('serial', e.target.value)}
+          error={errors.serial}
+          optional
+          autoCapitalize="characters"
+        />
         <Input
           label={t('equipment.tonnage')}
           inputMode="decimal"
@@ -162,12 +202,37 @@ export function EquipmentSheet({
           label={t('equipment.refrigerant')}
           value={form.refrigerant}
           onChange={(e) => set('refrigerant', e.target.value)}
-          options={[{ value: '', label: '—' }, ...REFRIGERANTS.map((r) => ({ value: r, label: r === 'unknown' ? t('equipment.unknown') : r === 'other' ? t('field.equipment.other') : r }))]}
+          options={[
+            { value: '', label: '—' },
+            ...REFRIGERANTS.map((r) => ({
+              value: r,
+              label:
+                r === 'unknown'
+                  ? t('equipment.unknown')
+                  : r === 'other'
+                    ? t('field.equipment.other')
+                    : r,
+            })),
+          ]}
           error={errors.refrigerant}
           optional
         />
-        <Input label={t('equipment.filter')} placeholder="20x25x1" value={form.filterSize} onChange={(e) => set('filterSize', e.target.value)} error={errors.filterSize} optional />
-        <Input label={t('equipment.installed')} type="date" value={form.installDate} onChange={(e) => set('installDate', e.target.value)} error={errors.installDate} optional />
+        <Input
+          label={t('equipment.filter')}
+          placeholder="20x25x1"
+          value={form.filterSize}
+          onChange={(e) => set('filterSize', e.target.value)}
+          error={errors.filterSize}
+          optional
+        />
+        <Input
+          label={t('equipment.installed')}
+          type="date"
+          value={form.installDate}
+          onChange={(e) => set('installDate', e.target.value)}
+          error={errors.installDate}
+          optional
+        />
         <Input
           label={t('equipment.location')}
           placeholder={t('field.equipment.locationPlaceholder')}
@@ -175,7 +240,7 @@ export function EquipmentSheet({
           onChange={(e) => set('location', e.target.value)}
           error={errors.location}
           optional
-          wrapperClassName="sm:col-span-2"
+          wrapperClassName="col-span-2"
         />
         <Textarea
           label={t('field.equipment.notes')}
@@ -186,7 +251,7 @@ export function EquipmentSheet({
           optional
           rows={2}
           autoGrow
-          wrapperClassName="sm:col-span-2"
+          wrapperClassName="col-span-2"
         />
         <button type="submit" hidden />
       </form>

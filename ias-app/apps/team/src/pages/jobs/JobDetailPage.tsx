@@ -89,7 +89,7 @@ export function JobDetailPage() {
     return (
       <>
         <PageHeader back={back} title={<Skeleton className="h-9 w-80 max-w-full" />} eyebrow={<Skeleton className="h-3 w-24" />} />
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <Skeleton className="h-96 rounded-xl" />
           <Skeleton className="h-72 rounded-xl" />
         </div>
@@ -166,7 +166,7 @@ function JobView({ job, back }: { job: JobDetailDto; back: ReturnType<typeof use
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           <Tabs value={tab} onValueChange={setTab}>
             <TabList aria-label={t('job.details')} className="mb-5">
@@ -238,7 +238,7 @@ function JobView({ job, back }: { job: JobDetailDto; back: ReturnType<typeof use
             </TabPanel>
           </Tabs>
         </div>
-        <aside className="grid content-start gap-6">
+        <aside className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
           <CustomerCard job={job} />
           <CrewCard job={job} />
           <AfterHoursCard job={job} onChange={canSchedule && open ? () => setDialog('afterHours') : undefined} />

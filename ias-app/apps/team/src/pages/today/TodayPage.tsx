@@ -152,7 +152,7 @@ function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
               value={f.money(owner.collectedTodayCents)}
               icon={Wallet}
               iconTone="mint"
-              hint={t('today.kpi.ownerOnly')}
+              hint={t('common.ownerOnly')}
               onClick={() => navigate('/reports')}
             />
             <StatCard
@@ -160,16 +160,16 @@ function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
               value={f.money(owner.collectedThisMonthCents)}
               icon={PiggyBank}
               iconTone="indigo"
-              hint={t('today.kpi.ownerOnly')}
+              hint={t('common.ownerOnly')}
               onClick={() => navigate('/reports')}
             />
           </>
         ) : null}
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <TodayJobs data={data} />
-        <aside className="grid content-start gap-6 md:grid-cols-2 xl:grid-cols-1">
+        <aside className="grid grid-cols-[minmax(0,1fr)] content-start gap-6 md:grid-cols-2 xl:grid-cols-1">
           <AttentionCard data={data} />
           <RequestsCard data={data} />
           <RegistrationsCard data={data} />

@@ -14,7 +14,8 @@ export function InvoicePanel({ invoice, onPaid }: { invoice: InvoiceDto; onPaid?
   const f = useFormatters();
   const { language } = useI18n();
   const [collecting, setCollecting] = useState(false);
-  const payable = invoice.balanceCents > 0 && (invoice.status === 'open' || invoice.status === 'partially_paid');
+  const payable =
+    invoice.balanceCents > 0 && (invoice.status === 'open' || invoice.status === 'partially_paid');
   const notes = invoice.appliedRules.filter((r) => !ROW_RULES.includes(r.code));
 
   return (
@@ -23,10 +24,16 @@ export function InvoicePanel({ invoice, onPaid }: { invoice: InvoiceDto; onPaid?
         <div className="min-w-0">
           <div className="eyebrow text-subtle">{invoice.numberLabel}</div>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-heading leading-tight">{invoice.customer.displayName}</h3>
+            <h3 className="font-display text-heading leading-tight">
+              {invoice.customer.displayName}
+            </h3>
             <StatusPill kind="invoice" status={invoice.status} />
           </div>
-          {invoice.issuedAt ? <p className="mt-0.5 text-sm text-muted">{t('payments.invoice.issued', { date: f.date(invoice.issuedAt, 'medium') })}</p> : null}
+          {invoice.issuedAt ? (
+            <p className="mt-0.5 text-sm text-muted">
+              {t('payments.invoice.issued', { date: f.date(invoice.issuedAt, 'medium') })}
+            </p>
+          ) : null}
         </div>
         <a
           href={api.url(`/team/invoices/${invoice.id}/pdf`, { lang: invoice.customer.language })}
@@ -44,7 +51,9 @@ export function InvoicePanel({ invoice, onPaid }: { invoice: InvoiceDto; onPaid?
           <li key={line.id} className="flex items-baseline justify-between gap-4 py-3">
             <div className="min-w-0">
               <div className={cn('text-[0.9375rem] text-fg', line.automatic && 'text-muted')}>
-                {line.automatic ? (AUTOMATIC_LINE_LABELS[line.kind]?.[language] ?? line.description) : line.description}
+                {line.automatic
+                  ? (AUTOMATIC_LINE_LABELS[line.kind]?.[language] ?? line.description)
+                  : line.description}
               </div>
               {!line.automatic && line.quantity !== 1 ? (
                 <div className="text-caption text-subtle tabular-nums">
@@ -107,24 +116,38 @@ export function InvoicePanel({ invoice, onPaid }: { invoice: InvoiceDto; onPaid?
         )}
       >
         <div>
-          <div className="eyebrow text-subtle">{payable ? t('payments.invoice.balance') : t('payments.invoice.paidInFull')}</div>
+          <div className="eyebrow text-subtle">
+            {payable ? t('payments.invoice.balance') : t('payments.invoice.paidInFull')}
+          </div>
           {payable ? (
             <MoneyText cents={invoice.balanceCents} size="display" />
           ) : (
             <div className="mt-1 flex items-center gap-2 text-lg font-bold text-success">
               <CircleCheckBig aria-hidden className="size-5" />
-              {invoice.paidAt ? t('payments.invoice.paidOn', { date: f.date(invoice.paidAt, 'medium') }) : t('status.invoice.paid')}
+              {invoice.paidAt
+                ? t('payments.invoice.paidOn', { date: f.date(invoice.paidAt, 'medium') })
+                : t('status.invoice.paid')}
             </div>
           )}
         </div>
         {payable ? (
-          <Button size="lg" onClick={() => setCollecting(true)} iconLeft={<CreditCard aria-hidden />} className="h-14 sm:min-w-56">
+          <Button
+            size="lg"
+            onClick={() => setCollecting(true)}
+            iconLeft={<CreditCard aria-hidden />}
+            className="h-14 sm:min-w-56"
+          >
             {t('payments.collect.cta')}
           </Button>
         ) : null}
       </div>
 
-      <CollectPaymentDialog invoiceId={invoice.id} open={collecting} onClose={() => setCollecting(false)} onPaid={onPaid} />
+      <CollectPaymentDialog
+        invoiceId={invoice.id}
+        open={collecting}
+        onClose={() => setCollecting(false)}
+        onPaid={onPaid}
+      />
     </Card>
   );
 }

@@ -54,7 +54,10 @@ export function LineRow({
           },
           onError: (e) => {
             setQty(line.quantity);
-            toast.error(t('estimates.line.saveFailed'), errorMessage(e, t('estimates.error.generic')));
+            toast.error(
+              t('estimates.line.saveFailed'),
+              errorMessage(e, t('estimates.error.generic')),
+            );
           },
         },
       );
@@ -65,7 +68,12 @@ export function LineRow({
   const amount = lineAmountCents(qty, line.unitPriceCents) * (isDiscount ? -1 : 1);
 
   return (
-    <li className={cn('flex flex-col gap-2.5 py-3.5 transition-opacity', remove.isPending && 'opacity-40')}>
+    <li
+      className={cn(
+        'flex flex-col gap-2.5 py-3.5 transition-opacity',
+        remove.isPending && 'opacity-40',
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
@@ -75,21 +83,33 @@ export function LineRow({
         >
           <span className="text-[0.9375rem] leading-snug font-semibold text-fg group-enabled:group-hover:text-primary">
             {line.description}
-            {editable ? <Pencil aria-hidden className="ml-1.5 inline size-3.5 text-subtle opacity-70" /> : null}
+            {editable ? (
+              <Pencil aria-hidden className="ml-1.5 inline size-3.5 text-subtle opacity-70" />
+            ) : null}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-1.5">
             <Badge size="sm" tone={isDiscount ? 'success' : 'neutral'}>
               {t(`estimates.kind.${line.kind}`)}
             </Badge>
-            {line.taxable ? <span className="text-caption text-subtle">{t('estimates.line.taxable')}</span> : null}
-            {line.memberDiscountEligible && !isDiscount ? <span className="text-caption text-subtle">· {t('estimates.line.memberEligible')}</span> : null}
+            {line.taxable ? (
+              <span className="text-caption text-subtle">{t('estimates.line.taxable')}</span>
+            ) : null}
+            {line.memberDiscountEligible && !isDiscount ? (
+              <span className="text-caption text-subtle">
+                · {t('estimates.line.memberEligible')}
+              </span>
+            ) : null}
           </span>
         </button>
         <MoneyText cents={amount} strong className="shrink-0 pt-0.5" />
       </div>
       <div className="flex items-center justify-between gap-3">
         {editable ? (
-          <QuantityStepper value={qty} onChange={changeQty} label={t('estimates.line.quantityOf', { item: line.description })} />
+          <QuantityStepper
+            value={qty}
+            onChange={changeQty}
+            label={t('estimates.line.quantityOf', { item: line.description })}
+          />
         ) : (
           <span className="text-sm text-muted tabular-nums">
             {f.number(qty)} × {f.money(line.unitPriceCents)}
@@ -113,7 +133,11 @@ export function LineRow({
               loading={remove.isPending}
               onClick={() =>
                 remove.mutate(line.id, {
-                  onError: (e) => toast.error(t('estimates.line.removeFailed'), errorMessage(e, t('estimates.error.generic'))),
+                  onError: (e) =>
+                    toast.error(
+                      t('estimates.line.removeFailed'),
+                      errorMessage(e, t('estimates.error.generic')),
+                    ),
                 })
               }
             />

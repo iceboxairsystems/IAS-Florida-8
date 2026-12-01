@@ -15,7 +15,13 @@ import type { JobStatus } from '@ias/shared';
 
 export type JobAction = 'en_route' | 'start' | 'pause' | 'resume' | 'complete';
 
-export const JOB_ACTIONS: readonly JobAction[] = ['en_route', 'start', 'pause', 'resume', 'complete'];
+export const JOB_ACTIONS: readonly JobAction[] = [
+  'en_route',
+  'start',
+  'pause',
+  'resume',
+  'complete',
+];
 
 /** API path segment for each action: POST /team/jobs/:id/<segment>. */
 export const JOB_ACTION_PATH: Record<JobAction, string> = {
@@ -109,7 +115,10 @@ export function applyAction(
   job: JobStateLike,
   action: JobAction,
   now: Date = new Date(),
-): Pick<JobStateLike, 'status' | 'pausedAt' | 'paused' | 'enRouteAt' | 'startedAt' | 'completedAt'> {
+): Pick<
+  JobStateLike,
+  'status' | 'pausedAt' | 'paused' | 'enRouteAt' | 'startedAt' | 'completedAt'
+> {
   if (!canPerform(job, action)) {
     throw new Error(`Can't ${action} a job that is ${isPaused(job) ? 'paused' : job.status}`);
   }
@@ -151,12 +160,17 @@ export function jobSortRank(job: JobStateLike): number {
 }
 
 /** The job the technician should focus on now: in progress, else on the way, else the next scheduled. */
-export function pickNextJob<T extends JobStateLike & { window: { start: string } | null }>(jobs: readonly T[]): T | null {
+export function pickNextJob<T extends JobStateLike & { window: { start: string } | null }>(
+  jobs: readonly T[],
+): T | null {
   const open = jobs.filter((j) => jobSortRank(j) <= 2);
   if (!open.length) return null;
   return [...open].sort((a, b) => {
     const rank = jobSortRank(a) - jobSortRank(b);
     if (rank) return rank;
-    return (a.window ? Date.parse(a.window.start) : Infinity) - (b.window ? Date.parse(b.window.start) : Infinity);
+    return (
+      (a.window ? Date.parse(a.window.start) : Infinity) -
+      (b.window ? Date.parse(b.window.start) : Infinity)
+    );
   })[0]!;
 }

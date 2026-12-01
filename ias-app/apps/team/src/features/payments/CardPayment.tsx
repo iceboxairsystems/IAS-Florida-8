@@ -4,7 +4,9 @@
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
-import { loadStripe, type Appearance, type Stripe } from '@stripe/stripe-js';
+// /pure: Stripe.js is only downloaded when loadStripe() runs (after the API returned a key).
+import { loadStripe } from '@stripe/stripe-js/pure';
+import type { Appearance, Stripe } from '@stripe/stripe-js';
 import { CreditCard, Lock, WifiOff } from 'lucide-react';
 import { Button, Skeleton, useFormatters, useTheme } from '@ias/ui';
 import { ApiError } from '../../lib/api';
@@ -20,6 +22,25 @@ function stripeFor(key: string): Promise<Stripe | null> {
       return null;
     });
     stripeByKey.set(key, promise);
+  }
+  return promise;
+}
+
+/**
+ * One payment intent per invoice and attempt, even when React mounts the
+ * effect twice (StrictMode) or the person flips between Card and Cash.
+ */
+const intents = new Map<string, ReturnType<typeof createPaymentIntent>>();
+function intentFor(invoiceId: string, attempt: number) {
+  const key = `${invoiceId}:${attempt}`;
+  let promise = intents.get(key);
+  if (!promise) {
+    promise = createPaymentIntent(invoiceId);
+    intents.set(key, promise);
+    // A fresh intent next time the dialog opens (the balance may have changed).
+    promise
+      .finally(() => window.setTimeout(() => intents.delete(key), 30_000))
+      .catch(() => undefined);
   }
   return promise;
 }
@@ -73,21 +94,29 @@ export default function CardPayment({ invoiceId, onSuccess, onUnavailable }: Car
     setState({ phase: 'loading' });
     (async () => {
       try {
-        const intent = await createPaymentIntent(invoiceId);
+        const intent = await intentFor(invoiceId, attempt);
         const stripe = await stripeFor(intent.publishableKey);
         if (!alive) return;
         if (!stripe) {
           setState({ phase: 'error', message: t('payments.card.loadFailed') });
           return;
         }
-        setState({ phase: 'ready', stripe, clientSecret: intent.clientSecret, amountCents: intent.amountCents });
+        setState({
+          phase: 'ready',
+          stripe,
+          clientSecret: intent.clientSecret,
+          amountCents: intent.amountCents,
+        });
       } catch (error) {
         if (!alive) return;
         if (error instanceof ApiError && error.status === 503) {
           setState({ phase: 'unavailable' });
           return;
         }
-        setState({ phase: 'error', message: error instanceof ApiError ? error.message : t('payments.card.loadFailed') });
+        setState({
+          phase: 'error',
+          message: error instanceof ApiError ? error.message : t('payments.card.loadFailed'),
+        });
       }
     })();
     return () => {
@@ -97,7 +126,11 @@ export default function CardPayment({ invoiceId, onSuccess, onUnavailable }: Car
 
   if (state.phase === 'loading') {
     return (
-      <div className="flex flex-col gap-3" aria-busy="true" aria-label={t('payments.card.preparing')}>
+      <div
+        className="flex flex-col gap-3"
+        aria-busy="true"
+        aria-label={t('payments.card.preparing')}
+      >
         <Skeleton className="h-12 rounded-md" />
         <div className="grid grid-cols-2 gap-3">
           <Skeleton className="h-12 rounded-md" />
@@ -125,7 +158,10 @@ export default function CardPayment({ invoiceId, onSuccess, onUnavailable }: Car
   }
   if (state.phase === 'error') {
     return (
-      <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-5 py-6 text-center">
+      <div
+        role="alert"
+        className="flex flex-col items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-5 py-6 text-center"
+      >
         <span className="grid size-12 place-items-center rounded-full bg-danger/15 text-danger">
           <WifiOff aria-hidden className="size-6" />
         </span>
@@ -148,7 +184,13 @@ export default function CardPayment({ invoiceId, onSuccess, onUnavailable }: Car
   );
 }
 
-function CheckoutForm({ amountCents, onSuccess }: { amountCents: number; onSuccess: (outcome: CardOutcome) => void }) {
+function CheckoutForm({
+  amountCents,
+  onSuccess,
+}: {
+  amountCents: number;
+  onSuccess: (outcome: CardOutcome) => void;
+}) {
   const t = usePaymentsT();
   const f = useFormatters();
   const stripe = useStripe();
@@ -192,11 +234,22 @@ function CheckoutForm({ amountCents, onSuccess }: { amountCents: number; onSucce
         />
       </div>
       {error ? (
-        <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm font-semibold text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm font-semibold text-danger"
+        >
           {error}
         </p>
       ) : null}
-      <Button type="submit" size="lg" fullWidth loading={busy} disabled={!stripe || !ready} iconLeft={<Lock aria-hidden />} className="h-14">
+      <Button
+        type="submit"
+        size="lg"
+        fullWidth
+        loading={busy}
+        disabled={!stripe || !ready}
+        iconLeft={<Lock aria-hidden />}
+        className="h-14"
+      >
         {t('payments.card.charge', { amount: f.money(amountCents) })}
       </Button>
       <p className="text-center text-caption text-subtle">{t('payments.card.secure')}</p>

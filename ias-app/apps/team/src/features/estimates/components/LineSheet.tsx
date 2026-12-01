@@ -52,7 +52,8 @@ export function LineSheet({
   const update = useUpdateLine(estimateId);
   const [form, setForm] = useState<Form>(() => toForm(line));
   const [errors, setErrors] = useState<FieldErrors>({});
-  const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const set = <K extends keyof Form>(key: K, value: Form[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
 
   useEffect(() => {
     if (open) {
@@ -101,13 +102,20 @@ export function LineSheet({
       open={open}
       onClose={onClose}
       title={line ? t('estimates.line.editTitle') : t('estimates.line.customTitle')}
-      description={line?.priceBookItemId ? t('estimates.line.fromPriceBook') : t('estimates.line.customHint')}
+      description={
+        line?.priceBookItemId ? t('estimates.line.fromPriceBook') : t('estimates.line.customHint')
+      }
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
             {t('estimates.common.cancel')}
           </Button>
-          <Button size="lg" onClick={submit} loading={add.isPending || update.isPending} iconLeft={<Save aria-hidden />}>
+          <Button
+            size="lg"
+            onClick={submit}
+            loading={add.isPending || update.isPending}
+            iconLeft={<Save aria-hidden />}
+          >
             {line ? t('estimates.common.save') : t('estimates.line.addLine')}
           </Button>
         </>
@@ -139,7 +147,11 @@ export function LineSheet({
           error={errors.quantity}
         />
         <Input
-          label={form.kind === 'discount' ? t('estimates.line.discountAmount') : t('estimates.line.unitPrice')}
+          label={
+            form.kind === 'discount'
+              ? t('estimates.line.discountAmount')
+              : t('estimates.line.unitPrice')
+          }
           inputMode="decimal"
           leading={<span className="font-semibold text-subtle">$</span>}
           value={form.price}
@@ -160,7 +172,12 @@ export function LineSheet({
           />
         ) : null}
         <div className="col-span-2 flex flex-col divide-y divide-border rounded-xl border border-border px-4">
-          <Switch label={t('estimates.line.taxable')} description={t('estimates.line.taxableHint')} checked={form.taxable} onCheckedChange={(v) => set('taxable', v)} />
+          <Switch
+            label={t('estimates.line.taxable')}
+            description={t('estimates.line.taxableHint')}
+            checked={form.taxable}
+            onCheckedChange={(v) => set('taxable', v)}
+          />
           {form.kind !== 'discount' ? (
             <Switch
               label={t('estimates.line.memberEligible')}

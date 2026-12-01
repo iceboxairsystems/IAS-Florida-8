@@ -32,7 +32,14 @@ export interface InspectionForm {
 export const DEFAULT_KEYS = DEFAULT_MAINTENANCE_CHECKLIST.map((c) => c.key);
 
 export function emptyInspection(): InspectionForm {
-  return { checklist: {}, extraItems: [], readings: {}, overall: 'auto', notes: '', visibleToCustomer: true };
+  return {
+    checklist: {},
+    extraItems: [],
+    readings: {},
+    overall: 'auto',
+    notes: '',
+    visibleToCustomer: true,
+  };
 }
 
 export function inspectionFromFinding(finding: FindingDto | undefined): InspectionForm {
@@ -96,11 +103,20 @@ export function readingsPayload(readings: Record<string, string>): Record<string
   return out;
 }
 
-export function inspectionPayload(form: InspectionForm, equipmentId: string | null): CreateFindingInput {
+export function inspectionPayload(
+  form: InspectionForm,
+  equipmentId: string | null,
+): CreateFindingInput {
   const checklist = itemOrder(form)
     .map((item) => ({ item, entry: form.checklist[item] }))
-    .filter((x): x is { item: string; entry: ChecklistEntry & { result: FindingResult } } => Boolean(x.entry?.result))
-    .map(({ item, entry }) => ({ item, result: entry.result, note: entry.note?.trim() || undefined }));
+    .filter((x): x is { item: string; entry: ChecklistEntry & { result: FindingResult } } =>
+      Boolean(x.entry?.result),
+    )
+    .map(({ item, entry }) => ({
+      item,
+      result: entry.result,
+      note: entry.note?.trim() || undefined,
+    }));
   return {
     equipmentId,
     checklist,

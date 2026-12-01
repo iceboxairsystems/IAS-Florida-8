@@ -25,7 +25,8 @@ export const paymentsDictionaries = defineDictionaries({
     'payments.card.notCompleted': "The payment wasn't completed. Try again.",
     'payments.card.loadFailed': "The card form couldn't load. Check the connection and try again.",
     'payments.card.unavailableTitle': "Card payments aren't set up yet",
-    'payments.card.unavailableBody': 'The office still has to connect Stripe. You can record cash or a check now, or the customer can pay later from their app.',
+    'payments.card.unavailableBody':
+      'The office still has to connect Stripe. You can record cash or a check now, or the customer can pay later from their app.',
     'payments.card.useCash': 'Record cash or check',
 
     'payments.offline.cashAmount': 'Cash received',
@@ -77,12 +78,15 @@ export const paymentsDictionaries = defineDictionaries({
 
     'payments.card.preparing': 'Preparando el formulario de tarjeta',
     'payments.card.charge': 'Cobrar {amount}',
-    'payments.card.secure': 'Pago seguro con Stripe. El número de la tarjeta nunca pasa por nuestros servidores.',
+    'payments.card.secure':
+      'Pago seguro con Stripe. El número de la tarjeta nunca pasa por nuestros servidores.',
     'payments.card.declined': 'El pago no se aprobó. Prueba con otra tarjeta.',
     'payments.card.notCompleted': 'El pago no se completó. Inténtalo de nuevo.',
-    'payments.card.loadFailed': 'No se pudo cargar el formulario de tarjeta. Revisa la conexión e inténtalo de nuevo.',
+    'payments.card.loadFailed':
+      'No se pudo cargar el formulario de tarjeta. Revisa la conexión e inténtalo de nuevo.',
     'payments.card.unavailableTitle': 'Los pagos con tarjeta aún no están activados',
-    'payments.card.unavailableBody': 'La oficina todavía tiene que conectar Stripe. Puedes registrar efectivo o cheque ahora, o el cliente puede pagar después desde su app.',
+    'payments.card.unavailableBody':
+      'La oficina todavía tiene que conectar Stripe. Puedes registrar efectivo o cheque ahora, o el cliente puede pagar después desde su app.',
     'payments.card.useCash': 'Registrar efectivo o cheque',
 
     'payments.offline.cashAmount': 'Efectivo recibido',

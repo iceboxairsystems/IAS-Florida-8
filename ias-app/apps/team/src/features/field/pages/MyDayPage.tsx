@@ -40,7 +40,9 @@ export function MyDayPage() {
   const jobs = useMemo(
     () =>
       [...(query.data?.jobs ?? [])].sort(
-        (a, b) => (a.window ? Date.parse(a.window.start) : Infinity) - (b.window ? Date.parse(b.window.start) : Infinity),
+        (a, b) =>
+          (a.window ? Date.parse(a.window.start) : Infinity) -
+          (b.window ? Date.parse(b.window.start) : Infinity),
       ),
     [query.data],
   );
@@ -58,7 +60,7 @@ export function MyDayPage() {
         else nextParams.set('date', value);
         return nextParams;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
 
   const firstName = who?.name.split(' ')[0] ?? '';
@@ -78,7 +80,10 @@ export function MyDayPage() {
             <p className="mt-1 text-[0.9375rem] text-muted">
               {jobs.length === 0
                 ? t('field.day.noneShort')
-                : t(jobs.length === 1 ? 'field.day.summaryOne' : 'field.day.summary', { count: jobs.length, done: doneCount })}
+                : t(jobs.length === 1 ? 'field.day.summaryOne' : 'field.day.summary', {
+                    count: jobs.length,
+                    done: doneCount,
+                  })}
             </p>
           ) : null}
         </div>
@@ -108,7 +113,13 @@ export function MyDayPage() {
         />
       ) : (
         <>
-          {next ? <NextJobCard job={next} member={memberPlan(details.get(next.id))} /> : null}
+          {next ? (
+            <NextJobCard
+              job={next}
+              member={memberPlan(details.get(next.id))}
+              today={date === today}
+            />
+          ) : null}
 
           {open.length ? (
             <section aria-labelledby="field-later" className="flex flex-col gap-2.5">

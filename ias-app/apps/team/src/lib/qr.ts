@@ -75,7 +75,7 @@ function gfMultiply(x: number, y: number): number {
   return z & 0xff;
 }
 
-function rsDivisor(degree: number): number[] {
+export function rsDivisor(degree: number): number[] {
   const result = new Array<number>(degree).fill(0);
   result[degree - 1] = 1;
   let root = 1;
@@ -89,7 +89,7 @@ function rsDivisor(degree: number): number[] {
   return result;
 }
 
-function rsRemainder(data: readonly number[], divisor: readonly number[]): number[] {
+export function rsRemainder(data: readonly number[], divisor: readonly number[]): number[] {
   const result = divisor.map(() => 0);
   for (const byte of data) {
     const factor = byte ^ (result.shift() ?? 0);

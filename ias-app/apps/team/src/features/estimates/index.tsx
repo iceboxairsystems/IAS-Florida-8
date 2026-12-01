@@ -20,11 +20,32 @@ export const estimateRoutes: RouteObject[] = [
   {
     element: <RequirePermission permission="estimates.write" />,
     children: [
-      { path: '/estimates', lazy: async () => ({ Component: (await import('./pages/EstimatesListPage')).EstimatesListPage }) },
-      { path: '/estimates/:id', lazy: async () => ({ Component: (await import('./pages/EstimateBuilderPage')).EstimateBuilderPage }) },
-      { path: '/estimates/:id/sign', lazy: async () => ({ Component: (await import('./pages/SignEstimatePage')).SignEstimatePage }) },
+      {
+        path: '/estimates',
+        lazy: async () => ({
+          Component: (await import('./pages/EstimatesListPage')).EstimatesListPage,
+        }),
+      },
+      {
+        path: '/estimates/:id',
+        lazy: async () => ({
+          Component: (await import('./pages/EstimateBuilderPage')).EstimateBuilderPage,
+        }),
+      },
+      {
+        path: '/estimates/:id/sign',
+        lazy: async () => ({
+          Component: (await import('./pages/SignEstimatePage')).SignEstimatePage,
+        }),
+      },
     ],
   },
 ];
 
-export const estimateNav: NavItem[] = [liveLabel({ id: 'estimates', href: '/estimates', icon: FileSignature }, 'estimates.nav', estimateDictionaries)];
+export const estimateNav: NavItem[] = [
+  liveLabel(
+    { id: 'estimates', href: '/estimates', icon: FileSignature },
+    'estimates.nav',
+    estimateDictionaries,
+  ),
+];

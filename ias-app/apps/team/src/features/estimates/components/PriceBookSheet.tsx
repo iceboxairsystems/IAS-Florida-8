@@ -1,7 +1,24 @@
 import { useMemo, useState } from 'react';
 import { Check, Plus, Search } from 'lucide-react';
-import { PRICE_BOOK_CATEGORIES, type Language, type Page, type PriceBookCategory, type PriceBookItemDto } from '@ias/shared';
-import { Combobox, EmptyState, ErrorState, MoneyText, Sheet, Skeleton, cn, normalizeSearch, useFormatters, useToast } from '@ias/ui';
+import {
+  PRICE_BOOK_CATEGORIES,
+  type Language,
+  type Page,
+  type PriceBookCategory,
+  type PriceBookItemDto,
+} from '@ias/shared';
+import {
+  Combobox,
+  EmptyState,
+  ErrorState,
+  MoneyText,
+  Sheet,
+  Skeleton,
+  cn,
+  normalizeSearch,
+  useFormatters,
+  useToast,
+} from '@ias/ui';
 import { api } from '../../../lib/api';
 import { errorMessage } from '../../../lib/errors';
 import { useAddLine, usePriceBook } from '../api';
@@ -16,12 +33,19 @@ function itemDescription(item: PriceBookItemDto, language: Language): string | n
 }
 
 /** Local search over the cached price book (accent-insensitive, code or either language). */
-export function filterPriceBook(items: readonly PriceBookItemDto[], query: string, category: PriceBookCategory | 'all'): PriceBookItemDto[] {
+export function filterPriceBook(
+  items: readonly PriceBookItemDto[],
+  query: string,
+  category: PriceBookCategory | 'all',
+): PriceBookItemDto[] {
   const q = normalizeSearch(query);
   return items.filter(
     (item) =>
       (category === 'all' || item.category === category) &&
-      (!q || [item.code, item.name, item.nameEs ?? ''].some((text) => normalizeSearch(text).includes(q))),
+      (!q ||
+        [item.code, item.name, item.nameEs ?? ''].some((text) =>
+          normalizeSearch(text).includes(q),
+        )),
   );
 }
 
@@ -54,13 +78,17 @@ export function PriceBookSheet({
   const [category, setCategory] = useState<PriceBookCategory | 'all'>('all');
   const [added, setAdded] = useState<Record<string, number>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
   const counts = useMemo(() => {
     const map = new Map<PriceBookCategory, number>();
     for (const item of book.data ?? []) map.set(item.category, (map.get(item.category) ?? 0) + 1);
     return map;
   }, [book.data]);
-  const visible = useMemo(() => filterPriceBook(book.data ?? [], '', category), [book.data, category]);
+  const visible = useMemo(
+    () => filterPriceBook(book.data ?? [], '', category),
+    [book.data, category],
+  );
 
   const addItem = (item: PriceBookItemDto) => {
     setBusyId(item.id);
@@ -69,9 +97,16 @@ export function PriceBookSheet({
       {
         onSuccess: () => {
           setAdded((a) => ({ ...a, [item.id]: (a[item.id] ?? 0) + 1 }));
-          toast.success(t('estimates.pricebook.added', { option: optionName }), itemName(item, language));
+          // The row's check mark is the visible feedback; screen readers hear this.
+          setAnnouncement(
+            `${t('estimates.pricebook.added', { option: optionName })}: ${itemName(item, language)}`,
+          );
         },
-        onError: (e) => toast.error(t('estimates.line.saveFailed'), errorMessage(e, t('estimates.error.generic'))),
+        onError: (e) =>
+          toast.error(
+            t('estimates.line.saveFailed'),
+            errorMessage(e, t('estimates.error.generic')),
+          ),
         onSettled: () => setBusyId(null),
       },
     );
@@ -83,8 +118,13 @@ export function PriceBookSheet({
       onClose={onClose}
       width="lg"
       title={t('estimates.pricebook.title', { option: optionName })}
-      description={t('estimates.pricebook.description', { language: t(`estimates.language.${language}`) })}
+      description={t('estimates.pricebook.description', {
+        language: t(`estimates.language.${language}`),
+      })}
     >
+      <span className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </span>
       <div className="sticky top-0 z-10 -mx-5 flex flex-col gap-3 bg-surface-1 px-5 pb-3 sm:-mx-6 sm:px-6">
         <Combobox<PriceBookItemDto>
           label={t('estimates.pricebook.search')}
@@ -98,7 +138,11 @@ export function PriceBookSheet({
           loadOptions={async (q) => {
             const cached = book.data;
             if (cached) return filterPriceBook(cached, q, category).slice(0, 30);
-            const res = await api.get<Page<PriceBookItemDto>>('/team/pricebook', { q, limit: 30, category: category === 'all' ? undefined : category });
+            const res = await api.get<Page<PriceBookItemDto>>('/team/pricebook', {
+              q,
+              limit: 30,
+              category: category === 'all' ? undefined : category,
+            });
             return res.items;
           }}
           getOptionKey={(item) => item.id}
@@ -115,7 +159,11 @@ export function PriceBookSheet({
             </span>
           )}
         />
-        <div className="scrollbar-none -mx-5 flex gap-2 overflow-x-auto px-5 sm:-mx-6 sm:px-6" role="group" aria-label={t('estimates.pricebook.categories')}>
+        <div
+          className="scrollbar-none -mx-5 flex gap-2 overflow-x-auto px-5 sm:-mx-6 sm:px-6"
+          role="group"
+          aria-label={t('estimates.pricebook.categories')}
+        >
           {(['all', ...PRICE_BOOK_CATEGORIES.filter((c) => counts.has(c))] as const).map((c) => {
             const active = c === category;
             return (
@@ -126,11 +174,15 @@ export function PriceBookSheet({
                 onClick={() => setCategory(c)}
                 className={cn(
                   'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-pill border px-3.5 text-sm font-semibold transition-colors pointer-coarse:h-11',
-                  active ? 'border-primary bg-primary/14 text-primary' : 'border-border-strong/60 text-muted hover:text-fg',
+                  active
+                    ? 'border-primary bg-primary/14 text-primary'
+                    : 'border-border-strong/60 text-muted hover:text-fg',
                 )}
               >
                 {c === 'all' ? t('estimates.pricebook.all') : t(`estimates.category.${c}`)}
-                <span className="text-caption tabular-nums opacity-75">{c === 'all' ? (book.data?.length ?? 0) : counts.get(c)}</span>
+                <span className="text-caption tabular-nums opacity-75">
+                  {c === 'all' ? (book.data?.length ?? 0) : counts.get(c)}
+                </span>
               </button>
             );
           })}
@@ -161,7 +213,9 @@ export function PriceBookSheet({
                   className="group flex w-full items-center gap-3 py-3 text-left disabled:opacity-60"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[0.9375rem] leading-snug font-semibold text-fg">{itemName(item, language)}</span>
+                    <span className="block text-[0.9375rem] leading-snug font-semibold text-fg">
+                      {itemName(item, language)}
+                    </span>
                     <span className="mt-0.5 block truncate text-caption text-subtle">
                       {item.code} · {item.unit}
                       {description ? ` · ${description}` : ''}
@@ -176,16 +230,26 @@ export function PriceBookSheet({
                   <span
                     className={cn(
                       'relative grid size-11 shrink-0 place-items-center rounded-full border transition-colors',
-                      count ? 'border-success/40 bg-success/15 text-success' : 'border-primary/30 bg-primary/12 text-primary group-hover:bg-primary/20',
+                      count
+                        ? 'border-success/40 bg-success/15 text-success'
+                        : 'border-primary/30 bg-primary/12 text-primary group-hover:bg-primary/20',
                     )}
                     aria-hidden
                   >
-                    {count ? <Check className="size-5" strokeWidth={2.6} /> : <Plus className="size-5" strokeWidth={2.6} />}
+                    {count ? (
+                      <Check className="size-5" strokeWidth={2.6} />
+                    ) : (
+                      <Plus className="size-5" strokeWidth={2.6} />
+                    )}
                     {count > 1 ? (
-                      <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-success text-[0.625rem] font-bold text-bg">{count}</span>
+                      <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-success text-[0.625rem] font-bold text-bg">
+                        {count}
+                      </span>
                     ) : null}
                   </span>
-                  <span className="sr-only">{t('estimates.pricebook.addAria', { item: itemName(item, language) })}</span>
+                  <span className="sr-only">
+                    {t('estimates.pricebook.addAria', { item: itemName(item, language) })}
+                  </span>
                 </button>
               </li>
             );

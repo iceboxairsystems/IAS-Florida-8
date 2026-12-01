@@ -2,7 +2,17 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { FilePlus2, Layers } from 'lucide-react';
 import type { CustomerListItemDto, Language } from '@ias/shared';
-import { Button, Combobox, Input, Select, Sheet, Switch, Textarea, useI18n, useToast } from '@ias/ui';
+import {
+  Button,
+  Combobox,
+  Input,
+  Select,
+  Sheet,
+  Switch,
+  Textarea,
+  useI18n,
+  useToast,
+} from '@ias/ui';
 import { apiFieldErrors, errorMessage, type FieldErrors } from '../../../lib/errors';
 import { searchCustomers, useCreateEstimate, useCustomerProperties } from '../api';
 import { useEstimatesT } from '../i18n';
@@ -71,9 +81,10 @@ export function CreateEstimateSheet({ open, onClose, job, returnTo }: CreateEsti
       },
       {
         onSuccess: (estimate) => {
-          toast.success(t('estimates.create.done', { number: estimate.numberLabel }));
           onClose();
-          navigate(`/estimates/${estimate.id}${returnTo ? `?from=${encodeURIComponent(returnTo)}` : ''}`);
+          navigate(
+            `/estimates/${estimate.id}${returnTo ? `?from=${encodeURIComponent(returnTo)}` : ''}`,
+          );
         },
         onError: (e) => {
           setErrors(apiFieldErrors(e));
@@ -88,13 +99,22 @@ export function CreateEstimateSheet({ open, onClose, job, returnTo }: CreateEsti
       open={open}
       onClose={onClose}
       title={t('estimates.create.title')}
-      description={job ? t('estimates.create.forJob', { number: job.displayNumber }) : t('estimates.create.description')}
+      description={
+        job
+          ? t('estimates.create.forJob', { number: job.displayNumber })
+          : t('estimates.create.description')
+      }
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
             {t('estimates.common.cancel')}
           </Button>
-          <Button size="lg" onClick={submit} loading={create.isPending} iconLeft={<FilePlus2 aria-hidden />}>
+          <Button
+            size="lg"
+            onClick={submit}
+            loading={create.isPending}
+            iconLeft={<FilePlus2 aria-hidden />}
+          >
             {t('estimates.create.submit')}
           </Button>
         </>
@@ -115,7 +135,12 @@ export function CreateEstimateSheet({ open, onClose, job, returnTo }: CreateEsti
               getOptionKey={(c) => c.id}
               getOptionLabel={(c) => c.displayName}
               getOptionDescription={(c) =>
-                [c.primaryAddress ? `${c.primaryAddress.line1}, ${c.primaryAddress.city}` : null, c.phone].filter(Boolean).join(' · ')
+                [
+                  c.primaryAddress ? `${c.primaryAddress.line1}, ${c.primaryAddress.city}` : null,
+                  c.phone,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
               }
               error={errors.customerId}
               placeholder={t('estimates.create.customerPlaceholder')}
@@ -125,11 +150,17 @@ export function CreateEstimateSheet({ open, onClose, job, returnTo }: CreateEsti
                 label={t('estimates.create.property')}
                 value={propertyId}
                 onChange={(e) => setPropertyId(e.target.value)}
-                options={(properties.data?.items ?? []).filter((p) => !p.archivedAt).map((p) => ({
-                  value: p.id,
-                  label: [p.label, `${p.line1}, ${p.city}`].filter(Boolean).join(' · '),
-                }))}
-                placeholder={properties.isPending ? t('estimates.common.loading') : t('estimates.create.propertyPlaceholder')}
+                options={(properties.data?.items ?? [])
+                  .filter((p) => !p.archivedAt)
+                  .map((p) => ({
+                    value: p.id,
+                    label: [p.label, `${p.line1}, ${p.city}`].filter(Boolean).join(' · '),
+                  }))}
+                placeholder={
+                  properties.isPending
+                    ? t('estimates.common.loading')
+                    : t('estimates.create.propertyPlaceholder')
+                }
                 error={errors.propertyId}
               />
             ) : null}
@@ -161,7 +192,9 @@ export function CreateEstimateSheet({ open, onClose, job, returnTo }: CreateEsti
                 {t('estimates.create.tiers')}
               </span>
             }
-            description={t('estimates.create.tiersHint', { names: PRESET_OPTION_NAMES[language].join(' · ') })}
+            description={t('estimates.create.tiersHint', {
+              names: PRESET_OPTION_NAMES[language].join(' · '),
+            })}
             checked={tiers}
             onCheckedChange={setTiers}
           />

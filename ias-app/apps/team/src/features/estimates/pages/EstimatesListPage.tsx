@@ -2,7 +2,18 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ChevronRight, FilePlus2, FileSignature } from 'lucide-react';
 import { ESTIMATE_STATUSES, type EstimateStatus, type EstimateSummaryDto } from '@ias/shared';
-import { Button, EmptyState, InfiniteList, MoneyText, PageHeader, SearchInput, Skeleton, StatusPill, cn, useFormatters } from '@ias/ui';
+import {
+  Button,
+  EmptyState,
+  InfiniteList,
+  MoneyText,
+  PageHeader,
+  SearchInput,
+  Skeleton,
+  StatusPill,
+  cn,
+  useFormatters,
+} from '@ias/ui';
 import { useEstimateList, useIsTechnician } from '../api';
 import { CreateEstimateSheet } from '../components/CreateEstimateSheet';
 import { useEstimatesT } from '../i18n';
@@ -35,10 +46,14 @@ function EstimateRow({ estimate }: { estimate: EstimateSummaryDto }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-caption font-semibold text-subtle tabular-nums">{estimate.numberLabel}</span>
+          <span className="text-caption font-semibold text-subtle tabular-nums">
+            {estimate.numberLabel}
+          </span>
           <StatusPill kind="estimate" status={estimate.status} size="sm" />
         </span>
-        <span className="mt-1 block truncate text-[0.9375rem] font-bold text-fg">{estimate.title}</span>
+        <span className="mt-1 block truncate text-[0.9375rem] font-bold text-fg">
+          {estimate.title}
+        </span>
         <span className="block truncate text-sm text-muted">
           {estimate.customerName}
           {estimate.jobNumber ? ` · J-${estimate.jobNumber}` : ''} · {when}
@@ -55,9 +70,16 @@ function EstimateRow({ estimate }: { estimate: EstimateSummaryDto }) {
         ) : (
           <MoneyText cents={estimate.maxSubtotalCents} strong />
         )}
-        <span className="text-caption text-subtle">{t('estimates.list.options', { count: estimate.optionCount })}</span>
+        <span className="text-caption text-subtle">
+          {t(estimate.optionCount === 1 ? 'estimates.list.optionsOne' : 'estimates.list.options', {
+            count: estimate.optionCount,
+          })}
+        </span>
       </span>
-      <ChevronRight aria-hidden className="size-5 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
+      <ChevronRight
+        aria-hidden
+        className="size-5 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5"
+      />
     </Link>
   );
 }
@@ -68,7 +90,9 @@ export function EstimatesListPage() {
   const [params, setParams] = useSearchParams();
   const technician = useIsTechnician();
   const [creating, setCreating] = useState(false);
-  const filter = (FILTERS.includes(params.get('status') as Filter) ? params.get('status') : 'open') as Filter;
+  const filter = (
+    FILTERS.includes(params.get('status') as Filter) ? params.get('status') : 'open'
+  ) as Filter;
   const q = params.get('q') ?? '';
   const list = useEstimateList({ status: statusesFor(filter), q });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
@@ -81,7 +105,7 @@ export function EstimatesListPage() {
         else next.delete(key);
         return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
 
   return (
@@ -105,7 +129,11 @@ export function EstimatesListPage() {
           onSearch={(value) => setParam('q', value.trim() || null)}
           loading={list.isFetching && !list.isFetchingNextPage}
         />
-        <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t('estimates.list.filter')}>
+        <div
+          className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+          role="group"
+          aria-label={t('estimates.list.filter')}
+        >
           {FILTERS.map((value) => {
             const active = value === filter;
             return (
@@ -116,10 +144,16 @@ export function EstimatesListPage() {
                 onClick={() => setParam('status', value === 'open' ? null : value)}
                 className={cn(
                   'h-11 shrink-0 rounded-pill border px-4 text-sm font-semibold transition-colors',
-                  active ? 'border-primary bg-primary/14 text-primary' : 'border-border-strong/60 bg-surface-1 text-muted hover:text-fg',
+                  active
+                    ? 'border-primary bg-primary/14 text-primary'
+                    : 'border-border-strong/60 bg-surface-1 text-muted hover:text-fg',
                 )}
               >
-                {value === 'all' ? t('estimates.list.all') : value === 'open' ? t('estimates.list.open') : t(`status.estimate.${value}`)}
+                {value === 'all'
+                  ? t('estimates.list.all')
+                  : value === 'open'
+                    ? t('estimates.list.open')
+                    : t(`status.estimate.${value}`)}
               </button>
             );
           })}

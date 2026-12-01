@@ -2,7 +2,16 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import { Banknote, CircleCheckBig, CreditCard, Mail, ReceiptText, ScrollText } from 'lucide-react';
 import type { OfflinePaymentMethod } from '@ias/shared';
-import { Button, Dialog, ErrorState, Input, MoneyText, SegmentedControl, Skeleton, useFormatters } from '@ias/ui';
+import {
+  Button,
+  Dialog,
+  ErrorState,
+  Input,
+  MoneyText,
+  SegmentedControl,
+  Skeleton,
+  useFormatters,
+} from '@ias/ui';
 import { errorMessage } from '../../lib/errors';
 import type { CollectPaymentDialogProps } from './index';
 import { useInvoice, useRecordOfflinePayment, useRefreshAfterPayment } from './api';
@@ -27,7 +36,12 @@ const PROBLEM_KEY: Record<'invalid' | 'zero' | 'over_balance', PaymentsKey> = {
 };
 
 /** Collect what the customer owes: card on the phone (Stripe) or cash / check recorded by hand. */
-export function CollectPaymentDialog({ invoiceId, open, onClose, onPaid }: CollectPaymentDialogProps) {
+export function CollectPaymentDialog({
+  invoiceId,
+  open,
+  onClose,
+  onPaid,
+}: CollectPaymentDialogProps) {
   const t = usePaymentsT();
   const f = useFormatters();
   const invoice = useInvoice(invoiceId, open);
@@ -61,7 +75,11 @@ export function CollectPaymentDialog({ invoiceId, open, onClose, onPaid }: Colle
       description={data ? `${data.numberLabel} · ${data.customer.displayName}` : undefined}
     >
       {success ? (
-        <SuccessView success={success} customer={data?.customer.displayName ?? ''} onClose={onClose} />
+        <SuccessView
+          success={success}
+          customer={data?.customer.displayName ?? ''}
+          onClose={onClose}
+        />
       ) : invoice.isPending ? (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-20 rounded-xl" />
@@ -69,7 +87,11 @@ export function CollectPaymentDialog({ invoiceId, open, onClose, onPaid }: Colle
           <Skeleton className="h-40 rounded-xl" />
         </div>
       ) : invoice.isError || !data ? (
-        <ErrorState size="sm" onRetry={() => void invoice.refetch()} retrying={invoice.isFetching} />
+        <ErrorState
+          size="sm"
+          onRetry={() => void invoice.refetch()}
+          retrying={invoice.isFetching}
+        />
       ) : balance <= 0 ? (
         <div className="flex flex-col items-center gap-3 py-4 text-center">
           <CircleCheckBig aria-hidden className="size-10 text-success" />
@@ -85,7 +107,10 @@ export function CollectPaymentDialog({ invoiceId, open, onClose, onPaid }: Colle
               <div className="eyebrow text-subtle">{t('payments.collect.balance')}</div>
               {data.amountPaidCents > 0 ? (
                 <div className="mt-0.5 text-caption text-muted tabular-nums">
-                  {t('payments.collect.paidSoFar', { paid: f.money(data.amountPaidCents), total: f.money(data.totalCents) })}
+                  {t('payments.collect.paidSoFar', {
+                    paid: f.money(data.amountPaidCents),
+                    total: f.money(data.totalCents),
+                  })}
                 </div>
               ) : null}
             </div>
@@ -110,7 +135,11 @@ export function CollectPaymentDialog({ invoiceId, open, onClose, onPaid }: Colle
                 invoiceId={invoiceId}
                 onUnavailable={() => setMethod('cash')}
                 onSuccess={(outcome: CardOutcome) =>
-                  done({ method: 'card', amountCents: outcome.amountCents, processing: outcome.status === 'processing' })
+                  done({
+                    method: 'card',
+                    amountCents: outcome.amountCents,
+                    processing: outcome.status === 'processing',
+                  })
                 }
               />
             </Suspense>
@@ -148,8 +177,14 @@ function OfflineForm({
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const check = checkOfflineAmount(amount, balanceCents);
-  const amountError = touched && check.problem ? t(PROBLEM_KEY[check.problem], { balance: f.money(balanceCents) }) : undefined;
-  const referenceError = touched && method === 'check' && !reference.trim() ? t('payments.offline.checkNumberRequired') : undefined;
+  const amountError =
+    touched && check.problem
+      ? t(PROBLEM_KEY[check.problem], { balance: f.money(balanceCents) })
+      : undefined;
+  const referenceError =
+    touched && method === 'check' && !reference.trim()
+      ? t('payments.offline.checkNumberRequired')
+      : undefined;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -158,7 +193,11 @@ function OfflineForm({
     if (method === 'check' && !reference.trim()) return;
     setServerError(null);
     record.mutate(
-      { method, amountCents: check.cents, ...(reference.trim() ? { reference: reference.trim() } : {}) },
+      {
+        method,
+        amountCents: check.cents,
+        ...(reference.trim() ? { reference: reference.trim() } : {}),
+      },
       {
         onSuccess: (payment) => onDone(payment.amountCents),
         onError: (e) => setServerError(errorMessage(e, t('payments.error.generic'))),
@@ -169,14 +208,20 @@ function OfflineForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <Input
-        label={method === 'cash' ? t('payments.offline.cashAmount') : t('payments.offline.checkAmount')}
+        label={
+          method === 'cash' ? t('payments.offline.cashAmount') : t('payments.offline.checkAmount')
+        }
         inputMode="decimal"
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
         onBlur={() => setTouched(true)}
         leading={<span className="text-base font-semibold text-subtle">$</span>}
         error={amountError}
-        hint={check.cents !== null && check.cents < balanceCents && !check.problem ? t('payments.offline.partial', { left: f.money(balanceCents - check.cents) }) : undefined}
+        hint={
+          check.cents !== null && check.cents < balanceCents && !check.problem
+            ? t('payments.offline.partial', { left: f.money(balanceCents - check.cents) })
+            : undefined
+        }
         className="text-lg font-semibold tabular-nums"
       />
       {check.cents !== balanceCents ? (
@@ -198,7 +243,10 @@ function OfflineForm({
         error={referenceError}
       />
       {serverError ? (
-        <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm font-semibold text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm font-semibold text-danger"
+        >
           {serverError}
         </p>
       ) : null}
@@ -218,7 +266,15 @@ function OfflineForm({
   );
 }
 
-function SuccessView({ success, customer, onClose }: { success: Success; customer: string; onClose: () => void }) {
+function SuccessView({
+  success,
+  customer,
+  onClose,
+}: {
+  success: Success;
+  customer: string;
+  onClose: () => void;
+}) {
   const t = usePaymentsT();
   return (
     <div className="flex flex-col items-center gap-4 py-2 text-center" role="status">
@@ -233,12 +289,16 @@ function SuccessView({ success, customer, onClose }: { success: Success; custome
       <div>
         <MoneyText cents={success.amountCents} size="display" />
         <p className="mt-2 text-[0.9375rem] font-semibold text-fg">
-          {success.processing ? t('payments.success.processing') : t(`payments.success.${success.method}`)}
+          {success.processing
+            ? t('payments.success.processing')
+            : t(`payments.success.${success.method}`)}
         </p>
       </div>
       <p className="flex items-center gap-2 rounded-pill bg-surface-2 px-4 py-2 text-sm text-muted">
         <Mail aria-hidden className="size-4 shrink-0 text-primary" />
-        {success.processing ? t('payments.success.receiptLater', { customer }) : t('payments.success.receipt', { customer })}
+        {success.processing
+          ? t('payments.success.receiptLater', { customer })
+          : t('payments.success.receipt', { customer })}
       </p>
       <Button size="lg" fullWidth onClick={onClose} className="mt-1">
         {t('payments.common.done')}

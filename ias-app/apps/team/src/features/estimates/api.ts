@@ -86,7 +86,10 @@ export function usePriceBook() {
       const items: PriceBookItemDto[] = [];
       let cursor: string | undefined;
       for (let page = 0; page < 10; page++) {
-        const res = await api.get<Page<PriceBookItemDto>>('/team/pricebook', { limit: 500, cursor });
+        const res = await api.get<Page<PriceBookItemDto>>('/team/pricebook', {
+          limit: 500,
+          cursor,
+        });
         items.push(...res.items);
         if (!res.nextCursor) break;
         cursor = res.nextCursor;
@@ -100,7 +103,9 @@ export function usePriceBook() {
 
 export function searchCustomers(q: string, signal: AbortSignal): Promise<CustomerListItemDto[]> {
   void signal;
-  return api.get<Page<CustomerListItemDto>>('/team/customers', { q, limit: 10 }).then((p) => p.items);
+  return api
+    .get<Page<CustomerListItemDto>>('/team/customers', { q, limit: 10 })
+    .then((p) => p.items);
 }
 
 export function useCustomerProperties(customerId: string | null) {
@@ -123,7 +128,8 @@ function useEstimateMutation<V>(id: string, request: (vars: V) => Promise<Estima
     onSuccess: (estimate) => {
       qc.setQueryData(estimateKeys.detail(id), estimate);
       void qc.invalidateQueries({ queryKey: estimateKeys.lists });
-      if (estimate.jobId) void qc.invalidateQueries({ queryKey: ['field', 'job', estimate.jobId], exact: true });
+      if (estimate.jobId)
+        void qc.invalidateQueries({ queryKey: ['field', 'job', estimate.jobId], exact: true });
     },
   });
 }
@@ -135,57 +141,78 @@ export function useCreateEstimate() {
     onSuccess: (estimate) => {
       qc.setQueryData(estimateKeys.detail(estimate.id), estimate);
       void qc.invalidateQueries({ queryKey: estimateKeys.lists });
-      if (estimate.jobId) void qc.invalidateQueries({ queryKey: ['field', 'job', estimate.jobId], exact: true });
+      if (estimate.jobId)
+        void qc.invalidateQueries({ queryKey: ['field', 'job', estimate.jobId], exact: true });
     },
   });
 }
 
 export function useUpdateEstimate(id: string) {
-  return useEstimateMutation(id, (input: UpdateEstimateInput) => api.patch<EstimateDto>(`/team/estimates/${id}`, input));
+  return useEstimateMutation(id, (input: UpdateEstimateInput) =>
+    api.patch<EstimateDto>(`/team/estimates/${id}`, input),
+  );
 }
 
 export function useAddOption(id: string) {
-  return useEstimateMutation(id, (input: { name: string; description?: string | null; recommended?: boolean }) =>
-    api.post<EstimateDto>(`/team/estimates/${id}/options`, input),
+  return useEstimateMutation(
+    id,
+    (input: { name: string; description?: string | null; recommended?: boolean }) =>
+      api.post<EstimateDto>(`/team/estimates/${id}/options`, input),
   );
 }
 
 export function useUpdateOption(id: string) {
-  return useEstimateMutation(id, ({ optionId, ...input }: { optionId: string; name?: string; description?: string | null }) =>
-    api.patch<EstimateDto>(`/team/estimates/${id}/options/${optionId}`, input),
+  return useEstimateMutation(
+    id,
+    ({ optionId, ...input }: { optionId: string; name?: string; description?: string | null }) =>
+      api.patch<EstimateDto>(`/team/estimates/${id}/options/${optionId}`, input),
   );
 }
 
 export function useDeleteOption(id: string) {
-  return useEstimateMutation(id, (optionId: string) => api.delete<EstimateDto>(`/team/estimates/${id}/options/${optionId}`));
+  return useEstimateMutation(id, (optionId: string) =>
+    api.delete<EstimateDto>(`/team/estimates/${id}/options/${optionId}`),
+  );
 }
 
 export function useDuplicateOption(id: string) {
-  return useEstimateMutation(id, (optionId: string) => api.post<EstimateDto>(`/team/estimates/${id}/options/${optionId}/duplicate`));
+  return useEstimateMutation(id, (optionId: string) =>
+    api.post<EstimateDto>(`/team/estimates/${id}/options/${optionId}/duplicate`),
+  );
 }
 
 export function useRecommendOption(id: string) {
-  return useEstimateMutation(id, (optionId: string) => api.post<EstimateDto>(`/team/estimates/${id}/options/${optionId}/recommend`));
+  return useEstimateMutation(id, (optionId: string) =>
+    api.post<EstimateDto>(`/team/estimates/${id}/options/${optionId}/recommend`),
+  );
 }
 
 export function useReorderOptions(id: string) {
-  return useEstimateMutation(id, (ids: string[]) => api.post<EstimateDto>(`/team/estimates/${id}/options/reorder`, { ids }));
+  return useEstimateMutation(id, (ids: string[]) =>
+    api.post<EstimateDto>(`/team/estimates/${id}/options/reorder`, { ids }),
+  );
 }
 
 export function useAddLine(id: string) {
-  return useEstimateMutation(id, ({ optionId, input }: { optionId: string; input: CreateEstimateLineInput }) =>
-    api.post<EstimateDto>(`/team/estimates/${id}/options/${optionId}/lines`, input),
+  return useEstimateMutation(
+    id,
+    ({ optionId, input }: { optionId: string; input: CreateEstimateLineInput }) =>
+      api.post<EstimateDto>(`/team/estimates/${id}/options/${optionId}/lines`, input),
   );
 }
 
 export function useUpdateLine(id: string) {
-  return useEstimateMutation(id, ({ lineId, input }: { lineId: string; input: UpdateEstimateLineInput }) =>
-    api.patch<EstimateDto>(`/team/estimates/${id}/lines/${lineId}`, input),
+  return useEstimateMutation(
+    id,
+    ({ lineId, input }: { lineId: string; input: UpdateEstimateLineInput }) =>
+      api.patch<EstimateDto>(`/team/estimates/${id}/lines/${lineId}`, input),
   );
 }
 
 export function useDeleteLine(id: string) {
-  return useEstimateMutation(id, (lineId: string) => api.delete<EstimateDto>(`/team/estimates/${id}/lines/${lineId}`));
+  return useEstimateMutation(id, (lineId: string) =>
+    api.delete<EstimateDto>(`/team/estimates/${id}/lines/${lineId}`),
+  );
 }
 
 export function useSendEstimate(id: string) {
@@ -193,11 +220,15 @@ export function useSendEstimate(id: string) {
 }
 
 export function useVoidEstimate(id: string) {
-  return useEstimateMutation(id, (reason: string | null) => api.post<EstimateDto>(`/team/estimates/${id}/void`, { reason }));
+  return useEstimateMutation(id, (reason: string | null) =>
+    api.post<EstimateDto>(`/team/estimates/${id}/void`, { reason }),
+  );
 }
 
 export function useDeclineEstimate(id: string) {
-  return useEstimateMutation(id, (reason: string | null) => api.post<EstimateDto>(`/team/estimates/${id}/decline`, { reason }));
+  return useEstimateMutation(id, (reason: string | null) =>
+    api.post<EstimateDto>(`/team/estimates/${id}/decline`, { reason }),
+  );
 }
 
 export function useDuplicateEstimate(id: string) {
@@ -212,7 +243,9 @@ export function useDuplicateEstimate(id: string) {
 }
 
 export function useSignEstimate(id: string) {
-  return useEstimateMutation(id, (input: SignEstimateInput) => api.post<EstimateDto>(`/team/estimates/${id}/sign`, input));
+  return useEstimateMutation(id, (input: SignEstimateInput) =>
+    api.post<EstimateDto>(`/team/estimates/${id}/sign`, input),
+  );
 }
 
 export function estimatePdfUrl(id: string, lang?: 'en' | 'es'): string {

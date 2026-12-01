@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { usePhotoItems, type PhotoItem } from '@ias/ui';
 import { errorMessage } from '../../lib/errors';
 import { useAddPhotosToCache } from './api';
@@ -18,6 +18,7 @@ export function usePhotoUploads(jobId: string, failedMessage: string) {
   const fieldsById = useRef(new Map<string, PhotoUploadFields>());
   const queue = useRef<PhotoItem[]>([]);
   const active = useRef(0);
+  const [lastError, setLastError] = useState<string | null>(null);
 
   const pump = useCallback(() => {
     while (active.current < PARALLEL && queue.current.length) {
@@ -28,14 +29,19 @@ export function usePhotoUploads(jobId: string, failedMessage: string) {
         try {
           const file = item.file ? await shrinkPhoto(item.file) : null;
           if (!file) throw new Error('missing file');
-          const saved = await uploadJobPhotos(jobId, [file], fieldsById.current.get(item.id) ?? {}, (p) =>
-            update(item.id, { progress: Math.max(0.03, p) }),
+          const saved = await uploadJobPhotos(
+            jobId,
+            [file],
+            fieldsById.current.get(item.id) ?? {},
+            (p) => update(item.id, { progress: Math.max(0.03, p) }),
           );
           addToCache(saved);
           fieldsById.current.delete(item.id);
           remove(item.id);
         } catch (error) {
-          update(item.id, { status: 'error', error: errorMessage(error, failedMessage) });
+          // The tile only has room for a short label; the reason goes in the status line.
+          update(item.id, { status: 'error', error: failedMessage });
+          setLastError(errorMessage(error, failedMessage));
         } finally {
           active.current -= 1;
           pump();
@@ -81,6 +87,7 @@ export function usePhotoUploads(jobId: string, failedMessage: string) {
     discard,
     pendingCount: photos.filter((p) => p.status === 'pending' || p.status === 'uploading').length,
     failedCount: photos.filter((p) => p.status === 'error').length,
+    lastError,
   };
 }
 

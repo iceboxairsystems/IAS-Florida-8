@@ -14,6 +14,7 @@ import {
   TabList,
   TabPanel,
   Tabs,
+  cn,
   useFormatters,
   useIsDesktop,
 } from '@ias/ui';
@@ -40,7 +41,11 @@ export function JobPage() {
 
   if (job.isPending) {
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4" aria-busy="true" aria-label={t('field.loading')}>
+      <div
+        className="mx-auto flex w-full max-w-6xl flex-col gap-4"
+        aria-busy="true"
+        aria-label={t('field.loading')}
+      >
         <Skeleton className="h-6 w-28 rounded-md" />
         <Skeleton className="h-10 w-3/4 rounded-md" />
         <Skeleton className="h-24 rounded-xl" />
@@ -70,7 +75,12 @@ function JobScreen({ job }: { job: JobDetailDto }) {
   const uploads = usePhotoUploads(job.id, t('field.photos.failed'));
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const requested = params.get('tab') as TabId | null;
-  const tab: TabId = requested && TABS.includes(requested) ? requested : job.status === 'completed' ? 'invoice' : 'equipment';
+  const tab: TabId =
+    requested && TABS.includes(requested)
+      ? requested
+      : job.status === 'completed'
+        ? 'invoice'
+        : 'equipment';
   const setTab = (value: string) =>
     setParams(
       (prev) => {
@@ -78,17 +88,24 @@ function JobScreen({ job }: { job: JobDetailDto }) {
         next.set('tab', value);
         return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
 
+  const onSite = job.status === 'in_progress' || job.status === 'completed';
   const time = (iso: string | null) => (iso ? f.time(iso) : undefined);
   const steps = [
-    { id: 'scheduled', label: t('field.step.scheduled'), description: job.window ? f.timeRange(job.window.start, job.window.end) : undefined },
+    {
+      id: 'scheduled',
+      label: t('field.step.scheduled'),
+      description: job.window ? f.timeRange(job.window.start, job.window.end) : undefined,
+    },
     { id: 'en_route', label: t('field.step.enRoute'), description: time(job.enRouteAt) },
     {
       id: 'working',
       label: isPaused(job) ? t('field.step.paused') : t('field.step.working'),
-      description: job.startedAt ? t('field.step.since', { time: f.time(job.startedAt) }) : undefined,
+      description: job.startedAt
+        ? t('field.step.since', { time: f.time(job.startedAt) })
+        : undefined,
     },
     { id: 'done', label: t('field.step.done'), description: time(job.completedAt) },
   ];
@@ -143,16 +160,29 @@ function JobScreen({ job }: { job: JobDetailDto }) {
       </PageHeader>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="order-2 min-w-0 lg:order-1">
+        {/* Phones: before arriving the customer card comes first (directions, access notes); on site, the work does. */}
+        <div className={cn('min-w-0 lg:order-1', onSite ? 'order-1' : 'order-2')}>
           <Tabs value={tab} onValueChange={setTab}>
             <TabList aria-label={t('field.tabs.label')}>
-              <Tab value="equipment" icon={<ClipboardList aria-hidden />} count={job.findings.length || undefined}>
+              <Tab
+                value="equipment"
+                icon={<ClipboardList aria-hidden />}
+                count={job.findings.length || undefined}
+              >
                 {t('field.tabs.equipment')}
               </Tab>
-              <Tab value="photos" icon={<Camera aria-hidden />} count={job.photos.length + uploads.items.length || undefined}>
+              <Tab
+                value="photos"
+                icon={<Camera aria-hidden />}
+                count={job.photos.length + uploads.items.length || undefined}
+              >
                 {t('field.tabs.photos')}
               </Tab>
-              <Tab value="estimate" icon={<FileSignature aria-hidden />} count={job.estimates.length || undefined}>
+              <Tab
+                value="estimate"
+                icon={<FileSignature aria-hidden />}
+                count={job.estimates.length || undefined}
+              >
                 {t('field.tabs.estimate')}
               </Tab>
               <Tab value="invoice" icon={<Receipt aria-hidden />}>
@@ -179,7 +209,7 @@ function JobScreen({ job }: { job: JobDetailDto }) {
             </TabPanel>
           </Tabs>
         </div>
-        <aside className="order-1 lg:order-2">
+        <aside className={cn('lg:order-2', onSite ? 'order-2' : 'order-1')}>
           <CustomerPanel job={job} className="lg:sticky lg:top-24" />
         </aside>
       </div>

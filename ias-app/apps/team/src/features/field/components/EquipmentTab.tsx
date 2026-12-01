@@ -55,7 +55,10 @@ export function EquipmentTab({ job }: { job: JobDetailDto }) {
   const t = useFieldT();
   const editable = isFieldEditable(job);
   const findings = latestFindings(job.findings);
-  const [sheet, setSheet] = useState<{ open: boolean; equipment: EquipmentDto | null }>({ open: false, equipment: null });
+  const [sheet, setSheet] = useState<{ open: boolean; equipment: EquipmentDto | null }>({
+    open: false,
+    equipment: null,
+  });
   const general = findings.get('general');
   const active = job.equipment.filter((e) => e.status === 'active');
 
@@ -63,7 +66,10 @@ export function EquipmentTab({ job }: { job: JobDetailDto }) {
     editable ? (
       <Link
         to={inspectHref(job.id, equipmentId)}
-        className={buttonClasses({ variant: finding ? 'outline' : 'secondary', className: 'h-12 flex-1' })}
+        className={buttonClasses({
+          variant: finding ? 'outline' : 'secondary',
+          className: 'h-12 flex-1',
+        })}
       >
         {finding ? <Pencil aria-hidden /> : <ClipboardCheck aria-hidden />}
         {finding ? t('field.findings.edit') : t('field.findings.inspect')}
@@ -112,7 +118,9 @@ export function EquipmentTab({ job }: { job: JobDetailDto }) {
                         className="h-12 shrink-0"
                         iconLeft={<Pencil aria-hidden />}
                         onClick={() => setSheet({ open: true, equipment: unit })}
-                        aria-label={t('field.equipment.editAria', { name: unit.name || t(`equipment.type.${unit.type}`) })}
+                        aria-label={t('field.equipment.editAria', {
+                          name: unit.name || t(`equipment.type.${unit.type}`),
+                        })}
                       >
                         {t('field.equipment.details')}
                       </Button>
@@ -131,7 +139,9 @@ export function EquipmentTab({ job }: { job: JobDetailDto }) {
             <ClipboardList aria-hidden className="size-5.5" />
           </span>
           <div className="min-w-0">
-            <h3 className="font-display text-heading leading-tight">{t('field.findings.generalTitle')}</h3>
+            <h3 className="font-display text-heading leading-tight">
+              {t('field.findings.generalTitle')}
+            </h3>
             <p className="text-sm text-muted">{t('field.findings.generalHint')}</p>
           </div>
         </div>
@@ -140,7 +150,13 @@ export function EquipmentTab({ job }: { job: JobDetailDto }) {
       </Card>
 
       {editable ? (
-        <Button variant="outline" size="lg" fullWidth iconLeft={<Plus aria-hidden />} onClick={() => setSheet({ open: true, equipment: null })}>
+        <Button
+          variant="outline"
+          size="lg"
+          fullWidth
+          iconLeft={<Plus aria-hidden />}
+          onClick={() => setSheet({ open: true, equipment: null })}
+        >
           {t('field.equipment.add')}
         </Button>
       ) : null}

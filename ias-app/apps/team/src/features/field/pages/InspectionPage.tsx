@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, CheckCheck, ClipboardList, Gauge, MessageSquarePlus, Plus, Save, TriangleAlert, Wrench } from 'lucide-react';
+import {
+  Check,
+  CheckCheck,
+  ClipboardList,
+  Gauge,
+  MessageSquarePlus,
+  Plus,
+  Save,
+  TriangleAlert,
+  Wrench,
+} from 'lucide-react';
 import {
   DEFAULT_READINGS,
   checklistItemLabel,
@@ -11,6 +21,7 @@ import {
   type JobDetailDto,
 } from '@ias/shared';
 import {
+  Badge,
   Button,
   Card,
   ErrorState,
@@ -23,6 +34,7 @@ import {
   Textarea,
   cn,
   useI18n,
+  useIsDesktop,
   useToast,
 } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
@@ -41,11 +53,21 @@ import {
   type InspectionForm,
 } from '../inspection';
 import { isFieldEditable } from '../jobState';
+import { STICKY_BAR_CLASS, useStickyBarSpace } from '../stickyBar';
 
 const RESULT_STYLE: Record<FindingResult, { on: string; icon: typeof Check }> = {
-  ok: { on: 'border-success bg-success/15 text-success shadow-[0_0_0_1px_var(--ias-success)]', icon: Check },
-  attention: { on: 'border-warning bg-warning/15 text-warning shadow-[0_0_0_1px_var(--ias-warning)]', icon: TriangleAlert },
-  repair: { on: 'border-danger bg-danger/15 text-danger shadow-[0_0_0_1px_var(--ias-danger)]', icon: Wrench },
+  ok: {
+    on: 'border-success bg-success/15 text-success shadow-[0_0_0_1px_var(--ias-success)]',
+    icon: Check,
+  },
+  attention: {
+    on: 'border-warning bg-warning/15 text-warning shadow-[0_0_0_1px_var(--ias-warning)]',
+    icon: TriangleAlert,
+  },
+  repair: {
+    on: 'border-danger bg-danger/15 text-danger shadow-[0_0_0_1px_var(--ias-danger)]',
+    icon: Wrench,
+  },
 };
 
 const RESULTS: FindingResult[] = ['ok', 'attention', 'repair'];
@@ -67,15 +89,31 @@ export function InspectionPage() {
       </div>
     );
   }
-  if (job.isError) return <ErrorState onRetry={() => void job.refetch()} retrying={job.isFetching} />;
+  if (job.isError)
+    return <ErrorState onRetry={() => void job.refetch()} retrying={job.isFetching} />;
 
   const unit = equipmentId ? job.data.equipment.find((e) => e.id === equipmentId) : undefined;
   if (equipmentId && !unit) return <ErrorState title={t('field.inspection.notFound')} />;
   const finding = latestFindings(job.data.findings).get(equipmentId ?? 'general');
-  return <InspectionEditor key={`${id}-${equipmentId ?? 'general'}`} job={job.data} unit={unit ?? null} finding={finding} />;
+  return (
+    <InspectionEditor
+      key={`${id}-${equipmentId ?? 'general'}`}
+      job={job.data}
+      unit={unit ?? null}
+      finding={finding}
+    />
+  );
 }
 
-function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: EquipmentDto | null; finding: FindingDto | undefined }) {
+function InspectionEditor({
+  job,
+  unit,
+  finding,
+}: {
+  job: JobDetailDto;
+  unit: EquipmentDto | null;
+  finding: FindingDto | undefined;
+}) {
   const t = useFieldT();
   const { language } = useI18n();
   const toast = useToast();
@@ -91,10 +129,14 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
   const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
   const [newItem, setNewItem] = useState('');
   const editable = isFieldEditable(job);
+  const desktop = useIsDesktop();
+  useStickyBarSpace(editable && !desktop);
   const items = itemOrder(form);
   const checked = checkedCount(form);
   const overall = overallResult(form);
-  const title = unit ? unit.name || t(`equipment.type.${unit.type}`) : t('field.findings.generalTitle');
+  const title = unit
+    ? unit.name || t(`equipment.type.${unit.type}`)
+    : t('field.findings.generalTitle');
   const back = `/field/jobs/${job.id}?tab=equipment`;
 
   const setResult = (key: string, result: FindingResult) =>
@@ -120,7 +162,8 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
       toast.success(t('field.inspection.saved'), title);
       navigate(back);
     };
-    const onError = (e: Error) => toast.error(t('field.inspection.saveFailed'), errorMessage(e, t('field.error.generic')));
+    const onError = (e: Error) =>
+      toast.error(t('field.inspection.saveFailed'), errorMessage(e, t('field.error.generic')));
     if (finding) {
       const { equipmentId: _ignored, ...update } = input;
       void _ignored;
@@ -136,12 +179,24 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
         back={{ href: back, label: job.displayNumber }}
         eyebrow={`${t('field.inspection.eyebrow')} · ${job.customer.displayName}`}
         title={title}
-        subtitle={unit ? [unit.brand, unit.model, unit.location].filter(Boolean).join(' · ') || undefined : t('field.findings.generalHint')}
-        meta={<StatusPill kind="finding" status={overall} />}
+        subtitle={
+          unit
+            ? [unit.brand, unit.model, unit.location].filter(Boolean).join(' · ') || undefined
+            : t('field.findings.generalHint')
+        }
+        meta={
+          checked === 0 && form.overall === 'auto' ? (
+            <Badge>{t('field.inspection.notChecked')}</Badge>
+          ) : (
+            <StatusPill kind="finding" status={overall} />
+          )
+        }
       />
 
       {draft.restored ? (
-        <p className="-mt-2 rounded-lg border border-info/30 bg-info/10 px-3.5 py-2.5 text-sm text-fg">{t('field.draft.restoredLong')}</p>
+        <p className="-mt-2 rounded-lg border border-info/30 bg-info/10 px-3.5 py-2.5 text-sm text-fg">
+          {t('field.draft.restoredLong')}
+        </p>
       ) : null}
 
       <section aria-labelledby="checklist-title" className="flex flex-col gap-3">
@@ -151,10 +206,16 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
               <ClipboardList aria-hidden className="size-5 text-primary" />
               {t('field.inspection.checklist')}
             </h2>
-            <p className="text-sm text-muted tabular-nums">{t('field.inspection.progress', { checked, total: items.length })}</p>
+            <p className="text-sm text-muted tabular-nums">
+              {t('field.inspection.progress', { checked, total: items.length })}
+            </p>
           </div>
           {editable && checked < items.length ? (
-            <Button variant="secondary" onClick={() => setForm(markRestOk)} iconLeft={<CheckCheck aria-hidden />}>
+            <Button
+              variant="secondary"
+              onClick={() => setForm(markRestOk)}
+              iconLeft={<CheckCheck aria-hidden />}
+            >
               {t('field.inspection.restOk')}
             </Button>
           ) : null}
@@ -170,13 +231,21 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
           {items.map((key) => {
             const entry = form.checklist[key];
             const result = entry?.result;
-            const showNote = Boolean(entry?.note) || openNotes[key] || result === 'attention' || result === 'repair';
+            const showNote =
+              Boolean(entry?.note) ||
+              openNotes[key] ||
+              result === 'attention' ||
+              result === 'repair';
             return (
               <li
                 key={key}
                 className={cn(
                   'rounded-xl border bg-surface-1 p-3 shadow-card transition-colors sm:p-4',
-                  result === 'repair' ? 'border-danger/45' : result === 'attention' ? 'border-warning/45' : 'border-border',
+                  result === 'repair'
+                    ? 'border-danger/45'
+                    : result === 'attention'
+                      ? 'border-warning/45'
+                      : 'border-border',
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -194,7 +263,11 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
                     </button>
                   ) : null}
                 </div>
-                <div role="radiogroup" aria-labelledby={`item-${key}`} className="mt-2.5 grid grid-cols-3 gap-2">
+                <div
+                  role="radiogroup"
+                  aria-labelledby={`item-${key}`}
+                  className="mt-2.5 grid grid-cols-3 gap-2"
+                >
                   {RESULTS.map((value) => {
                     const on = result === value;
                     const Icon = RESULT_STYLE[value].icon;
@@ -208,10 +281,16 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
                         onClick={() => setResult(key, value)}
                         className={cn(
                           'flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1.5 text-sm font-bold transition-[background-color,border-color,color,box-shadow] duration-150 active:scale-[0.97] disabled:opacity-60',
-                          on ? RESULT_STYLE[value].on : 'border-border-strong/55 bg-surface-1 text-muted hover:border-border-strong hover:text-fg',
+                          on
+                            ? RESULT_STYLE[value].on
+                            : 'border-border-strong/55 bg-surface-1 text-muted hover:border-border-strong hover:text-fg',
                         )}
                       >
-                        <Icon aria-hidden className="size-4.5 shrink-0" strokeWidth={on ? 2.6 : 2} />
+                        <Icon
+                          aria-hidden
+                          className="size-4.5 shrink-0"
+                          strokeWidth={on ? 2.6 : 2}
+                        />
                         <span className="truncate">{t(`field.result.${value}`)}</span>
                       </button>
                     );
@@ -261,7 +340,13 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
               wrapperClassName="flex-1"
               maxLength={100}
             />
-            <Button variant="outline" onClick={addItem} disabled={!newItem.trim()} iconLeft={<Plus aria-hidden />} className="h-12">
+            <Button
+              variant="outline"
+              onClick={addItem}
+              disabled={!newItem.trim()}
+              iconLeft={<Plus aria-hidden />}
+              className="h-12"
+            >
               {t('field.common.add')}
             </Button>
           </div>
@@ -282,7 +367,12 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
                 label={reading.label[language]}
                 inputMode="decimal"
                 value={form.readings[reading.key] ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, readings: { ...f.readings, [reading.key]: e.target.value } }))}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    readings: { ...f.readings, [reading.key]: e.target.value },
+                  }))
+                }
                 trailing={<span className="text-sm text-subtle">{reading.unit}</span>}
                 disabled={!editable}
                 maxLength={20}
@@ -295,7 +385,11 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
       <Card padding="md" className="flex flex-col gap-4">
         <div>
           <h2 className="font-display text-heading">{t('field.inspection.overall')}</h2>
-          <p className="text-sm text-muted">{form.overall === 'auto' ? t('field.inspection.overallAuto') : t('field.inspection.overallManual')}</p>
+          <p className="text-sm text-muted">
+            {form.overall === 'auto'
+              ? t('field.inspection.overallAuto')
+              : t('field.inspection.overallManual')}
+          </p>
         </div>
         <SegmentedControl
           aria-label={t('field.inspection.overall')}
@@ -329,10 +423,18 @@ function InspectionEditor({ job, unit, finding }: { job: JobDetailDto; unit: Equ
       </Card>
 
       {editable ? (
-        <div className="sticky bottom-[calc(var(--ias-bottom-offset,0px)+0.75rem)] z-20">
-          <div className="glass-strong flex items-center gap-3 rounded-pill border border-border p-1.5 pl-5 shadow-pop">
-            <span className="hidden min-w-0 flex-1 text-sm text-muted sm:block">{t('field.inspection.progress', { checked, total: items.length })}</span>
-            <Button size="lg" onClick={submit} loading={save.isPending} iconLeft={<Save aria-hidden />} className="h-14 flex-1 sm:flex-none">
+        <div className={STICKY_BAR_CLASS}>
+          <div className="glass-strong flex items-center gap-3 rounded-pill border border-border p-1.5 shadow-pop sm:pl-5">
+            <span className="hidden min-w-0 flex-1 text-sm text-muted sm:block">
+              {t('field.inspection.progress', { checked, total: items.length })}
+            </span>
+            <Button
+              size="lg"
+              onClick={submit}
+              loading={save.isPending}
+              iconLeft={<Save aria-hidden />}
+              className="h-14 flex-1 sm:flex-none"
+            >
               {t('field.inspection.save')}
             </Button>
           </div>

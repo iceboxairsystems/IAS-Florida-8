@@ -4,7 +4,13 @@ import { Ban, Copy, FileDown, Mail, MessageSquareText, Send, ThumbsDown } from '
 import type { EstimateDto } from '@ias/shared';
 import { Button, Dialog, Sheet, Textarea, cn, useToast } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
-import { estimatePdfUrl, useDeclineEstimate, useDuplicateEstimate, useSendEstimate, useVoidEstimate } from '../api';
+import {
+  estimatePdfUrl,
+  useDeclineEstimate,
+  useDuplicateEstimate,
+  useSendEstimate,
+  useVoidEstimate,
+} from '../api';
 import { useEstimatesT } from '../i18n';
 
 /** Confirm sending (or re-sending) the estimate to the customer by text and email. */
@@ -44,11 +50,18 @@ export function SendSheet({
             onClick={() =>
               send.mutate(undefined, {
                 onSuccess: (next) => {
-                  toast.success(resend ? t('estimates.send.resent') : t('estimates.send.sent'), t('estimates.send.sentHint', { customer: estimate.customer.displayName }));
+                  toast.success(
+                    resend ? t('estimates.send.resent') : t('estimates.send.sent'),
+                    t('estimates.send.sentHint', { customer: estimate.customer.displayName }),
+                  );
                   onClose();
                   onSent?.(next);
                 },
-                onError: (e) => toast.error(t('estimates.send.failed'), errorMessage(e, t('estimates.error.generic'))),
+                onError: (e) =>
+                  toast.error(
+                    t('estimates.send.failed'),
+                    errorMessage(e, t('estimates.error.generic')),
+                  ),
               })
             }
           >
@@ -69,11 +82,16 @@ export function SendSheet({
           </div>
         </div>
         <p className="text-sm text-muted">
-          {t('estimates.send.explain', { language: t(`estimates.language.${estimate.customer.language}`) })}
+          {t('estimates.send.explain', {
+            language: t(`estimates.language.${estimate.customer.language}`),
+          })}
         </p>
         {!resend ? <p className="text-sm text-muted">{t('estimates.send.locks')}</p> : null}
         {empty.length ? (
-          <p role="alert" className="rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm font-semibold text-fg">
+          <p
+            role="alert"
+            className="rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm font-semibold text-fg"
+          >
             {t('estimates.send.emptyOptions', { names: empty.map((o) => o.name).join(', ') })}
           </p>
         ) : null}
@@ -83,7 +101,15 @@ export function SendSheet({
 }
 
 /** PDF, duplicate, decline and void. */
-export function MoreSheet({ estimate, open, onClose }: { estimate: EstimateDto; open: boolean; onClose: () => void }) {
+export function MoreSheet({
+  estimate,
+  open,
+  onClose,
+}: {
+  estimate: EstimateDto;
+  open: boolean;
+  onClose: () => void;
+}) {
   const t = useEstimatesT();
   const toast = useToast();
   const navigate = useNavigate();
@@ -92,15 +118,30 @@ export function MoreSheet({ estimate, open, onClose }: { estimate: EstimateDto; 
   const open_ = estimate.status === 'sent' || estimate.status === 'viewed';
   const canVoid = !estimate.locked && (estimate.status === 'draft' || open_);
 
-  const row = 'flex h-14 w-full items-center gap-3 rounded-lg px-3 text-left text-[0.9375rem] font-semibold transition-colors hover:bg-fg/6 [&_svg]:size-5';
+  const row =
+    'flex h-14 w-full items-center gap-3 rounded-lg px-3 text-left text-[0.9375rem] font-semibold transition-colors hover:bg-fg/6 [&_svg]:size-5';
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} title={t('estimates.more.title')} description={estimate.numberLabel} side="bottom">
+      <Sheet
+        open={open}
+        onClose={onClose}
+        title={t('estimates.more.title')}
+        description={estimate.numberLabel}
+        side="bottom"
+      >
         <div className="flex flex-col pb-2">
-          <a className={row} href={estimatePdfUrl(estimate.id, estimate.customer.language)} target="_blank" rel="noopener noreferrer" onClick={onClose}>
+          <a
+            className={row}
+            href={estimatePdfUrl(estimate.id, estimate.customer.language)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onClose}
+          >
             <FileDown aria-hidden className="text-primary" />
-            {t('estimates.more.pdf', { language: t(`estimates.language.${estimate.customer.language}`) })}
+            {t('estimates.more.pdf', {
+              language: t(`estimates.language.${estimate.customer.language}`),
+            })}
           </a>
           <a
             className={row}
@@ -110,7 +151,11 @@ export function MoreSheet({ estimate, open, onClose }: { estimate: EstimateDto; 
             onClick={onClose}
           >
             <FileDown aria-hidden className="text-subtle" />
-            {t('estimates.more.pdf', { language: t(`estimates.language.${estimate.customer.language === 'es' ? 'en' : 'es'}`) })}
+            {t('estimates.more.pdf', {
+              language: t(
+                `estimates.language.${estimate.customer.language === 'es' ? 'en' : 'es'}`,
+              ),
+            })}
           </a>
           <button
             type="button"
@@ -123,7 +168,11 @@ export function MoreSheet({ estimate, open, onClose }: { estimate: EstimateDto; 
                   toast.success(t('estimates.more.duplicated', { number: copy.numberLabel }));
                   navigate(`/estimates/${copy.id}`);
                 },
-                onError: (e) => toast.error(t('estimates.more.failed'), errorMessage(e, t('estimates.error.generic'))),
+                onError: (e) =>
+                  toast.error(
+                    t('estimates.more.failed'),
+                    errorMessage(e, t('estimates.error.generic')),
+                  ),
               })
             }
           >
@@ -137,7 +186,11 @@ export function MoreSheet({ estimate, open, onClose }: { estimate: EstimateDto; 
             </button>
           ) : null}
           {canVoid ? (
-            <button type="button" className={cn(row, 'text-danger')} onClick={() => setReasonFor('void')}>
+            <button
+              type="button"
+              className={cn(row, 'text-danger')}
+              onClick={() => setReasonFor('void')}
+            >
               <Ban aria-hidden />
               {t('estimates.more.void')}
             </button>
@@ -196,10 +249,16 @@ function ReasonDialog({
             onClick={() =>
               mutation.mutate(reason.trim() || null, {
                 onSuccess: () => {
-                  toast.success(kind === 'void' ? t('estimates.more.voided') : t('estimates.more.declined'));
+                  toast.success(
+                    kind === 'void' ? t('estimates.more.voided') : t('estimates.more.declined'),
+                  );
                   onDone();
                 },
-                onError: (e) => toast.error(t('estimates.more.failed'), errorMessage(e, t('estimates.error.generic'))),
+                onError: (e) =>
+                  toast.error(
+                    t('estimates.more.failed'),
+                    errorMessage(e, t('estimates.error.generic')),
+                  ),
               })
             }
           >
@@ -208,7 +267,15 @@ function ReasonDialog({
         </>
       }
     >
-      <Textarea label={t('estimates.more.reason')} optional value={reason} onChange={(e) => setReason(e.target.value)} rows={2} autoGrow maxLength={1000} />
+      <Textarea
+        label={t('estimates.more.reason')}
+        optional
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        rows={2}
+        autoGrow
+        maxLength={1000}
+      />
     </Dialog>
   );
 }

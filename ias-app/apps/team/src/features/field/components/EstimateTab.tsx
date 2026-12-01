@@ -13,7 +13,9 @@ export function EstimateTab({ job }: { job: JobDetailDto }) {
   const [creating, setCreating] = useState(false);
   const returnTo = `/field/jobs/${job.id}?tab=estimate`;
   const canCreate = job.status !== 'completed' && job.status !== 'canceled';
-  const estimates = [...job.estimates].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const estimates = [...job.estimates].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -24,7 +26,11 @@ export function EstimateTab({ job }: { job: JobDetailDto }) {
           description={t('field.estimate.noneHint')}
           action={
             canCreate ? (
-              <Button size="lg" onClick={() => setCreating(true)} iconLeft={<FilePlus2 aria-hidden />}>
+              <Button
+                size="lg"
+                onClick={() => setCreating(true)}
+                iconLeft={<FilePlus2 aria-hidden />}
+              >
                 {t('field.estimate.create')}
               </Button>
             ) : undefined
@@ -33,9 +39,15 @@ export function EstimateTab({ job }: { job: JobDetailDto }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {estimates.map((estimate) => {
-            const signable = estimate.status === 'sent' || estimate.status === 'viewed' || estimate.status === 'draft';
+            const signable =
+              estimate.status === 'sent' ||
+              estimate.status === 'viewed' ||
+              estimate.status === 'draft';
             return (
-              <li key={estimate.id} className="rounded-xl border border-border bg-surface-1 shadow-card">
+              <li
+                key={estimate.id}
+                className="rounded-xl border border-border bg-surface-1 shadow-card"
+              >
                 <Link
                   to={`/estimates/${estimate.id}?from=${encodeURIComponent(returnTo)}`}
                   className="flex items-center gap-3 rounded-t-xl p-4 transition-colors hover:bg-fg/3"
@@ -65,7 +77,9 @@ export function EstimateTab({ job }: { job: JobDetailDto }) {
                       to={`/estimates/${estimate.id}?from=${encodeURIComponent(returnTo)}`}
                       className={buttonClasses({ variant: 'outline', className: 'h-12 flex-1' })}
                     >
-                      {estimate.status === 'draft' ? t('field.estimate.edit') : t('field.estimate.open')}
+                      {estimate.status === 'draft'
+                        ? t('field.estimate.edit')
+                        : t('field.estimate.open')}
                     </Link>
                     <Link
                       to={`/estimates/${estimate.id}/sign?from=${encodeURIComponent(returnTo)}`}
@@ -82,14 +96,25 @@ export function EstimateTab({ job }: { job: JobDetailDto }) {
         </ul>
       )}
       {estimates.length > 0 && canCreate ? (
-        <Button variant="outline" size="lg" fullWidth onClick={() => setCreating(true)} iconLeft={<FilePlus2 aria-hidden />}>
+        <Button
+          variant="outline"
+          size="lg"
+          fullWidth
+          onClick={() => setCreating(true)}
+          iconLeft={<FilePlus2 aria-hidden />}
+        >
           {t('field.estimate.createAnother')}
         </Button>
       ) : null}
       <CreateEstimateSheet
         open={creating}
         onClose={() => setCreating(false)}
-        job={{ id: job.id, summary: job.summary, customerLanguage: job.customer.language, displayNumber: job.displayNumber }}
+        job={{
+          id: job.id,
+          summary: job.summary,
+          customerLanguage: job.customer.language,
+          displayNumber: job.displayNumber,
+        }}
         returnTo={returnTo}
       />
     </div>

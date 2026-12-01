@@ -53,3 +53,9 @@ export function useLocalized() {
   const { language } = useI18n();
   return <T,>(value: Record<'en' | 'es', T>): T => value[language];
 }
+
+/** Billing interval label ("month", "quarter", "year"); unknown values are shown as they come. */
+export function useIntervalLabel() {
+  const t = useAppT();
+  return (value: string) => (value === 'month' || value === 'quarter' || value === 'year' ? t(`interval.${value}`) : value);
+}
