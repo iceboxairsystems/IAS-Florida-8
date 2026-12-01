@@ -281,7 +281,7 @@ async function notifyInvoiceSent(tx: DbOrTx, invoice: InvoiceRow, now: Date): Pr
       key: 'invoice_sent',
       customerId: invoice.customerId,
       vars: {
-        customerName: customer?.displayName ?? '',
+        customerName: customer?.firstName || customer?.displayName || '',
         invoiceNumber: invoiceNumberLabel(invoice.number),
         // Amount due now (the whole total on a new invoice).
         amount: formatMoney(balanceOf(invoice), language),

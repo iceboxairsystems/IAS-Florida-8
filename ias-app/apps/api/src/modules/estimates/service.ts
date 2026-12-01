@@ -941,7 +941,7 @@ export async function sendEstimate(
       key: 'estimate_sent',
       customerId: estimate.customerId,
       vars: {
-        customerName: bundle.customer.displayName,
+        customerName: bundle.customer.firstName || bundle.customer.displayName,
         estimateNumber: estimateNumberLabel(estimate.number),
         title: estimate.title,
         amount:

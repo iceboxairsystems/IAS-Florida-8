@@ -20,6 +20,7 @@ import {
   lt,
   lte,
   or,
+  sql,
   type SQL,
 } from 'drizzle-orm';
 import {
@@ -296,7 +297,7 @@ async function visitsDueWithoutJob(db: DbOrTx, until: string, now: Date): Promis
     .select({
       visit: membershipVisits,
       membership: memberships,
-      customerName: customers.displayName,
+      customerName: sql<string>`coalesce(nullif(${customers.firstName}, ''), ${customers.displayName})`,
       property: properties,
     })
     .from(membershipVisits)

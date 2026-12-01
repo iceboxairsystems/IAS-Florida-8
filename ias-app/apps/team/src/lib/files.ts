@@ -4,14 +4,18 @@
  * then saved from a blob. Photos and PDFs use short-lived signed links
  * instead (lib/signedUrls.ts), which <img> and the system browser can open.
  */
-import { api } from './api';
+import { api, getUiLanguage } from './api';
 import { getPlatform } from './platform';
 import { getSessionToken } from './session';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 async function fetchBlob(url: string): Promise<Blob> {
-  const headers: Record<string, string> = { 'X-Requested-With': 'ias-app', 'X-Client-Platform': getPlatform() };
+  const headers: Record<string, string> = {
+    'X-Requested-With': 'ias-app',
+    'X-Client-Platform': getPlatform(),
+    'Accept-Language': getUiLanguage(),
+  };
   const token = await getSessionToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(url, { headers, credentials: 'include' });
