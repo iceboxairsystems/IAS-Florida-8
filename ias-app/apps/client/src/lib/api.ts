@@ -2,17 +2,33 @@
  * The single API client for this app. Use it only through TanStack Query
  * hooks in src/api/*. Never call fetch directly.
  */
-import { ApiError, createApiClient } from '@ias/shared';
+import { ApiError, createApiClient, type Language } from '@ias/shared';
 import { getPlatform } from './platform';
 import { getSessionToken } from './session';
 
 /** Fired when the API says the session is gone; the auth provider listens and shows sign-in. */
 export const UNAUTHORIZED_EVENT = 'ias:unauthorized';
 
+/**
+ * The language the app shows, as @ias/ui's I18nProvider picks it (saved choice in
+ * localStorage "ias.language", else the device language). Sent as Accept-Language
+ * so API error messages come back in it.
+ */
+export function getUiLanguage(): Language {
+  try {
+    const stored = window.localStorage.getItem('ias.language');
+    if (stored === 'en' || stored === 'es') return stored;
+  } catch {
+    /* storage unavailable */
+  }
+  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es') ? 'es' : 'en';
+}
+
 export const api = createApiClient({
   baseUrl: (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, ''),
   platform: getPlatform(),
   getToken: getSessionToken,
+  getLanguage: getUiLanguage,
   onUnauthorized: (error) => window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: error })),
 });
 

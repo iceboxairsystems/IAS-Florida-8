@@ -5,6 +5,8 @@
  * `credentials: 'include'` and send the CSRF header.
  * iPhone/Android (Capacitor): pass `getToken` and the token is sent as a
  * Bearer header (cookies are unreliable inside native web views).
+ * Pass `getLanguage` so the API answers errors in the app's language
+ * (sent as Accept-Language).
  */
 import { API_PREFIX, type ApiErrorBody, type ApiErrorCode } from './api/common';
 
@@ -30,11 +32,22 @@ export interface ApiClientOptions {
   getToken?: () => string | null | Promise<string | null>;
   /** "web" | "ios" | "android" — sent as X-Client-Platform. */
   platform?: string;
+  /** The app's current language ("en" | "es"), sent as Accept-Language so error messages come back in it. */
+  getLanguage?: () => string | null | undefined;
   /** Called on 401 so the app can return to the sign-in screen. */
   onUnauthorized?: (error: ApiError) => void;
 }
 
 type Query = Record<string, string | number | boolean | null | undefined>;
+
+/** Errors the client makes up itself (no response from the API). */
+const CLIENT_MESSAGES = {
+  offline: {
+    en: 'No connection. Check your internet and try again.',
+    es: 'Sin conexión. Revisa tu internet e inténtalo de nuevo.',
+  },
+  generic: { en: 'Something went wrong. Please try again.', es: 'Algo salió mal. Inténtalo de nuevo.' },
+} as const;
 
 export interface ApiClient {
   get<T>(path: string, query?: Query): Promise<T>;
@@ -67,6 +80,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   ): Promise<T> => {
     const headers: Record<string, string> = { 'X-Requested-With': 'ias-app', Accept: 'application/json' };
     if (options.platform) headers['X-Client-Platform'] = options.platform;
+    const language = options.getLanguage?.() || null;
+    if (language) headers['Accept-Language'] = language;
+    const clientMessage = (key: keyof typeof CLIENT_MESSAGES) =>
+      CLIENT_MESSAGES[key][language?.toLowerCase().startsWith('es') ? 'es' : 'en'];
     const token = options.getToken ? await options.getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
     if (extra.idempotencyKey) headers['Idempotency-Key'] = extra.idempotencyKey;
@@ -86,7 +103,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         credentials: 'include',
       });
     } catch {
-      throw new ApiError(0, 'service_unavailable', 'No connection. Check your internet and try again.');
+      throw new ApiError(0, 'service_unavailable', clientMessage('offline'));
     }
 
     if (response.status === 204) return undefined as T;
@@ -97,7 +114,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const error = new ApiError(
         response.status,
         err?.code ?? (response.status >= 500 ? 'internal' : 'bad_request'),
-        err?.message ?? 'Something went wrong. Please try again.',
+        err?.message ?? clientMessage('generic'),
         err?.fields,
         err?.requestId,
         (data as Record<string, unknown> | null) ?? undefined,

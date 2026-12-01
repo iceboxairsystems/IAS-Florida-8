@@ -8,6 +8,7 @@ import { API_PREFIX, type ApiErrorBody } from '@ias/shared';
 import type { AppConfig } from './config';
 import type { Database } from './db/client';
 import { AppError } from './lib/errors';
+import { localizeErrorPayload, reportOnce, requestLanguage } from './lib/i18n';
 import { rateLimitKey } from './lib/rate-limit';
 import { createStorage, type Storage } from './lib/storage';
 import authPlugin from './plugins/auth';
@@ -91,6 +92,17 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     limits: { fileSize: 15 * 1024 * 1024, files: 10, fields: 20, fieldSize: 64 * 1024 },
   });
   await app.register(authPlugin);
+
+  // Every error body ({ error: { code, message, fields } }) leaves in the caller's language
+  // (Accept-Language: es → Spanish, see lib/i18n.ts). As a hook it also covers the 404 handler,
+  // the rate limiter and route-level error handlers (schedule conflicts). Codes never change.
+  const warnUntranslated =
+    config.NODE_ENV === 'production'
+      ? undefined
+      : reportOnce((message) => app.log.warn({ untranslated: message }, 'error message has no Spanish translation'));
+  app.addHook('preSerialization', async (request, reply, payload) =>
+    reply.statusCode >= 400 ? localizeErrorPayload(payload, requestLanguage(request), warnUntranslated) : payload,
+  );
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const send = (status: number, body: ApiErrorBody) => {
