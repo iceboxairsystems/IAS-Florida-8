@@ -29,5 +29,7 @@ export default defineConfig({
     navigationTimeout: 30_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // E2E_SLOWMO=<ms> slows every action down, for watchable walkthrough recordings.
+    launchOptions: { slowMo: Number(process.env.E2E_SLOWMO ?? 0) },
   },
 });

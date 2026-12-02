@@ -38,8 +38,13 @@ export async function newActor(
   options: BrowserContextOptions & { phone?: boolean; theme?: 'dark' | 'sol'; language?: 'en' | 'es' } = {},
 ): Promise<Actor> {
   const { phone, theme, language, ...contextOptions } = options;
+  // E2E_VIDEO_DIR=<folder> records every phone screen (used for walkthrough videos).
+  const videoDir = process.env.E2E_VIDEO_DIR;
   const context = await browser.newContext({
     ...(phone ? { viewport: PHONE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
+    ...(phone && videoDir
+      ? { recordVideo: { dir: videoDir, size: { width: PHONE_VIEWPORT.width * 2, height: PHONE_VIEWPORT.height * 2 } } }
+      : {}),
     ...contextOptions,
   });
   await context.clock.install({ time: now() });
