@@ -1,13 +1,14 @@
 import { Link, useParams } from 'react-router';
-import { CalendarPlus, ClipboardCheck, ShieldCheck } from 'lucide-react';
+import { Box, CalendarPlus, ClipboardCheck, Printer, ShieldCheck } from 'lucide-react';
 import type { Refrigerant } from '@ias/shared';
-import { EmptyState, EquipmentCard, Skeleton, addressToString, buttonClasses, useFormatters, useT } from '@ias/ui';
-import { useEquipment } from '../../api/portal';
+import { EmptyState, EquipmentCard, QrCode, Skeleton, addressToString, buttonClasses, useFormatters, useT } from '@ias/ui';
+import { useEquipment, usePortalMe } from '../../api/portal';
 import { FindingCard } from '../../components/Findings';
 import { Page, Section } from '../../components/Page';
 import { PhotoGrid, type PhotoRef } from '../../components/Photos';
 import { LoadError } from '../../components/QueryState';
 import { useAppT } from '../../i18n';
+import { homeModelAnchor } from '../../model3d/data';
 
 export function EquipmentDetailScreen() {
   const { id } = useParams();
@@ -15,6 +16,8 @@ export function EquipmentDetailScreen() {
   const ui = useT();
   const f = useFormatters();
   const query = useEquipment(id);
+  const me = usePortalMe();
+  const commercial = me.data?.customer.type === 'commercial';
 
   if (query.isPending) {
     return (
@@ -98,6 +101,28 @@ export function EquipmentDetailScreen() {
                 </div>
               ) : null}
             </dl>
+          ) : null}
+          <Link to={`/my-home#${homeModelAnchor(property.id)}`} className={buttonClasses({ variant: 'outline', fullWidth: true })}>
+            <Box aria-hidden />
+            {commercial ? t('model3d.seeInBuilding') : t('model3d.seeInHome')}
+          </Link>
+          {query.data.qrUrl ? (
+            <section aria-labelledby="unit-qr-title" className="flex items-center gap-4 rounded-xl border border-border bg-surface-1 p-4">
+              <QrCode value={query.data.qrUrl} label={t('qr.alt')} size={88} className="rounded-md p-0.5" />
+              <div className="min-w-0 flex-1">
+                <h2 id="unit-qr-title" className="font-sans text-[0.9375rem] font-bold tracking-normal text-fg">
+                  {t('qr.title')}
+                </h2>
+                <p className="mt-0.5 text-caption leading-snug text-muted">{t('qr.body')}</p>
+                <Link
+                  to={`/equipment/${unit.id}/sticker`}
+                  className="mt-1 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-sm font-semibold text-primary hover:underline"
+                >
+                  <Printer aria-hidden className="size-4" />
+                  {t('qr.print')}
+                </Link>
+              </div>
+            </section>
           ) : null}
         </div>
 

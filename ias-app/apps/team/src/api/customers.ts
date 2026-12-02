@@ -15,6 +15,7 @@ import type {
   EquipmentCreateInput,
   EquipmentDto,
   EquipmentHistoryDto,
+  EquipmentQrDto,
   EquipmentUpdateInput,
   NotificationDto,
   Page,
@@ -22,6 +23,7 @@ import type {
   PortalUserUpdateInput,
   PropertyCreateInput,
   PropertyDto,
+  PropertyQrSheetDto,
   PropertyUpdateInput,
   RegistrationApproveInput,
   RegistrationApproveResultDto,
@@ -213,4 +215,21 @@ export function useRegistrationActions() {
       onSuccess,
     }),
   };
+}
+
+/**
+ * Sticker codes to print: one unit, or every active unit of an address. The
+ * POST creates missing codes (idempotent), so it is safe as a query.
+ */
+export function useStickerCodes(target: { equipmentId: string | null; propertyId: string | null }) {
+  const { equipmentId, propertyId } = target;
+  return useQuery({
+    queryKey: ['qr-stickers', equipmentId ?? '', propertyId ?? ''],
+    enabled: Boolean(equipmentId || propertyId),
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<EquipmentQrDto[]> => {
+      if (equipmentId) return [await api.post<EquipmentQrDto>(`/team/equipment/${equipmentId}/qr`, {})];
+      return (await api.post<PropertyQrSheetDto>(`/team/properties/${propertyId}/equipment-qr`, {})).items;
+    },
+  });
 }

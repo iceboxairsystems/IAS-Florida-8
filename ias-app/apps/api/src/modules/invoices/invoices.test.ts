@@ -676,7 +676,8 @@ describe('recalculateInvoicePaymentStatus', () => {
       paidAt: null,
     });
 
-    const paidAt = new Date('2026-12-02T14:00:00Z');
+    // The last payment's time, after the first one (created now): the top of the next hour.
+    const paidAt = new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000 + 3_600_000);
     await addPayment(t.db, {
       invoiceId: id,
       customerId: customer.id,

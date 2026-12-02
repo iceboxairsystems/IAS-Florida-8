@@ -1,6 +1,7 @@
 /**
- * Minimal QR code encoder (ISO/IEC 18004), byte mode, versions 1–40, used to
- * show the authenticator-app setup code (otpauth:// URI) without a dependency.
+ * Minimal QR code encoder (ISO/IEC 18004), byte mode, versions 1–40, without a
+ * dependency. Used for the authenticator-app setup code (otpauth:// URI) in the
+ * team app and for the equipment QR stickers (both apps); render with <QrCode />.
  * Structure follows the well-known reference algorithm: data bits → Reed–Solomon
  * error correction with block interleaving → function patterns → zig-zag
  * placement → best of the 8 masks.

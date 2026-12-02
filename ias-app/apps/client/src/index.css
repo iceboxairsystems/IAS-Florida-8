@@ -28,3 +28,11 @@ body {
     animation: none;
   }
 }
+
+/*
+ * The 3D drawing of a home or building (<BuildingModel />). Canvas style from
+ * docs/model3d-kit/SPEC.md "Page contract", verbatim.
+ */
+.stage canvas{width:100%;height:340px;display:block;touch-action:pan-y;cursor:grab;border-radius:18px;
+  background:radial-gradient(ellipse at 50% 35%,rgba(56,189,248,.2),transparent 65%),linear-gradient(180deg,#071a30,#050b14)}
+.stage canvas:active{cursor:grabbing}

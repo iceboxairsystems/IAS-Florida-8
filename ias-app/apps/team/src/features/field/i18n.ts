@@ -108,6 +108,9 @@ export const fieldDictionaries = defineDictionaries({
     'field.equipment.noneHint':
       'Add each unit you find: type, brand, model and serial from the nameplate.',
     'field.equipment.add': 'Add equipment',
+    'field.equipment.qr': 'QR sticker',
+    'field.equipment.qrAria': 'Print the QR sticker of {name}',
+    'field.equipment.printAll': 'Print all stickers',
     'field.equipment.addTitle': 'Add equipment',
     'field.equipment.editTitle': 'Equipment details',
     'field.equipment.sheetHint':
@@ -346,6 +349,9 @@ export const fieldDictionaries = defineDictionaries({
     'field.equipment.noneHint':
       'Agrega cada equipo que encuentres: tipo, marca, modelo y serie de la placa.',
     'field.equipment.add': 'Agregar equipo',
+    'field.equipment.qr': 'Etiqueta QR',
+    'field.equipment.qrAria': 'Imprimir la etiqueta QR de {name}',
+    'field.equipment.printAll': 'Imprimir todas las etiquetas',
     'field.equipment.addTitle': 'Agregar equipo',
     'field.equipment.editTitle': 'Datos del equipo',
     'field.equipment.sheetHint': 'Copia lo que puedas de la placa. Todo es opcional menos el tipo.',

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { MapPin } from 'lucide-react';
-import type { County } from '@ias/shared';
+import { BUILDING_SHAPES, type BuildingShape, type County } from '@ias/shared';
 import { Button, Card, Input, Select, useToast } from '@ias/ui';
 import { useCreateProperty } from '../../api/portal';
 import { Page } from '../../components/Page';
@@ -17,6 +17,9 @@ interface FormState {
   state: string;
   zip: string;
   county: County | '';
+  /** '' = let the app choose (house for homes, office for businesses). */
+  buildingShape: BuildingShape | '';
+  floors: string;
 }
 
 type Field = keyof FormState;
@@ -29,7 +32,17 @@ export function AddPropertyScreen() {
   const errorMessage = useErrorMessage();
   const create = useCreateProperty();
   const returnTo = params.get('return') ?? '/my-home';
-  const [form, setForm] = useState<FormState>({ label: '', line1: '', line2: '', city: '', state: 'FL', zip: '', county: '' });
+  const [form, setForm] = useState<FormState>({
+    label: '',
+    line1: '',
+    line2: '',
+    city: '',
+    state: 'FL',
+    zip: '',
+    county: '',
+    buildingShape: '',
+    floors: '1',
+  });
   const [errors, setErrors] = useState<Partial<Record<Field | 'form', string>>>({});
 
   const set = (key: Field, value: string) => {
@@ -44,6 +57,8 @@ export function AddPropertyScreen() {
     if (!form.city.trim()) next.city = t('address.required');
     if (!/^\d{5}(-\d{4})?$/.test(form.zip.trim())) next.zip = t('address.zipInvalid');
     if (!/^[A-Za-z]{2}$/.test(form.state.trim())) next.state = t('address.required');
+    const floors = Number(form.floors.trim() || '1');
+    if (!Number.isInteger(floors) || floors < 1 || floors > 60) next.floors = t('floors.invalid');
     setErrors(next);
     if (Object.keys(next).length) return;
     try {
@@ -55,6 +70,8 @@ export function AddPropertyScreen() {
         state: form.state.trim().toUpperCase(),
         zip: form.zip.trim(),
         county: form.county || undefined,
+        buildingShape: form.buildingShape || undefined,
+        floors,
       });
       toast.success(t('address.saved'));
       navigate(returnTo.startsWith('/') ? returnTo : '/my-home', { replace: true });
@@ -138,6 +155,31 @@ export function AddPropertyScreen() {
             hint={t('address.serviceArea')}
             optional
           />
+          <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4">
+            <Select
+              label={t('shape.label')}
+              value={form.buildingShape}
+              onChange={(e) => set('buildingShape', e.target.value)}
+              options={[
+                { value: '', label: t('shape.auto') },
+                ...BUILDING_SHAPES.map((shape) => ({ value: shape, label: t(`shape.${shape}`) })),
+              ]}
+              error={errors.buildingShape}
+              optional
+            />
+            <Input
+              label={t('floors.label')}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={60}
+              step={1}
+              value={form.floors}
+              onChange={(e) => set('floors', e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
+              error={errors.floors}
+            />
+          </div>
+          <p className="-mt-3 text-caption text-subtle">{t('shape.hint')}</p>
           {errors.form ? (
             <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
               {errors.form}

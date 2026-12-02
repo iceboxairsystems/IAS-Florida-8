@@ -2,7 +2,7 @@
  * Who is signed in. The source of truth is GET /auth/me (the web session is an
  * HttpOnly cookie we can't read; native apps keep a token in Preferences).
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AuthNextStep, AuthSessionResponse, MeResponse, PortalWho } from '@ias/shared';
 import { ApiError, api, UNAUTHORIZED_EVENT } from './api';
@@ -19,8 +19,13 @@ export interface SessionValue {
   /** Store a successful sign-in (token on native, cached identity everywhere). */
   signedIn: (response: AuthSessionResponse) => Promise<void>;
   signOut: () => Promise<void>;
-  /** Forget the session locally (after account deletion or a 401). */
-  forget: () => Promise<void>;
+  /** Forget the session locally (after account deletion or a 401). `onPurpose`: the person chose to leave. */
+  forget: (options?: { onPurpose?: boolean }) => Promise<void>;
+  /**
+   * The person signed out themselves (not an expired session): the app goes to
+   * Welcome instead of asking to sign in again to come back to the same page.
+   */
+  signedOutOnPurpose: boolean;
   refresh: () => Promise<unknown>;
   /** Update the cached identity (e.g. after changing name or language). */
   patchWho: (patch: Partial<PortalWho>) => void;
@@ -90,7 +95,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status < 500 && error.status !== 0),
   });
 
-  const forget = useCallback(async () => {
+  const [signedOutOnPurpose, setSignedOutOnPurpose] = useState(false);
+
+  const forget = useCallback(async (options: { onPurpose?: boolean } = {}) => {
+    if (options.onPurpose) setSignedOutOnPurpose(true);
     setHint(false);
     await setSessionToken(null);
     await queryClient.cancelQueries();
@@ -109,6 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signedIn = useCallback(
     async (response: AuthSessionResponse) => {
+      setSignedOutOnPurpose(false);
       await setSessionToken(response.token ?? null);
       setHint(true);
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
@@ -124,7 +133,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch {
       /* Signing out locally is what matters. */
     }
-    await forget();
+    await forget({ onPurpose: true });
   }, [forget]);
 
   const patchWho = useCallback(
@@ -148,10 +157,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signedIn,
       signOut,
       forget,
+      signedOutOnPurpose,
       refresh: () => query.refetch(),
       patchWho,
     }),
-    [status, who, me?.next, signedIn, signOut, forget, query, patchWho],
+    [status, who, me?.next, signedIn, signOut, forget, signedOutOnPurpose, query, patchWho],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

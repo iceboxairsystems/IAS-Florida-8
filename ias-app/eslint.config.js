@@ -13,6 +13,8 @@ export default tseslint.config(
       'apps/*/ios/**',
       'apps/*/android/**',
       'apps/api/drizzle/**',
+      // The owner's reference kit (kept exactly as delivered); the app's port is apps/client/src/model3d.
+      'docs/model3d-kit/**',
     ],
   },
   js.configs.recommended,

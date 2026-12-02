@@ -13,6 +13,7 @@ import {
   formatCountdown,
   initialSignInState,
   parseContact,
+  returnPathFrom,
   secondsUntilResend,
   signInReducer,
   type ContactMethod,
@@ -55,6 +56,8 @@ export function SignInScreen() {
   const location = useLocation();
   const session = useSession();
   const routeState = (location.state ?? {}) as SignInLocationState;
+  // Where to go after signing in: router state (in-app links) or ?from= (e.g. a scanned QR sticker's page).
+  const returnTo = returnPathFrom(location);
 
   const [state, dispatch] = useReducer(signInReducer, routeState, (init): SignInState => {
     const base = initialSignInState();
@@ -73,7 +76,7 @@ export function SignInScreen() {
   const finish = async (response: AuthSessionResponse) => {
     await session.signedIn(response);
     if (response.next === 'awaiting_approval') navigate('/pending', { replace: true });
-    else navigate(routeState.from && routeState.from.startsWith('/') ? routeState.from : '/', { replace: true });
+    else navigate(returnTo ?? '/', { replace: true });
   };
 
   const requestCode = async (contact: ContactPayload) => api.post('/auth/portal/request-code', contact);

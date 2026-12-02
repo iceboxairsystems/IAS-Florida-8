@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ClipboardCheck, ClipboardList, EyeOff, Pencil, Plus } from 'lucide-react';
+import { ClipboardCheck, ClipboardList, EyeOff, Pencil, Plus, QrCode } from 'lucide-react';
 import type { EquipmentDto, FindingDto, JobDetailDto, Refrigerant } from '@ias/shared';
 import { Button, Card, EmptyState, EquipmentCard, StatusPill, buttonClasses, cn } from '@ias/ui';
 import { useFieldT } from '../i18n';
 import { isFieldEditable } from '../jobState';
+import { stickersHref } from '../../../lib/stickers';
 import { EquipmentSheet } from './EquipmentSheet';
 
 /** Latest finding per equipment id ("general" for findings without equipment). */
@@ -126,6 +127,14 @@ export function EquipmentTab({ job }: { job: JobDetailDto }) {
                       </Button>
                     </div>
                   ) : null}
+                  <Link
+                    to={stickersHref({ equipmentId: unit.id }, `/field/jobs/${job.id}`)}
+                    className={buttonClasses({ variant: 'outline', className: 'h-12 w-full' })}
+                    aria-label={t('field.equipment.qrAria', { name: unit.name || t(`equipment.type.${unit.type}`) })}
+                  >
+                    <QrCode aria-hidden />
+                    {t('field.equipment.qr')}
+                  </Link>
                 </div>
               }
             />
@@ -159,6 +168,16 @@ export function EquipmentTab({ job }: { job: JobDetailDto }) {
         >
           {t('field.equipment.add')}
         </Button>
+      ) : null}
+
+      {active.length > 1 ? (
+        <Link
+          to={stickersHref({ propertyId: job.property.id }, `/field/jobs/${job.id}`)}
+          className={buttonClasses({ variant: 'ghost', size: 'lg', fullWidth: true })}
+        >
+          <QrCode aria-hidden />
+          {t('field.equipment.printAll')}
+        </Link>
       ) : null}
 
       <EquipmentSheet

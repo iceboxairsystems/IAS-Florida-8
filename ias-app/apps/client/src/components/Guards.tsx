@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { AuroraBackground, ErrorState, LogoMark } from '@ias/ui';
 import { SessionProvider, useSession } from '../lib/auth';
 import { LanguageSync } from '../lib/language';
+import { returnPathFrom } from '../lib/signin';
 import { useAppT } from '../i18n';
 import type { SignInLocationState } from '../screens/auth/SignIn';
 
@@ -52,7 +53,7 @@ export function RequireActive() {
   if (session.status === 'error') return <SessionError onRetry={() => void session.refresh()} />;
   if (session.status === 'signedOut') {
     const from = `${location.pathname}${location.search}`;
-    if (location.pathname === '/') return <Navigate to="/welcome" replace />;
+    if (location.pathname === '/' || session.signedOutOnPurpose) return <Navigate to="/welcome" replace />;
     const state: SignInLocationState = { from };
     return <Navigate to="/sign-in" replace state={state} />;
   }
@@ -60,11 +61,16 @@ export function RequireActive() {
   return <Outlet />;
 }
 
-/** Welcome, sign-in and sign-up: skip them when already signed in. */
+/**
+ * Welcome, sign-in and sign-up: skip them when already signed in. Right after
+ * signing in this is what moves on, so it honors where the person was heading
+ * (router state or ?from=, e.g. a scanned QR sticker).
+ */
 export function PublicOnly() {
   const session = useSession();
+  const location = useLocation();
   if (session.status === 'loading') return <Splash />;
-  if (session.status === 'active') return <Navigate to="/" replace />;
+  if (session.status === 'active') return <Navigate to={returnPathFrom(location) ?? '/'} replace />;
   if (session.status === 'pending' || session.status === 'blocked') return <Navigate to="/pending" replace />;
   return <Outlet />;
 }

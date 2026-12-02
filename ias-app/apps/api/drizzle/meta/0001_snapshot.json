@@ -1,5 +1,5 @@
 {
-  "id": "e53afcf5-6fbf-459a-9edb-5b6a1b9c5f0e",
+  "id": "0d592cde-76b0-4eea-b500-ea92d0c4144c",
   "prevId": "f3466c77-849c-40e7-a7e4-5cbb0932ff44",
   "version": "7",
   "dialect": "postgresql",
@@ -641,6 +641,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "spot": {
+          "name": "spot",
+          "type": "equipment_spot",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "floor": {
+          "name": "floor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -733,7 +746,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "equipment_floor_range": {
+          "name": "equipment_floor_range",
+          "value": "\"equipment\".\"floor\" between 1 and 60"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.portal_users": {
@@ -1068,6 +1086,20 @@
           "notNull": true,
           "default": false
         },
+        "building_shape": {
+          "name": "building_shape",
+          "type": "building_shape",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "floors": {
+          "name": "floors",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -1124,7 +1156,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "properties_floors_range": {
+          "name": "properties_floors_range",
+          "value": "\"properties\".\"floors\" between 1 and 60"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.attachments": {
@@ -5745,6 +5782,19 @@
         "signature"
       ]
     },
+    "public.building_shape": {
+      "name": "building_shape",
+      "schema": "public",
+      "values": [
+        "house",
+        "townhouse",
+        "condo",
+        "office",
+        "tower",
+        "store",
+        "warehouse"
+      ]
+    },
     "public.county": {
       "name": "county",
       "schema": "public",
@@ -5768,6 +5818,16 @@
       "values": [
         "residential",
         "commercial"
+      ]
+    },
+    "public.equipment_spot": {
+      "name": "equipment_spot",
+      "schema": "public",
+      "values": [
+        "inside",
+        "attic",
+        "outside",
+        "roof"
       ]
     },
     "public.equipment_status": {

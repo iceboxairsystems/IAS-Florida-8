@@ -7,6 +7,8 @@ import {
   formatPhoneInput,
   initialSignInState,
   parseContact,
+  returnPathFrom,
+  safeReturnPath,
   sanitizeCode,
   secondsUntilResend,
   signInReducer,
@@ -129,5 +131,26 @@ describe('sign-in state machine', () => {
   it('starts at the code step after registering', () => {
     const s = signInReducer(initialSignInState(), { type: 'sent', contact: { phone: '+13055550177' }, at, origin: 'register' });
     expect(s).toMatchObject({ step: 'code', origin: 'register' });
+  });
+});
+
+describe('return path after signing in', () => {
+  it('keeps paths inside the app, like a scanned sticker', () => {
+    expect(safeReturnPath('/q/ABCDEFGHJKMN')).toBe('/q/ABCDEFGHJKMN');
+    expect(safeReturnPath('/invoices/123?pay=1')).toBe('/invoices/123?pay=1');
+  });
+  it('refuses anything that could leave the app', () => {
+    for (const bad of ['//evil.example', '/\\evil.example', 'https://evil.example', 'q/ABC', '', null, undefined, 42, `/${'x'.repeat(600)}`]) {
+      expect(safeReturnPath(bad)).toBeNull();
+    }
+  });
+});
+
+describe('return path from the sign-in location', () => {
+  it('prefers router state, then ?from=', () => {
+    expect(returnPathFrom({ state: { from: '/invoices/1' }, search: '?from=%2Fq%2FABCDEFGHJKMN' })).toBe('/invoices/1');
+    expect(returnPathFrom({ state: null, search: '?from=%2Fq%2FABCDEFGHJKMN' })).toBe('/q/ABCDEFGHJKMN');
+    expect(returnPathFrom({ state: { from: '//evil.example' }, search: '?from=https%3A%2F%2Fevil.example' })).toBeNull();
+    expect(returnPathFrom({ search: '' })).toBeNull();
   });
 });

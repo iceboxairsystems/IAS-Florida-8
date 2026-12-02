@@ -24,6 +24,7 @@ import {
   priceInvoice,
   toLocal,
   type BusinessSettings,
+  type BuildingShape,
   type CustomerType,
   type EquipmentType,
   type JobStatus,
@@ -127,6 +128,8 @@ interface DemoEquipment {
   filterSize?: string;
   installYear: number;
   location: string;
+  /** Floor of a unit inside a building with several floors (3D model). */
+  floor?: number;
 }
 
 interface DemoCustomer {
@@ -138,6 +141,8 @@ interface DemoCustomer {
   language: Language;
   smsConsent: boolean;
   address: { line1: string; city: string; zip: string; county: 'miami_dade' | 'broward'; lat: number; lng: number; accessNotes?: string };
+  /** Building in the client app's 3D model (default: house for homes, office for businesses). */
+  building?: { shape: BuildingShape; floors: number };
   equipment: DemoEquipment[];
   contacts?: { name: string; role: string; phone: string; email: string; language: Language; canApprove: boolean; isPrimary: boolean }[];
 }
@@ -151,7 +156,7 @@ const DEMO_CUSTOMERS: DemoCustomer[] = [
   { type: 'residential', first: 'María', last: 'Rodríguez', phone: '+13055550110', language: 'es', smsConsent: true, address: { line1: '1420 SW 22nd St', city: 'Miami', zip: '33145', county: 'miami_dade', lat: 25.7505, lng: -80.2201, accessNotes: 'Small dog in the back yard. Gate code 2580.' }, equipment: split('Carrier', '24ACC636', 3, 2016) },
   { type: 'residential', first: 'James', last: 'Carter', phone: '+13055550111', language: 'en', smsConsent: true, address: { line1: '4815 SW 8th St', city: 'Coral Gables', zip: '33134', county: 'miami_dade', lat: 25.7635, lng: -80.2725 }, equipment: [{ type: 'heat_pump', name: 'Heat pump', brand: 'Trane', model: '4TWR4036', tonnage: 3, seer: 14, refrigerant: 'R-22', installYear: 2007, location: 'Back yard' }] },
   { type: 'residential', first: 'Yolanda', last: 'Pérez', phone: '+13055550112', language: 'es', smsConsent: true, address: { line1: '10450 NW 41st St', city: 'Doral', zip: '33178', county: 'miami_dade', lat: 25.8105, lng: -80.3672 }, equipment: split('Lennox', 'ML14XC1', 2.5, 2019) },
-  { type: 'residential', first: 'Kevin', last: 'Nguyen', phone: '+13055550113', language: 'en', smsConsent: true, address: { line1: '3200 NE 188th St, Apt 1407', city: 'Aventura', zip: '33180', county: 'miami_dade', lat: 25.9479, lng: -80.1438, accessNotes: 'Check in at the front desk; service elevator in the back.' }, equipment: [{ type: 'mini_split', name: 'Living room mini split', brand: 'Daikin', model: 'FTX18', tonnage: 1.5, seer: 19, refrigerant: 'R-32', installYear: 2022, location: 'Balcony' }] },
+  { type: 'residential', first: 'Kevin', last: 'Nguyen', phone: '+13055550113', language: 'en', smsConsent: true, address: { line1: '3200 NE 188th St, Apt 1407', city: 'Aventura', zip: '33180', county: 'miami_dade', lat: 25.9479, lng: -80.1438, accessNotes: 'Check in at the front desk; service elevator in the back.' }, building: { shape: 'condo', floors: 1 }, equipment: [{ type: 'mini_split', name: 'Living room mini split', brand: 'Daikin', model: 'FTX18', tonnage: 1.5, seer: 19, refrigerant: 'R-32', installYear: 2022, location: 'Balcony' }] },
   { type: 'residential', first: 'Roberto', last: 'Gómez', phone: '+13055550114', language: 'es', smsConsent: false, address: { line1: '1855 W 60th St', city: 'Hialeah', zip: '33012', county: 'miami_dade', lat: 25.8762, lng: -80.3236 }, equipment: split('Goodman', 'GSX140361', 3, 2014) },
   { type: 'residential', first: 'Ashley', last: 'Brooks', phone: '+13055550115', language: 'en', smsConsent: true, address: { line1: '6700 SW 112th Ave', city: 'Miami', zip: '33173', county: 'miami_dade', lat: 25.7048, lng: -80.3788 }, equipment: [...split('Rheem', 'RA1648', 4, 2018), { type: 'thermostat', name: 'Thermostat', brand: 'Honeywell', model: 'T6 Pro', installYear: 2018, location: 'Hallway' }] },
   { type: 'residential', first: 'Daniela', last: 'Castillo', phone: '+13055550116', language: 'es', smsConsent: true, address: { line1: '250 Catalonia Ave', city: 'Coral Gables', zip: '33134', county: 'miami_dade', lat: 25.7469, lng: -80.2603 }, equipment: split('Trane', 'XR16', 3.5, 2020, 'R-454B') },
@@ -167,11 +172,12 @@ const DEMO_CUSTOMERS: DemoCustomer[] = [
     language: 'en',
     smsConsent: true,
     address: { line1: '1101 Brickell Ave', city: 'Miami', zip: '33131', county: 'miami_dade', lat: 25.7629, lng: -80.1916, accessNotes: 'Mechanical room B2; badge at security desk. Loading dock on SE 11th St.' },
+    building: { shape: 'tower', floors: 12 },
     equipment: [
       { type: 'chiller', name: 'Chiller 1', brand: 'Trane', model: 'RTAC 200', tonnage: 200, refrigerant: 'R-134a', installYear: 2011, location: 'Roof' },
       { type: 'cooling_tower', name: 'Cooling tower', brand: 'BAC', model: 'Series 3000', installYear: 2011, location: 'Roof' },
       { type: 'ahu', name: 'AHU floors 1–6', brand: 'Carrier', model: '39M', installYear: 2011, location: 'Mechanical room B2' },
-      { type: 'fan_coil', name: 'Fan coils floor 7', brand: 'Daikin', model: 'FCU-12', installYear: 2018, location: 'Ceiling plenum' },
+      { type: 'fan_coil', name: 'Fan coils floor 7', brand: 'Daikin', model: 'FCU-12', installYear: 2018, location: 'Ceiling plenum', floor: 7 },
     ],
     contacts: [
       { name: 'Laura Méndez', role: 'Property manager', phone: '+13055550131', email: 'laura.mendez@example.com', language: 'es', canApprove: true, isPrimary: true },
@@ -185,6 +191,7 @@ const DEMO_CUSTOMERS: DemoCustomer[] = [
     language: 'es',
     smsConsent: true,
     address: { line1: '8200 NW 41st St', city: 'Doral', zip: '33166', county: 'miami_dade', lat: 25.8107, lng: -80.3305, accessNotes: 'Roof access through suite 210 (ask reception).' },
+    building: { shape: 'office', floors: 2 },
     equipment: [
       { type: 'package_unit', name: 'RTU-1', brand: 'Carrier', model: '48FC', tonnage: 10, refrigerant: 'R-410A', installYear: 2016, location: 'Roof' },
       { type: 'package_unit', name: 'RTU-2', brand: 'Carrier', model: '48FC', tonnage: 10, refrigerant: 'R-410A', installYear: 2016, location: 'Roof' },
@@ -289,6 +296,8 @@ async function createDemoData(tx: DbOrTx, options: { passwordHash: string; now: 
         longitude: d.address.lng,
         accessNotes: d.address.accessNotes ?? null,
         isBilling: true,
+        buildingShape: d.building?.shape ?? null,
+        floors: d.building?.floors ?? 1,
       })
       .returning();
     const eq_ = await tx
@@ -307,6 +316,7 @@ async function createDemoData(tx: DbOrTx, options: { passwordHash: string; now: 
           filterSize: e.filterSize ?? null,
           installDate: `${e.installYear}-06-15`,
           location: e.location,
+          floor: e.floor ?? null,
         })),
       )
       .returning({ id: equipment.id });

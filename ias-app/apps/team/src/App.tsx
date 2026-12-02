@@ -37,6 +37,12 @@ export const routes: RouteObject[] = [
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/accept-invite', element: <AcceptInvitePage /> },
       { path: '/two-step', element: <TwoStepPage /> },
+      // QR sticker print view: full page without the app shell (prints only the labels).
+      {
+        path: '/stickers',
+        element: <RequireAuth />,
+        children: [{ index: true, lazy: async () => ({ Component: (await import('./pages/stickers/StickersPage')).StickersPage }) }],
+      },
       {
         element: (
           <RequireAuth>

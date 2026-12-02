@@ -4,6 +4,7 @@ export * from './hours';
 export * from './pricing';
 export * from './permissions';
 export * from './format';
+export * from './model3d';
 export * from './api/common';
 export * from './api/auth';
 export * from './api/customers';

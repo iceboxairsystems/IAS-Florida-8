@@ -20,13 +20,14 @@ import { Card, MembershipCard, Skeleton, buttonClasses, cn, useFormatters, useNo
 import { useEstimates } from '../api/estimates';
 import { useInvoices } from '../api/billing';
 import { useMemberships } from '../api/memberships';
-import { useHome, usePortalMe } from '../api/portal';
+import { useHome, usePortalMe, useProperties } from '../api/portal';
 import { useVisit } from '../api/visits';
 import { EmergencyCallButton } from '../components/Emergency';
 import { IconTile } from '../components/IconTile';
 import { LoadError } from '../components/QueryState';
 import { Section } from '../components/Page';
 import { VisitCard } from '../components/VisitCard';
+import { BuildingModel } from '../model3d/BuildingModel';
 import { billState, estimateAwaitsDecision, isPayable, sortBills, totalOwedCents } from '../lib/billing';
 import { dayPart, firstName, isLiveStatus } from '../lib/visits';
 import { useAppT } from '../i18n';
@@ -48,6 +49,8 @@ export function HomeScreen() {
   const estimates = useEstimates({ status: 'sent,viewed' });
   const invoices = useInvoices();
   const memberships = useMemberships();
+  const properties = useProperties();
+  const place = properties.data?.[0];
 
   const name = firstName(me.data?.user.name);
   const commercial = me.data?.customer.type === 'commercial';
@@ -180,6 +183,15 @@ export function HomeScreen() {
             </Link>
             <EmergencyCallButton />
           </motion.div>
+
+          {/* The first place, drawn in 3D with its units */}
+          {properties.isPending ? (
+            <Skeleton className="h-[340px] w-full rounded-[18px]" />
+          ) : place ? (
+            <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.13 }}>
+              <BuildingModel property={place} title={commercial ? t('model3d.titleCommercial') : t('model3d.title')} />
+            </motion.div>
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-7">

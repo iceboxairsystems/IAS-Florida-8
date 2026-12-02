@@ -47,6 +47,14 @@ export type Refrigerant = (typeof REFRIGERANTS)[number];
 export const EQUIPMENT_STATUSES = ['active', 'retired'] as const;
 export type EquipmentStatus = (typeof EQUIPMENT_STATUSES)[number];
 
+/** Kind of place drawn by the client app's 3D model of a property. */
+export const BUILDING_SHAPES = ['house', 'townhouse', 'condo', 'office', 'tower', 'store', 'warehouse'] as const;
+export type BuildingShape = (typeof BUILDING_SHAPES)[number];
+
+/** Where a unit sits in the 3D model of its property. */
+export const EQUIPMENT_SPOTS = ['inside', 'attic', 'outside', 'roof'] as const;
+export type EquipmentSpot = (typeof EQUIPMENT_SPOTS)[number];
+
 export const JOB_TYPES = [
   'service_call',
   'maintenance',

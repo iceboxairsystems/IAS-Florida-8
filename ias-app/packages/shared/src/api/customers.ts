@@ -9,17 +9,21 @@
  */
 import { z } from 'zod';
 import {
+  BUILDING_SHAPES,
   COUNTIES,
   CUSTOMER_STATUSES,
   CUSTOMER_TYPES,
+  EQUIPMENT_SPOTS,
   EQUIPMENT_STATUSES,
   EQUIPMENT_TYPES,
   REFRIGERANTS,
   SERVICE_REQUEST_STATUSES,
   type AttachmentOwnerType,
+  type BuildingShape,
   type County,
   type CustomerStatus,
   type CustomerType,
+  type EquipmentSpot,
   type EquipmentStatus,
   type EquipmentType,
   type EstimateStatus,
@@ -37,6 +41,7 @@ import {
   type ServiceRequestStatus,
 } from '../enums';
 import { normalizeEmail, normalizeUsPhone } from '../format';
+import { MODEL3D_MAX_FLOORS, MODEL3D_MIN_FLOORS } from '../model3d';
 import { dateSchema, idSchema, languageSchema, pageQuerySchema } from './common';
 
 // ---------------------------------------------------------------------------
@@ -143,6 +148,15 @@ export const staffSmsConsentSourceSchema = z.enum(STAFF_SMS_CONSENT_SOURCES);
 const latitudeSchema = z.number().min(-90).max(90);
 const longitudeSchema = z.number().min(-180).max(180);
 
+/** Kind of building for the 3D model; null = automatic (house for homes, office for businesses). */
+export const buildingShapeSchema = z.enum(BUILDING_SHAPES).nullable();
+/** Floors of a building, 1 to 60. */
+export const floorsSchema = z
+  .number()
+  .int('Use a whole number of floors')
+  .min(MODEL3D_MIN_FLOORS, 'At least 1 floor')
+  .max(MODEL3D_MAX_FLOORS, 'At most 60 floors');
+
 const propertyFields = {
   label: optionalText(60),
   line1: requiredText(200),
@@ -156,6 +170,8 @@ const propertyFields = {
   isBilling: z.boolean(),
   latitude: latitudeSchema.nullable().optional(),
   longitude: longitudeSchema.nullable().optional(),
+  buildingShape: buildingShapeSchema.optional(),
+  floors: floorsSchema,
 };
 
 export const propertyCreateSchema = z.object({
@@ -164,6 +180,7 @@ export const propertyCreateSchema = z.object({
   /** Guessed from the ZIP code (Miami-Dade / Broward) when omitted. */
   county: z.enum(COUNTIES).optional(),
   isBilling: z.boolean().default(false),
+  floors: floorsSchema.default(1),
 });
 export type PropertyCreateInput = z.input<typeof propertyCreateSchema>;
 
@@ -336,6 +353,10 @@ const equipmentFields = {
   warrantyExpires: dateSchema.nullable().optional(),
   /** Attic, closet, roof, garage... */
   location: optionalText(120),
+  /** Where it sits in the 3D model; null = guessed from location and type. */
+  spot: z.enum(EQUIPMENT_SPOTS).nullable().optional(),
+  /** Floor it is on (units inside); null = first floor. */
+  floor: floorsSchema.nullable().optional(),
   /** Staff notes, never shown to the customer. */
   notes: optionalText(2000),
 };
@@ -518,6 +539,9 @@ export interface EquipmentDto {
   installDate: string | null;
   warrantyExpires: string | null;
   location: string | null;
+  /** Where it sits in the 3D model (null = guessed from location and type). */
+  spot: EquipmentSpot | null;
+  floor: number | null;
   notes: string | null;
   /** Code on the unit's QR sticker, null until one is printed. */
   qrToken: string | null;
@@ -541,6 +565,9 @@ export interface PropertyDto {
   longitude: number | null;
   accessNotes: string | null;
   isBilling: boolean;
+  /** Building drawn in the client app's 3D model; null = automatic (house / office by customer type). */
+  buildingShape: BuildingShape | null;
+  floors: number;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;

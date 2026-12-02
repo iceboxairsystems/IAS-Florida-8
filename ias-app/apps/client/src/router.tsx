@@ -14,6 +14,7 @@ import { HomeScreen } from './screens/Home';
 import { NotFoundScreen, RouteError } from './screens/NotFound';
 import { EquipmentDetailScreen } from './screens/property/EquipmentDetail';
 import { MyHomeScreen } from './screens/property/MyHome';
+import { QrLandingScreen } from './screens/scan/QrLanding';
 import { RequestVisitScreen } from './screens/visits/RequestVisit';
 import { VisitDetailScreen } from './screens/visits/VisitDetail';
 import { VisitsScreen } from './screens/visits/Visits';
@@ -39,10 +40,17 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'pending', element: <PendingScreen /> },
+      // A unit's QR sticker: works signed in or not.
+      { path: 'q/:token', element: <QrLandingScreen /> },
       { path: 'account/delete', lazy: async () => ({ Component: (await import('./screens/account/DeleteAccount')).DeleteAccountScreen }) },
       {
         element: <RequireActive />,
         children: [
+          // Print view of a unit's sticker: full page, no app shell.
+          {
+            path: 'equipment/:id/sticker',
+            lazy: async () => ({ Component: (await import('./screens/property/EquipmentSticker')).EquipmentStickerScreen }),
+          },
           {
             element: <ClientLayoutRoute />,
             errorElement: <RouteError />,

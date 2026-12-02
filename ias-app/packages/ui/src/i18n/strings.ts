@@ -220,6 +220,19 @@ const en = {
   'status.finding.ok': 'OK',
   'status.finding.attention': 'Needs attention',
   'status.finding.repair': 'Repair',
+
+  /* QR sticker print view */
+  'sticker.paper': 'Paper',
+  'sticker.layout.label': 'Label printer',
+  'sticker.layout.sheet': 'Letter sheet',
+  'sticker.print': 'Print',
+  'sticker.count': '{count} stickers',
+  'sticker.countOne': '1 sticker',
+  'sticker.hint.label': 'One 2 × 2 in label per page, for label printers. Print at actual size (100%).',
+  'sticker.hint.sheet':
+    'Up to 12 square 2 × 2 in labels per letter page (3 across, 4 down). Print at actual size (100%); try plain paper first to check the fit.',
+  'sticker.preview': 'Print preview',
+  'sticker.link': 'Link',
 } as const;
 
 export type UiStringKey = keyof typeof en;
@@ -426,6 +439,18 @@ const es: Record<UiStringKey, string> = {
   'status.finding.ok': 'Bien',
   'status.finding.attention': 'Requiere atención',
   'status.finding.repair': 'Reparar',
+
+  'sticker.paper': 'Papel',
+  'sticker.layout.label': 'Impresora de etiquetas',
+  'sticker.layout.sheet': 'Hoja carta',
+  'sticker.print': 'Imprimir',
+  'sticker.count': '{count} etiquetas',
+  'sticker.countOne': '1 etiqueta',
+  'sticker.hint.label': 'Una etiqueta de 2 × 2 pulgadas por página, para impresoras de etiquetas. Imprime a tamaño real (100 %).',
+  'sticker.hint.sheet':
+    'Hasta 12 etiquetas cuadradas de 2 × 2 pulgadas por hoja carta (3 de ancho, 4 de alto). Imprime a tamaño real (100 %); prueba primero en papel normal para ver si cuadra.',
+  'sticker.preview': 'Vista previa de impresión',
+  'sticker.link': 'Enlace',
 };
 
 export const uiStrings: { en: Record<UiStringKey, string>; es: Record<UiStringKey, string> } = { en, es };

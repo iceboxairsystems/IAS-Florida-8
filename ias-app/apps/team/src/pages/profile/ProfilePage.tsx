@@ -17,13 +17,13 @@ import {
   ThemeToggle,
   useI18n,
   useToast,
+  QrCode,
 } from '@ias/ui';
 import { totpCodeSchema, type Language, type MfaEnableResponse, type MfaSetupResponse, type RecoveryCodesResponse, type TeamMe } from '@ias/shared';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatSecret } from '../../auth/logic';
 import { NewPasswordFields } from '../../components/NewPasswordFields';
 import { PasswordInput } from '../../components/PasswordInput';
-import { QrCode } from '../../components/QrCode';
 import { RecoveryCodesList } from '../../components/RecoveryCodes';
 import { api } from '../../lib/api';
 import { techColor } from '../../lib/colors';
@@ -350,7 +350,7 @@ function EnableMfaDialog({ email, onClose }: { email: string; onClose: () => voi
       ) : setup ? (
         <div className="grid gap-4">
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-            <QrCode value={setup.otpauthUri} label={t('auth.qrAlt')} size={168} />
+            <QrCode value={setup.otpauthUri} label={t('auth.qrAlt')} size={168} className="rounded-lg shadow-card" />
             <div className="min-w-0 flex-1 text-sm">
               <div className="text-subtle">{t('auth.cantScan')}</div>
               <code className="mt-1.5 block rounded-md border border-border bg-surface-2/70 px-3 py-2 font-mono break-all select-all">{formatSecret(setup.secret)}</code>

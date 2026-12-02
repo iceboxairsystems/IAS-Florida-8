@@ -219,3 +219,22 @@ export function formatCountdown(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/**
+ * A place inside the app to go after signing in ("/q/ABCD…", "/invoices/…"),
+ * or null. Only same-app paths: never "//host" or a full URL.
+ */
+export function safeReturnPath(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 512) return null;
+  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
+  return value;
+}
+
+/**
+ * Where to go once signed in, from the sign-in page's location: router state
+ * (in-app links) or ?from= (e.g. a scanned QR sticker's page). Null = home.
+ */
+export function returnPathFrom(location: { state?: unknown; search: string }): string | null {
+  const state = location.state as { from?: unknown } | null | undefined;
+  return safeReturnPath(state?.from) ?? safeReturnPath(new URLSearchParams(location.search).get('from'));
+}

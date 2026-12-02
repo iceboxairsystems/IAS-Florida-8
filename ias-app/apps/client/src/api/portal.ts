@@ -6,8 +6,9 @@ import type {
   PortalMeUpdateInput,
   PortalPropertyCreateInput,
   PortalPropertyDto,
+  PortalQrLookupDto,
 } from '@ias/shared';
-import { api } from '../lib/api';
+import { api, isRetryable } from '../lib/api';
 import { qk } from './keys';
 
 export function usePortalMe(enabled = true) {
@@ -50,5 +51,16 @@ export function useEquipment(id: string | undefined) {
     queryKey: qk.equipment(id ?? ''),
     queryFn: () => api.get<PortalEquipmentDetailDto>(`/portal/equipment/${id}`),
     enabled: Boolean(id),
+  });
+}
+
+/** The signed-in customer's unit behind a scanned sticker (404 when it isn't theirs or doesn't exist). */
+export function useQrLookup(token: string | null) {
+  return useQuery({
+    queryKey: ['portal', 'qr', token ?? ''],
+    queryFn: () => api.get<PortalQrLookupDto>(`/portal/qr/${encodeURIComponent(token ?? '')}`),
+    enabled: Boolean(token),
+    retry: (count, error) => count < 2 && isRetryable(error),
+    staleTime: 5 * 60_000,
   });
 }

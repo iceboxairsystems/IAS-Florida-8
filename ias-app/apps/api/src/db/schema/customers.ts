@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { boolean, date, index, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { id, timestamps, ts } from './columns';
 import {
+  buildingShapeEnum,
   countyEnum,
   customerStatusEnum,
   customerTypeEnum,
+  equipmentSpotEnum,
   equipmentStatusEnum,
   equipmentTypeEnum,
   languageEnum,
@@ -132,10 +134,20 @@ export const properties = pgTable(
     /** Gate code, parking, pets... Visible to staff only. */
     accessNotes: text(),
     isBilling: boolean().notNull().default(false),
+    /**
+     * Kind of building drawn in the client app's 3D model. Null = house for
+     * residential customers, office for commercial (defaultBuildingShape).
+     */
+    buildingShape: buildingShapeEnum(),
+    /** Floors of the building (1–60), for the 3D model. */
+    floors: integer().notNull().default(1),
     archivedAt: ts(),
     ...timestamps(),
   },
-  (t) => [index('properties_customer_idx').on(t.customerId)],
+  (t) => [
+    index('properties_customer_idx').on(t.customerId),
+    check('properties_floors_range', sql`${t.floors} between 1 and 60`),
+  ],
 );
 
 /** A piece of equipment at a property, with its full service history through jobs and findings. */
@@ -161,6 +173,10 @@ export const equipment = pgTable(
     warrantyExpires: date({ mode: 'string' }),
     /** Where it is: attic, closet, roof, garage... */
     location: text(),
+    /** Where it sits in the 3D model. Null = inferred from location and type (inferEquipmentSpot). */
+    spot: equipmentSpotEnum(),
+    /** Floor it is on (1–60), for units inside; null = first floor. */
+    floor: integer(),
     notes: text(),
     /**
      * Code printed on the unit's QR sticker (12 characters, see QR_TOKEN_ALPHABET in
@@ -174,5 +190,6 @@ export const equipment = pgTable(
     index('equipment_property_idx').on(t.propertyId),
     index('equipment_serial_idx').on(t.serial),
     uniqueIndex('equipment_qr_token_key').on(t.qrToken),
+    check('equipment_floor_range', sql`${t.floor} between 1 and 60`),
   ],
 );

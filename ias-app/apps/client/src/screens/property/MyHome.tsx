@@ -1,4 +1,5 @@
-import { Link, useNavigate } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { Building2, House, MapPin, Plus, Wrench } from 'lucide-react';
 import type { PortalPropertyDto, Refrigerant } from '@ias/shared';
 import { Badge, EmptyState, EquipmentCard, addressToString, buttonClasses } from '@ias/ui';
@@ -7,12 +8,26 @@ import { IconTile } from '../../components/IconTile';
 import { Page } from '../../components/Page';
 import { CardSkeletons, LoadError } from '../../components/QueryState';
 import { useAppT } from '../../i18n';
+import { BuildingModel } from '../../model3d/BuildingModel';
 
 export function MyHomeScreen() {
   const t = useAppT();
   const me = usePortalMe();
   const properties = useProperties();
   const commercial = me.data?.customer.type === 'commercial';
+  const { hash } = useLocation();
+  const loaded = Boolean(properties.data);
+
+  // "See it in your home" links here with #home-<property id>: scroll to that drawing once it's there.
+  useEffect(() => {
+    if (!loaded || !hash) return;
+    // The whole place (its name and address above the drawing), not just the canvas.
+    const drawing = document.getElementById(decodeURIComponent(hash.slice(1)));
+    const target = drawing?.closest('[data-property]') ?? drawing;
+    if (!target) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }, [loaded, hash]);
 
   return (
     <Page
@@ -60,7 +75,7 @@ function PropertySection({ property, commercial }: { property: PortalPropertyDto
   const headingId = `property-${property.id}`;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section aria-labelledby={headingId} data-property={property.id} className="flex scroll-mt-20 flex-col gap-4">
       <header className="flex items-center gap-3.5 rounded-xl border border-border bg-surface-1/70 p-4 shadow-card backdrop-blur">
         <IconTile tone="mint">{commercial ? <Building2 aria-hidden /> : <House aria-hidden />}</IconTile>
         <div className="min-w-0 flex-1">
@@ -76,6 +91,8 @@ function PropertySection({ property, commercial }: { property: PortalPropertyDto
           </span>
         </div>
       </header>
+
+      <BuildingModel property={property} legend={active.length > 0} />
 
       {active.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border-strong/60 px-4">

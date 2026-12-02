@@ -75,6 +75,7 @@ export {
 } from './lib/tones';
 export { renderIcon, type IconLike } from './lib/icon';
 export { getFocusable } from './lib/modal';
+export { encodeQr, qrPath, type QrCode as QrCodeMatrix, type QrEcc } from './lib/qr';
 
 /* Layout */
 export { AppShell, type AppShellProps, type NavItem, type NavSection, type NavLinkRenderProps } from './components/AppShell';
@@ -186,6 +187,17 @@ export {
   type ScheduleTechnician,
 } from './components/ScheduleGrid';
 export { MembershipCard, type MembershipCardProps } from './components/MembershipCard';
+export { QrCode, type QrCodeProps } from './components/QrCode';
+export {
+  QrSticker,
+  StickerPrintView,
+  StickerSheet,
+  type QrStickerData,
+  type StickerPrintViewProps,
+  type QrStickerProps,
+  type StickerLayout,
+  type StickerSheetProps,
+} from './components/QrSticker';
 export { EquipmentCard, EQUIPMENT_ICONS, type EquipmentCardProps } from './components/EquipmentCard';
 
 /* Navigation */

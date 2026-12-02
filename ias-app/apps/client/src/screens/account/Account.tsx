@@ -78,7 +78,7 @@ export function AccountScreen() {
       /* still sign out here */
     }
     toast.success(t('account.signedOutEverywhere'));
-    await session.forget();
+    await session.forget({ onPurpose: true });
     navigate('/welcome', { replace: true });
   };
 

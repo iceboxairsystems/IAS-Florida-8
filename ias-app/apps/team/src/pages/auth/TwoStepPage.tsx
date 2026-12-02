@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ExternalLink, KeyRound, ShieldCheck, Smartphone } from 'lucide-react';
-import { Button, Checkbox, Input, Skeleton } from '@ias/ui';
+import { Button, Checkbox, Input, QrCode, Skeleton } from '@ias/ui';
 import {
   mfaVerifySchema,
   totpCodeSchema,
@@ -11,7 +11,6 @@ import {
   type MfaSetupResponse,
 } from '@ias/shared';
 import { AuthIcon, AuthLayout, Splash } from '../../components/AuthLayout';
-import { QrCode } from '../../components/QrCode';
 import { RecoveryCodesList } from '../../components/RecoveryCodes';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatSecret, safeRedirect } from '../../auth/logic';
@@ -170,7 +169,7 @@ function EnrollStep({ onEnabled }: { onEnabled: (response: MfaEnableResponse) =>
             <p className="text-sm text-muted">{steps[1]!.body}</p>
             <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
               {setup.data ? (
-                <QrCode value={setup.data.otpauthUri} label={t('auth.qrAlt')} size={176} />
+                <QrCode value={setup.data.otpauthUri} label={t('auth.qrAlt')} size={176} className="rounded-lg shadow-card" />
               ) : setup.isError ? (
                 <div className="w-full">
                   <FormAlert message={errorMessage(setup.error, t('common.errorRetry'))} />

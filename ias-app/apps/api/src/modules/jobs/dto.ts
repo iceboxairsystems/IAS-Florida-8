@@ -223,6 +223,8 @@ export function toJobEquipmentDto(e: EquipmentRow): JobEquipmentDto {
     installDate: e.installDate,
     warrantyExpires: e.warrantyExpires,
     location: e.location,
+    spot: e.spot,
+    floor: e.floor,
     notes: e.notes,
     qrToken: e.qrToken,
     qrUrl: qrUrlOrNull(e.qrToken),

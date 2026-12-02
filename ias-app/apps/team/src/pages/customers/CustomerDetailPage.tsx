@@ -17,6 +17,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  QrCode,
   Smartphone,
   Snowflake,
   Star,
@@ -59,6 +60,7 @@ import { BackLink } from '../../components/BackLink';
 import { LinkButton } from '../../components/LinkButton';
 import { errorMessage, isNotFound } from '../../lib/errors';
 import { usePageTitle } from '../../lib/title';
+import { stickersHref } from '../../lib/stickers';
 import { useBack } from '../../lib/useBack';
 import { NotFoundPage } from '../../shell/guards';
 import { useAppT } from '../../i18n';
@@ -384,7 +386,7 @@ function CustomerView({ customer: c, back }: { customer: CustomerDetailDto; back
       ) : null}
 
       {dialog?.kind === 'edit' ? <EditCustomerDialog customer={c} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === 'property' ? <PropertyDialog customerId={c.id} property={dialog.property} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'property' ? <PropertyDialog customerId={c.id} customerType={c.type} property={dialog.property} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'equipment' ? (
         <EquipmentDialog
           customerId={c.id}
@@ -506,6 +508,17 @@ function PropertySection({
               >
                 {t('customers.archiveAddress')}
               </Button>
+              {p.equipment.some((e) => e.status === 'active') ? (
+                <LinkButton
+                  size="sm"
+                  variant="ghost"
+                  iconLeft={<QrCode aria-hidden />}
+                  to={stickersHref({ propertyId: p.id }, `/customers/${customer.id}`)}
+                  aria-label={`${t('qr.printAll')}: ${p.label ?? p.line1}`}
+                >
+                  {t('qr.printAll')}
+                </LinkButton>
+              ) : null}
               <Button size="sm" variant="secondary" iconLeft={<Plus aria-hidden />} onClick={onAddEquipment}>
                 {t('customers.addEquipment')}
               </Button>
@@ -536,9 +549,22 @@ function PropertySection({
                 status={e.status}
                 actions={
                   canWrite ? (
-                    <Button size="sm" variant="ghost" iconLeft={<Pencil aria-hidden />} onClick={() => onEditEquipment(e.id)}>
-                      {t('common.edit')}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="ghost" iconLeft={<Pencil aria-hidden />} onClick={() => onEditEquipment(e.id)}>
+                        {t('common.edit')}
+                      </Button>
+                      {e.status === 'active' ? (
+                        <LinkButton
+                          size="sm"
+                          variant="ghost"
+                          iconLeft={<QrCode aria-hidden />}
+                          to={stickersHref({ equipmentId: e.id }, `/customers/${customer.id}`)}
+                          aria-label={t('qr.stickerAria', { name: e.name || t(`equipment.type.${e.type}`) })}
+                        >
+                          {t('qr.sticker')}
+                        </LinkButton>
+                      ) : null}
+                    </div>
                   ) : undefined
                 }
               />

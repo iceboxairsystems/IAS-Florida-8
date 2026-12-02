@@ -9,8 +9,10 @@ import { z } from 'zod';
 import {
   COUNTIES,
   SERVICE_REQUEST_KINDS,
+  type BuildingShape,
   type County,
   type CustomerType,
+  type EquipmentSpot,
   type EquipmentStatus,
   type EquipmentType,
   type FindingResult,
@@ -22,8 +24,9 @@ import {
   type ServiceRequestKind,
   type ServiceRequestStatus,
 } from '../enums';
+import type { Model3dCondition } from '../model3d';
 import { idSchema, languageSchema } from './common';
-import { optionalText, requiredText, stateSchema, zipSchema } from './customers';
+import { buildingShapeSchema, floorsSchema, optionalText, requiredText, stateSchema, zipSchema } from './customers';
 
 // ---------------------------------------------------------------------------
 // Requests
@@ -48,6 +51,9 @@ export const portalPropertyCreateSchema = z.object({
   state: stateSchema.default('FL'),
   zip: zipSchema,
   county: z.enum(COUNTIES).optional(),
+  /** Kind of building for the 3D drawing (optional: house or office by account type). */
+  buildingShape: buildingShapeSchema.optional(),
+  floors: floorsSchema.default(1),
 });
 export type PortalPropertyCreateInput = z.input<typeof portalPropertyCreateSchema>;
 
@@ -149,6 +155,32 @@ export interface PortalPropertyDto extends PortalAddressDto {
   county: County;
   isBilling: boolean;
   equipment: PortalEquipmentDto[];
+  /** The drawing of this place (docs/model3d-kit/SPEC.md). */
+  model3d: PortalModel3dDto;
+}
+
+/**
+ * Data of the 3D drawing of a property: only these fields, never costs, notes,
+ * serial numbers or addresses. The app adds each unit's label (in the
+ * customer's language) and link.
+ */
+export interface PortalModel3dDto {
+  shape: BuildingShape;
+  floors: number;
+  /** Active units only. */
+  units: PortalModel3dUnitDto[];
+}
+
+export interface PortalModel3dUnitDto {
+  id: string;
+  /** The unit's friendly name; null when it has none (the app shows its type). */
+  name: string | null;
+  /** Free-text location, e.g. "Side yard". */
+  where: string | null;
+  spot: EquipmentSpot;
+  floor: number;
+  /** From the newest finding the technician shared: good, watch, repair, or "" (not checked yet). */
+  condition: Model3dCondition;
 }
 
 export interface PortalFindingDto {

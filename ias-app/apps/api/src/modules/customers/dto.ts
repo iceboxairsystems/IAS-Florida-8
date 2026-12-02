@@ -3,6 +3,14 @@
  * of these so internal notes, access notes and tokens never leak by accident.
  * `toPortal*` mappers are for the client app and never include internal fields.
  */
+import {
+  defaultBuildingShape,
+  inferEquipmentSpot,
+  model3dCondition,
+  type CustomerType,
+  type FindingResult,
+  type PortalModel3dDto,
+} from '@ias/shared';
 import type {
   AddressSummaryDto,
   ContactDto,
@@ -98,6 +106,8 @@ export function toEquipmentDto(e: EquipmentRow): EquipmentDto {
     installDate: e.installDate,
     warrantyExpires: e.warrantyExpires,
     location: e.location,
+    spot: e.spot,
+    floor: e.floor,
     notes: e.notes,
     qrToken: e.qrToken,
     qrUrl: qrUrlOrNull(e.qrToken),
@@ -132,6 +142,8 @@ export function toPropertyDto(p: PropertyRow, equipmentRows: EquipmentRow[] = []
     longitude: p.longitude,
     accessNotes: p.accessNotes,
     isBilling: p.isBilling,
+    buildingShape: p.buildingShape,
+    floors: p.floors,
     archivedAt: iso(p.archivedAt),
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
@@ -280,15 +292,44 @@ export function toPortalEquipmentDto(e: EquipmentRow): PortalEquipmentDto {
   };
 }
 
+/**
+ * The 3D drawing of a property (docs/model3d-kit/SPEC.md): shape, floors and
+ * each active unit's name, location text, spot, floor and condition. Nothing
+ * else: no costs, notes, serial numbers or addresses.
+ */
+export function toPortalModel3dDto(
+  p: PropertyRow,
+  customerType: CustomerType,
+  equipmentRows: EquipmentRow[],
+  latestResult: ReadonlyMap<string, FindingResult>,
+): PortalModel3dDto {
+  return {
+    shape: p.buildingShape ?? defaultBuildingShape(customerType),
+    floors: p.floors,
+    units: equipmentRows
+      .filter((e) => e.status === 'active')
+      .map((e) => ({
+        id: e.id,
+        name: e.name,
+        where: e.location,
+        spot: e.spot ?? inferEquipmentSpot(e.type, e.location),
+        floor: e.floor ?? 1,
+        condition: model3dCondition(latestResult.get(e.id)),
+      })),
+  };
+}
+
 export function toPortalPropertyDto(
   p: PropertyRow,
-  equipmentRows: EquipmentRow[] = [],
+  equipmentRows: EquipmentRow[],
+  model3d: PortalModel3dDto,
 ): PortalPropertyDto {
   return {
     ...toPortalAddressDto(p),
     county: p.county,
     isBilling: p.isBilling,
     equipment: equipmentRows.map(toPortalEquipmentDto),
+    model3d,
   };
 }
 

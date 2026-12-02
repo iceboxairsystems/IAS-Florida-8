@@ -13,6 +13,7 @@ import type { z } from 'zod';
 import type {
   equipmentCreateSchema,
   EquipmentHistoryDto,
+  FindingResult,
   equipmentUpdateSchema,
   EquipmentVisitDto,
   PortalEquipmentDetailDto,
@@ -50,6 +51,7 @@ import {
   toPortalAttachmentDto,
   toPortalEquipmentDto,
   toPortalFindingDto,
+  toPortalModel3dDto,
   toPortalPropertyDto,
   toPropertyDto,
   type AttachmentRow,
@@ -92,12 +94,13 @@ async function equipmentByProperty(
   return map;
 }
 
+type OptionalPropertyField = 'accessNotes' | 'isBilling' | 'latitude' | 'longitude' | 'buildingShape' | 'floors';
+
 /** Inserts a property; keeps a single billing address per customer. */
 export async function insertProperty(
   tx: DbOrTx,
   customerId: string,
-  input: Omit<PropertyCreateData, 'accessNotes' | 'isBilling' | 'latitude' | 'longitude'> &
-    Partial<Pick<PropertyCreateData, 'accessNotes' | 'isBilling' | 'latitude' | 'longitude'>>,
+  input: Omit<PropertyCreateData, OptionalPropertyField> & Partial<Pick<PropertyCreateData, OptionalPropertyField>>,
 ): Promise<PropertyRow> {
   const isBilling = input.isBilling ?? false;
   if (isBilling) {
@@ -121,6 +124,8 @@ export async function insertProperty(
       isBilling,
       latitude: input.latitude ?? null,
       longitude: input.longitude ?? null,
+      buildingShape: input.buildingShape ?? null,
+      floors: input.floors ?? 1,
     })
     .returning();
   return row!;
@@ -210,6 +215,8 @@ export async function updateProperty(
       ...(input.isBilling !== undefined ? { isBilling: input.isBilling } : {}),
       ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
       ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
+      ...(input.buildingShape !== undefined ? { buildingShape: input.buildingShape } : {}),
+      ...(input.floors !== undefined ? { floors: input.floors } : {}),
     })
     .where(eq(properties.id, id))
     .returning();
@@ -347,6 +354,8 @@ export async function createEquipment(
       installDate: input.installDate ?? null,
       warrantyExpires: input.warrantyExpires ?? null,
       location: input.location ?? null,
+      spot: input.spot ?? null,
+      floor: input.floor ?? null,
       notes: input.notes ?? null,
     })
     .returning();
@@ -548,10 +557,44 @@ export async function getEquipmentHistory(db: DbOrTx, id: string): Promise<Equip
 // Client app (always scoped to the signed-in customer)
 // ---------------------------------------------------------------------------
 
+/**
+ * Result of the newest finding the customer can see, per unit (shared on a
+ * completed visit of this customer), for the condition shown in the 3D model.
+ */
+async function latestVisibleResults(
+  db: DbOrTx,
+  customerId: string,
+  equipmentIds: string[],
+): Promise<Map<string, FindingResult>> {
+  const map = new Map<string, FindingResult>();
+  if (!equipmentIds.length) return map;
+  const rows = await db
+    .select({ equipmentId: findings.equipmentId, overall: findings.overall })
+    .from(findings)
+    .innerJoin(jobs, eq(jobs.id, findings.jobId))
+    .where(
+      and(
+        inArray(findings.equipmentId, equipmentIds),
+        eq(findings.visibleToCustomer, true),
+        eq(jobs.customerId, customerId),
+        eq(jobs.status, 'completed'),
+      ),
+    )
+    .orderBy(desc(findings.createdAt), desc(findings.id));
+  for (const r of rows) if (r.equipmentId && !map.has(r.equipmentId)) map.set(r.equipmentId, r.overall);
+  return map;
+}
+
 export async function listPortalProperties(
   db: DbOrTx,
   customerId: string,
 ): Promise<PortalPropertyDto[]> {
+  const [customer] = await db
+    .select({ type: customers.type })
+    .from(customers)
+    .where(eq(customers.id, customerId))
+    .limit(1);
+  if (!customer) throw notFound('Customer');
   const rows = await db
     .select()
     .from(properties)
@@ -561,7 +604,15 @@ export async function listPortalProperties(
     db,
     rows.map((r) => r.id),
   );
-  return rows.map((p) => toPortalPropertyDto(p, eqBy.get(p.id) ?? []));
+  const results = await latestVisibleResults(
+    db,
+    customerId,
+    [...eqBy.values()].flat().map((e) => e.id),
+  );
+  return rows.map((p) => {
+    const units = eqBy.get(p.id) ?? [];
+    return toPortalPropertyDto(p, units, toPortalModel3dDto(p, customer.type, units, results));
+  });
 }
 
 export async function createPortalProperty(
@@ -570,6 +621,12 @@ export async function createPortalProperty(
   customerId: string,
   input: z.output<typeof portalPropertyCreateSchema>,
 ): Promise<PortalPropertyDto> {
+  const [customer] = await tx
+    .select({ type: customers.type })
+    .from(customers)
+    .where(eq(customers.id, customerId))
+    .limit(1);
+  if (!customer) throw notFound('Customer');
   const row = await insertProperty(tx, customerId, input);
   await audit(tx, request, {
     action: 'property.created',
@@ -577,7 +634,7 @@ export async function createPortalProperty(
     entityId: row.id,
     metadata: { customerId, via: 'client_app' },
   });
-  return toPortalPropertyDto(row, []);
+  return toPortalPropertyDto(row, [], toPortalModel3dDto(row, customer.type, [], new Map()));
 }
 
 /** Equipment of the customer (any of its properties) or 404. */

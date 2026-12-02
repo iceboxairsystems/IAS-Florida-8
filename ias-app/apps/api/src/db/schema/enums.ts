@@ -1,9 +1,11 @@
 /** Postgres enums, generated from the shared domain enums so values never drift. */
 import { pgEnum } from 'drizzle-orm/pg-core';
 import {
+  BUILDING_SHAPES,
   CUSTOMER_STATUSES,
   CUSTOMER_TYPES,
   COUNTIES,
+  EQUIPMENT_SPOTS,
   EQUIPMENT_STATUSES,
   EQUIPMENT_TYPES,
   ESTIMATE_STATUSES,
@@ -37,6 +39,8 @@ export const portalUserStatusEnum = pgEnum('portal_user_status', PORTAL_USER_STA
 export const countyEnum = pgEnum('county', COUNTIES);
 export const equipmentTypeEnum = pgEnum('equipment_type', EQUIPMENT_TYPES);
 export const equipmentStatusEnum = pgEnum('equipment_status', EQUIPMENT_STATUSES);
+export const buildingShapeEnum = pgEnum('building_shape', BUILDING_SHAPES);
+export const equipmentSpotEnum = pgEnum('equipment_spot', EQUIPMENT_SPOTS);
 export const jobTypeEnum = pgEnum('job_type', JOB_TYPES);
 export const jobStatusEnum = pgEnum('job_status', JOB_STATUSES);
 export const jobEventTypeEnum = pgEnum('job_event_type', JOB_EVENT_TYPES);

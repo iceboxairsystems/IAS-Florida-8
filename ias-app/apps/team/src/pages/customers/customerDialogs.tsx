@@ -2,14 +2,21 @@ import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button, Checkbox, DateInput, Dialog, Input, Select, Switch, Textarea, useToast } from '@ias/ui';
 import {
+  BUILDING_SHAPES,
+  EQUIPMENT_SPOTS,
   EQUIPMENT_TYPES,
   REFRIGERANTS,
+  defaultBuildingShape,
+  inferEquipmentSpot,
   contactCreateSchema,
   customerUpdateSchema,
   equipmentCreateSchema,
   propertyCreateSchema,
+  type BuildingShape,
   type ContactDto,
   type CustomerDetailDto,
+  type CustomerType,
+  type EquipmentSpot,
   type EquipmentDto,
   type EquipmentType,
   type Language,
@@ -117,10 +124,22 @@ export function EditCustomerDialog({ customer, onClose }: { customer: CustomerDe
   );
 }
 
-export function PropertyDialog({ customerId, property, onClose }: { customerId: string; property: PropertyDto | null; onClose: () => void }) {
+export function PropertyDialog({
+  customerId,
+  customerType,
+  property,
+  onClose,
+}: {
+  customerId: string;
+  customerType: CustomerType;
+  property: PropertyDto | null;
+  onClose: () => void;
+}) {
   const t = useAppT();
   const toast = useToast();
   const { addProperty, updateProperty } = useCustomerMutations(customerId);
+  const [shape, setShape] = useState<BuildingShape | ''>(property?.buildingShape ?? '');
+  const [floors, setFloors] = useState(String(property?.floors ?? 1));
   const [value, setValue] = useState<AddressValue>(
     property
       ? {
@@ -141,7 +160,11 @@ export function PropertyDialog({ customerId, property, onClose }: { customerId: 
   const busy = addProperty.isPending || updateProperty.isPending;
 
   const save = async () => {
-    const parsed = propertyCreateSchema.safeParse(addressInput(value));
+    const parsed = propertyCreateSchema.safeParse({
+      ...addressInput(value),
+      buildingShape: shape || null,
+      floors: floors.trim() === '' ? 1 : Number(floors),
+    });
     if (!parsed.success) {
       setErrors(zodFieldErrors(parsed.error));
       return;
@@ -167,6 +190,29 @@ export function PropertyDialog({ customerId, property, onClose }: { customerId: 
     >
       <div className="grid gap-4">
         <AddressFields value={value} onChange={setValue} errors={errors} />
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Select
+            label={t('customers.shape')}
+            hint={t('customers.shapeHint')}
+            value={shape}
+            onChange={(e) => setShape(e.target.value as BuildingShape | '')}
+            error={errors.buildingShape}
+            options={[
+              { value: '', label: t('customers.shapeAuto', { shape: t(`shape.${defaultBuildingShape(customerType)}`) }) },
+              ...BUILDING_SHAPES.map((v) => ({ value: v, label: t(`shape.${v}`) })),
+            ]}
+          />
+          <Input
+            label={t('customers.floors')}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={60}
+            value={floors}
+            onChange={(e) => setFloors(e.target.value)}
+            error={errors.floors}
+          />
+        </div>
         <FormError message={error} />
       </div>
     </Dialog>
@@ -186,6 +232,9 @@ interface EquipmentForm {
   installDate: string;
   warrantyExpires: string;
   location: string;
+  /** '' = automatic (from the location text and the type). */
+  spot: EquipmentSpot | '';
+  floor: string;
   notes: string;
   retired: boolean;
 }
@@ -218,6 +267,8 @@ export function EquipmentDialog({
     installDate: equipment?.installDate ?? '',
     warrantyExpires: equipment?.warrantyExpires ?? '',
     location: equipment?.location ?? '',
+    spot: equipment?.spot ?? '',
+    floor: equipment?.floor != null ? String(equipment.floor) : '',
     notes: equipment?.notes ?? '',
     retired: equipment?.status === 'retired',
   });
@@ -242,6 +293,8 @@ export function EquipmentDialog({
       installDate: form.installDate || null,
       warrantyExpires: form.warrantyExpires || null,
       location: form.location,
+      spot: form.spot || null,
+      floor: form.floor.trim() === '' ? null : Number(form.floor),
       notes: form.notes,
     };
     const parsed = equipmentCreateSchema.safeParse(body);
@@ -337,6 +390,29 @@ export function EquipmentDialog({
           />
           <Input label={t('equipment.filter')} placeholder="20x25x1" value={form.filterSize} onChange={(e) => set('filterSize', e.target.value)} optional />
           <Input label={t('equipment.location')} placeholder={t('customers.locationPh')} value={form.location} onChange={(e) => set('location', e.target.value)} optional />
+          <Select
+            label={t('customers.spot')}
+            value={form.spot}
+            onChange={(e) => set('spot', e.target.value as EquipmentSpot | '')}
+            error={errors.spot}
+            options={[
+              { value: '', label: t('customers.spotAuto', { spot: t(`spot.${inferEquipmentSpot(form.type, form.location)}`) }) },
+              ...EQUIPMENT_SPOTS.map((v) => ({ value: v, label: t(`spot.${v}`) })),
+            ]}
+          />
+          <Input
+            label={t('customers.floor')}
+            hint={t('customers.floorHint')}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={60}
+            placeholder="1"
+            value={form.floor}
+            onChange={(e) => set('floor', e.target.value)}
+            error={errors.floor}
+            optional
+          />
           <DateInput label={t('customers.installDate')} value={form.installDate} onChange={(v) => set('installDate', v)} error={errors.installDate} />
           <DateInput label={t('customers.warranty')} value={form.warrantyExpires} onChange={(v) => set('warrantyExpires', v)} error={errors.warrantyExpires} />
         </div>
