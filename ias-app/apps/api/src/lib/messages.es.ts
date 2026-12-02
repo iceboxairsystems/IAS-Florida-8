@@ -213,6 +213,7 @@ export const MESSAGES_ES: Record<string, string> = {
   "This equipment is not at the job's address": 'Este equipo no está en la dirección del trabajo',
   'This equipment is at a different address': 'Este equipo está en otra dirección',
   'This finding is not on this job': 'Este hallazgo no es de este trabajo',
+  'Only the office can replace a QR code': 'Solo la oficina puede reemplazar un código QR',
   'Only the office or the person who took this photo can delete it':
     'Solo la oficina o quien tomó esta foto puede borrarla',
   'Too many form fields': 'El formulario tiene demasiados campos',

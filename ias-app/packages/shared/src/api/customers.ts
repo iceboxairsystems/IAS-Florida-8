@@ -519,6 +519,10 @@ export interface EquipmentDto {
   warrantyExpires: string | null;
   location: string | null;
   notes: string | null;
+  /** Code on the unit's QR sticker, null until one is printed. */
+  qrToken: string | null;
+  /** Link the sticker opens (client app /q/<token>), null without a sticker. */
+  qrUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }

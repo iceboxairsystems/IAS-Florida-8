@@ -32,6 +32,7 @@ import {
   type CompleteJobResultDto,
   type CustomerType,
 } from '@ias/shared';
+import { qrUrlOrNull } from '../../lib/qr';
 import type {
   attachments,
   customers,
@@ -223,6 +224,8 @@ export function toJobEquipmentDto(e: EquipmentRow): JobEquipmentDto {
     warrantyExpires: e.warrantyExpires,
     location: e.location,
     notes: e.notes,
+    qrToken: e.qrToken,
+    qrUrl: qrUrlOrNull(e.qrToken),
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
   };

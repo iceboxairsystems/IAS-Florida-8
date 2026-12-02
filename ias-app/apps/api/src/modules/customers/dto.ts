@@ -12,6 +12,7 @@ import type {
   EquipmentAttachmentDto,
   EquipmentDto,
   EquipmentFindingDto,
+  EquipmentQrDto,
   PortalAddressDto,
   PortalAttachmentDto,
   PortalEquipmentDto,
@@ -21,6 +22,7 @@ import type {
   PortalUserAdminDto,
   PropertyDto,
 } from '@ias/shared';
+import { equipmentQrUrl, qrUrlOrNull } from '../../lib/qr';
 import type {
   attachments,
   customerContacts,
@@ -97,8 +99,21 @@ export function toEquipmentDto(e: EquipmentRow): EquipmentDto {
     warrantyExpires: e.warrantyExpires,
     location: e.location,
     notes: e.notes,
+    qrToken: e.qrToken,
+    qrUrl: qrUrlOrNull(e.qrToken),
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
+  };
+}
+
+/** A unit's sticker: its code, link and public label (no customer name or address). */
+export function toEquipmentQrDto(e: EquipmentRow & { qrToken: string }): EquipmentQrDto {
+  return {
+    equipmentId: e.id,
+    propertyId: e.propertyId,
+    token: e.qrToken,
+    url: equipmentQrUrl(e.qrToken),
+    equipment: { type: e.type, name: e.name, brand: e.brand, model: e.model },
   };
 }
 

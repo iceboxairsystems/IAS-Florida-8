@@ -189,6 +189,9 @@ export interface PortalEquipmentDetailDto {
   /** Completed visits, newest first. */
   visits: PortalEquipmentVisitDto[];
   attachments: PortalAttachmentDto[];
+  /** The unit's QR sticker code and link (to reprint it), null until staff print one. */
+  qrToken: string | null;
+  qrUrl: string | null;
 }
 
 export interface PortalServiceRequestDto {

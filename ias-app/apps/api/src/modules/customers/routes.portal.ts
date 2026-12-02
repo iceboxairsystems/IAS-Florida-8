@@ -4,11 +4,12 @@
  * portalOf(request).customerId; ids of other customers' records are a 404.
  */
 import type { FastifyPluginAsync } from 'fastify';
-import { idParams, portalMeUpdateSchema, portalPropertyCreateSchema } from '@ias/shared';
+import { idParams, portalMeUpdateSchema, portalPropertyCreateSchema, qrTokenParams } from '@ias/shared';
 import { portalOf, requirePortal } from '../../plugins/auth';
 import { parse } from '../../lib/validate';
 import { routeRateLimit } from '../../lib/rate-limit';
 import { getPortalHome, getPortalMe, updatePortalMe } from './portal.service';
+import { lookupQrForPortal } from './qr.service';
 import {
   createPortalProperty,
   getPortalEquipmentDetail,
@@ -48,5 +49,11 @@ export const customersPortalRoutes: FastifyPluginAsync = async (app) => {
   app.get('/equipment/:id', guard, async (request) => {
     const { id } = parse(idParams, request.params);
     return getPortalEquipmentDetail(db, portalOf(request).customerId, id);
+  });
+
+  /** A scanned sticker: the customer's own unit, or 404 (never says whether the code exists). */
+  app.get('/qr/:token', { ...guard, config: routeRateLimit('portalQrLookup') }, async (request) => {
+    const { token } = parse(qrTokenParams, request.params);
+    return lookupQrForPortal(db, portalOf(request).customerId, token);
   });
 };

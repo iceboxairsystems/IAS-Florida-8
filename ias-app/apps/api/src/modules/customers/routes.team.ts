@@ -16,6 +16,7 @@ import {
   customerListQuerySchema,
   customerUpdateSchema,
   equipmentCreateSchema,
+  equipmentQrSchema,
   equipmentUpdateSchema,
   idParams,
   idSchema,
@@ -23,15 +24,18 @@ import {
   portalUserUpdateSchema,
   propertyCreateSchema,
   propertyUpdateSchema,
+  qrTokenParams,
   registrationApproveSchema,
   registrationRejectSchema,
+  type PropertyQrSheetDto,
 } from '@ias/shared';
 import { requireStaff, staffOf } from '../../plugins/auth';
 import { parse } from '../../lib/validate';
 import { routeRateLimit } from '../../lib/rate-limit';
-import { toContactDto, toEquipmentDto, toPortalUserAdminDto, toPropertyDto } from './dto';
+import { toContactDto, toEquipmentDto, toEquipmentQrDto, toPortalUserAdminDto, toPropertyDto } from './dto';
 import { getCustomerHistory } from './history.service';
 import { importCustomers } from './import.service';
+import { ensureEquipmentQr, ensurePropertyQrs, lookupQrForStaff, type QrActor } from './qr.service';
 import {
   createEquipment,
   createProperty,
@@ -269,6 +273,34 @@ export const customersTeamRoutes: FastifyPluginAsync = async (app) => {
   app.get('/equipment/:id/history', read, async (request) => {
     const { id } = parse(idParams, request.params);
     return getEquipmentHistory(db, id);
+  });
+
+  // --- QR stickers ----------------------------------------------------------
+  // Office: any unit. Technicians (jobs.work): units at an address where they have
+  // an assigned job, 404 otherwise. Replacing a code (rotate) is office only.
+
+  const sticker = { preHandler: requireStaff('jobs.work') };
+  const qrActor = (request: Parameters<typeof staffOf>[0]): QrActor => {
+    const staff = staffOf(request);
+    return { id: staff.id, role: staff.role };
+  };
+
+  app.post('/equipment/:id/qr', sticker, async (request) => {
+    const { id } = parse(idParams, request.params);
+    const { rotate } = parse(equipmentQrSchema, request.body ?? {});
+    const { row } = await db.transaction((tx) => ensureEquipmentQr(tx, request, qrActor(request), id, { rotate }));
+    return toEquipmentQrDto(row);
+  });
+
+  app.post('/properties/:id/equipment-qr', sticker, async (request): Promise<PropertyQrSheetDto> => {
+    const { id } = parse(idParams, request.params);
+    const rows = await db.transaction((tx) => ensurePropertyQrs(tx, request, qrActor(request), id));
+    return { propertyId: id, items: rows.map(toEquipmentQrDto) };
+  });
+
+  app.get('/qr/:token', sticker, async (request) => {
+    const { token } = parse(qrTokenParams, request.params);
+    return lookupQrForStaff(db, qrActor(request), token);
   });
 
   // --- Registrations from the client app --------------------------------------

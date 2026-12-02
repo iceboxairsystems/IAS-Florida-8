@@ -162,7 +162,17 @@ export const equipment = pgTable(
     /** Where it is: attic, closet, roof, garage... */
     location: text(),
     notes: text(),
+    /**
+     * Code printed on the unit's QR sticker (12 characters, see QR_TOKEN_ALPHABET in
+     * @ias/shared). The sticker opens <client app>/q/<qrToken>; only the customer the
+     * unit belongs to can resolve it. Null until staff print the first sticker.
+     */
+    qrToken: text(),
     ...timestamps(),
   },
-  (t) => [index('equipment_property_idx').on(t.propertyId), index('equipment_serial_idx').on(t.serial)],
+  (t) => [
+    index('equipment_property_idx').on(t.propertyId),
+    index('equipment_serial_idx').on(t.serial),
+    uniqueIndex('equipment_qr_token_key').on(t.qrToken),
+  ],
 );

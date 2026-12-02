@@ -37,6 +37,8 @@ export const ROUTE_LIMITS = {
   paymentIntent: { max: 30, timeWindow: HOUR },
   /** Addresses added from the client app. */
   portalPropertyCreate: { max: 20, timeWindow: HOUR },
+  /** QR sticker lookups from the client app (a person scans a few; guessing codes is pointless and slow). */
+  portalQrLookup: { max: 30, timeWindow: MINUTE },
 } as const;
 
 export type RouteLimitName = keyof typeof ROUTE_LIMITS;

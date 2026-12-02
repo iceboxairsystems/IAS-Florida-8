@@ -37,6 +37,7 @@ import {
   serviceRequests,
 } from '../../db/schema';
 import { audit } from '../../lib/audit';
+import { qrUrlOrNull } from '../../lib/qr';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { guessCountyFromZip } from './address';
 import {
@@ -679,6 +680,8 @@ export async function getPortalEquipmentDetail(
     property: toPortalAddressDto(property),
     visits,
     attachments: fileRows.map(toPortalAttachmentDto),
+    qrToken: item.qrToken,
+    qrUrl: qrUrlOrNull(item.qrToken),
   };
 }
 

@@ -398,9 +398,12 @@ describe("a customer using another customer's ids", () => {
     const attacker = await t.portalUser(other.id, { canApprove: true });
     const h = attacker.headers;
     const v = victim;
+    // The QR sticker on the victim's unit (someone photographed it).
+    await t.db.update(equipment).set({ qrToken: 'VXCTMQR23456' }).where(eq(equipment.id, v.equipmentId));
 
     const attempts: [InjectOptions['method'], string, unknown?][] = [
       ['GET', `/api/v1/portal/equipment/${v.equipmentId}`],
+      ['GET', '/api/v1/portal/qr/VXCTMQR23456'],
       ['GET', `/api/v1/portal/estimates/${v.estimateId}`],
       ['GET', `/api/v1/portal/estimates/${v.estimateId}/pdf`],
       [
@@ -514,6 +517,7 @@ describe('a technician on a job that is not assigned to them', () => {
     const outsider = await t.staff('technician');
     const d = await customerWithEverything([assigned.id]);
     const h = outsider.headers;
+    await t.db.update(equipment).set({ qrToken: 'VXCTMQR23456' }).where(eq(equipment.id, d.equipmentId));
     const photo = multipart([
       { name: 'photos', filename: 'a.png', contentType: 'image/png', data: await pngImage(40, 40) },
     ]);
@@ -528,6 +532,9 @@ describe('a technician on a job that is not assigned to them', () => {
       ['POST', `/api/v1/team/jobs/${d.jobId}/resume`, {}],
       ['POST', `/api/v1/team/jobs/${d.jobId}/complete`, { workSummary: 'Done' }],
       ['POST', `/api/v1/team/jobs/${d.jobId}/equipment`, { type: 'split_system' }],
+      ['POST', `/api/v1/team/equipment/${d.equipmentId}/qr`, {}],
+      ['POST', `/api/v1/team/properties/${d.propertyId}/equipment-qr`, {}],
+      ['GET', '/api/v1/team/qr/VXCTMQR23456'],
       ['POST', `/api/v1/team/jobs/${d.jobId}/findings`, { checklist: [{ item: 'Coil', result: 'ok' }] }],
       ['PATCH', `/api/v1/team/jobs/${d.jobId}/findings/${d.findingId}`, { notes: 'x' }],
       ['DELETE', `/api/v1/team/jobs/${d.jobId}/findings/${d.findingId}`],
