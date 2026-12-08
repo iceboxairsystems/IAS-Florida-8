@@ -140,7 +140,8 @@ export function localizeErrorPayload<T>(payload: T, language: Language, onMissin
   const t = (message: string) => translateMessage(message, language, onMissing);
   const localized: Record<string, unknown> = { ...error };
   if (typeof error.message === 'string') localized.message = t(error.message);
-  if (typeof error.fields === 'object' && error.fields !== null) {
+  // `fields` is { field: [messages] }; anything else (an array, a string) is left exactly as sent.
+  if (typeof error.fields === 'object' && error.fields !== null && !Array.isArray(error.fields)) {
     localized.fields = Object.fromEntries(
       Object.entries(error.fields as Record<string, unknown>).map(([field, messages]) => [
         field,

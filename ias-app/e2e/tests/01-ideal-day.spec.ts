@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { customerActor, newActor, signInCustomerUi, staffActor, type Actor } from '../support/actors';
 import { CLIENT_URL, STAFF, TEAM_URL } from '../support/env';
 import { one, query } from '../support/db';
-import { feeSettings, money, moneyInput, picks, taxOn } from '../support/catalog';
+import { escapeRegExp, feeSettings, money, moneyInput, picks, taxOn } from '../support/catalog';
 import { drawSignature, fillEstimateOptions, openPdf, sendEstimate } from '../support/flows';
 import { messageCount, waitForCode, waitForMessage } from '../support/messages';
 
@@ -33,6 +33,7 @@ let jobId = '';
 let jobNumber = '';
 let estimateId = '';
 let invoiceId = '';
+let invoiceTotalCents = 0;
 
 async function expectNoErrors(actor: Actor) {
   expect(actor.errors, 'console errors / uncaught exceptions').toEqual([]);
@@ -233,11 +234,13 @@ test('c. the technician works the job on a phone: en route, inspection, photo, e
   await expect(page).toHaveURL(/\/estimates\/[0-9a-f-]{36}/);
   estimateId = /\/estimates\/([0-9a-f-]{36})/.exec(page.url())![1]!;
 
+  // Three options from the price list (the Housecall Pro items, or the starter items when the export isn't on this machine).
+  const book = await picks();
   await expect(page.getByRole('tablist', { name: 'Options' }).getByRole('tab')).toHaveCount(3);
   await fillEstimateOptions(page, [
-    ['Dual run capacitor', 'Labor (per hour)'],
-    ['Dual run capacitor', 'Contactor replacement', 'Labor (per hour)'],
-    ['Blower motor replacement', 'Labor (per hour)'],
+    [book.capacitorService.name, book.capacitorExtra.name],
+    [book.capacitorService.name, book.contactor.name, book.capacitorExtra.name],
+    [book.blowerMotor.name, book.capacitorExtra.name],
   ]);
 
   // The customer signs the first option on the technician's phone.
@@ -273,30 +276,38 @@ test('c. the technician works the job on a phone: en route, inspection, photo, e
     `SELECT kind, description, amount_cents, taxable FROM invoice_lines WHERE invoice_id = $1 ORDER BY sort_order`,
     [invoice.id],
   );
-  // Capacitor $285 (taxable) + labor $125 + after-hours $175; diagnostic waived (work approved and done).
-  expect(lines.filter((l) => l.amount_cents !== 0).map((l) => [l.kind, l.amount_cents, l.taxable])).toEqual(
+  // The approved option's two lines at list price + the Saturday after-hours fee; diagnostic waived (work approved and done).
+  const fees = await feeSettings();
+  const approved = [book.capacitorService, book.capacitorExtra];
+  expect(lines.filter((l) => l.amount_cents !== 0).map((l) => [l.description, l.amount_cents, l.taxable])).toEqual(
     expect.arrayContaining([
-      ['service', 28_500, true],
-      ['labor', 12_500, false],
-      ['after_hours_fee', 17_500, false],
+      ...approved.map((item) => [item.name, item.unitPriceCents, item.taxable]),
+      ['After-hours service', fees.afterHoursFeeCents, fees.afterHoursFeeTaxable],
     ]),
   );
+  expect(lines.filter((l) => l.kind === 'after_hours_fee')).toHaveLength(1);
   expect(lines.some((l) => l.kind === 'diagnostic_fee' && l.amount_cents > 0)).toBe(false);
-  expect(invoice.tax_cents).toBe(1995); // 7% of $285.00
-  expect(invoice.total_cents).toBe(28_500 + 12_500 + 17_500 + 1995);
-  await expect(page.getByText('$604.95').first()).toBeVisible();
+  const expectedTax = taxOn(
+    [...approved.map((item) => ({ cents: item.unitPriceCents, taxable: item.taxable })), { cents: fees.afterHoursFeeCents, taxable: fees.afterHoursFeeTaxable }],
+    fees.salesTaxRateBps,
+  );
+  expect(invoice.tax_cents).toBe(expectedTax);
+  const total = approved.reduce((sum, item) => sum + item.unitPriceCents, 0) + fees.afterHoursFeeCents + expectedTax;
+  expect(invoice.total_cents).toBe(total);
+  invoiceTotalCents = total;
+  await expect(page.getByText(money(total)).first()).toBeVisible();
 
   // Cash for the full balance.
   await page.getByRole('button', { name: 'Collect payment' }).click();
   const collect = page.getByRole('dialog');
   await collect.getByRole('radio', { name: 'Cash' }).or(collect.getByRole('button', { name: 'Cash' })).first().click();
-  await expect(collect.getByLabel('Cash received')).toHaveValue('604.95');
-  await collect.getByRole('button', { name: 'Record $604.95 cash' }).click();
+  await expect(collect.getByLabel('Cash received')).toHaveValue(moneyInput(total));
+  await collect.getByRole('button', { name: `Record ${money(total)} cash` }).click();
   await expect(page.getByText('Cash payment recorded')).toBeVisible();
   await collect.getByRole('button', { name: /Done|Close/ }).first().click();
   await expect(page.getByText('Paid in full').first()).toBeVisible();
   expect((await one<{ status: string }>(`SELECT status FROM invoices WHERE id = $1`, [invoiceId])).status).toBe('paid');
-  await waitForMessage(CUSTOMER.phone, /receipt|recibo|\$604\.95/i, since);
+  await waitForMessage(CUSTOMER.phone, new RegExp(`receipt|recibo|\\${money(total)}`, 'i'), since);
 
   await expectNoErrors(tech);
   await tech.close();
@@ -333,19 +344,23 @@ test('d. the customer sees the finished visit with findings and photos, the seal
   await openPdf(page);
 
   // The bill: paid, every charge explained, PDF.
+  const book = await picks();
+  const fees = await feeSettings();
+  const total = money(invoiceTotalCents);
   await page.goto(`${CLIENT_URL}/billing?tab=bills`);
-  await page.getByRole('link', { name: /\$604\.95/ }).first().click();
+  await page.getByRole('link', { name: new RegExp(escapeRegExp(total)) }).first().click();
   await expect(page).toHaveURL(new RegExp(`/invoices/${invoiceId}`));
   await expect(page.getByText(/Paid/).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /^Pay / })).toHaveCount(0);
   const lines = page.getByRole('region', { name: 'What you’re paying for' });
-  await expect(lines).toContainText('Dual run capacitor');
-  await expect(lines).toContainText('Labor');
+  await expect(lines).toContainText(book.capacitorService.name);
+  await expect(lines).toContainText(book.capacitorExtra.name);
   await expect(lines).toContainText('After-hours service');
-  await expect(lines).toContainText('$175.00');
+  await expect(lines).toContainText(money(fees.afterHoursFeeCents));
   await expect(lines).toContainText('No diagnostic charge: you approved the work and we completed it.');
-  await expect(lines).toContainText('$19.95');
-  await expect(lines).toContainText('$604.95');
+  await expect(lines).toContainText(total);
+  // Never a cost or a margin for the customer.
+  await expect(lines).not.toContainText(/cost|margin/i);
   await openPdf(page);
 
   await expectNoErrors(customer);
@@ -377,11 +392,12 @@ async function officeSendsEstimate(page: Page, title: string, options: string[][
 test('e. the customer signs an estimate the office sent and declines another, from the client app', async ({ browser }) => {
   const dispatcher = await staffActor(browser, 'dispatcher');
   const office = dispatcher.page;
+  const book = await picks();
   let since = messageCount();
-  const toSign = await officeSendsEstimate(office, 'Thermostat upgrade', [['Programmable thermostat, installed'], ['Programmable thermostat, installed', 'Air filter, 1 inch']]);
+  const toSign = await officeSendsEstimate(office, 'Thermostat upgrade', [[book.thermostat.name], [book.thermostat.name, book.filter.name]]);
   await waitForMessage(CUSTOMER.phone, /estimate|presupuesto/i, since);
   since = messageCount();
-  const toDecline = await officeSendsEstimate(office, 'UV light for the air handler', [['UV germicidal light, installed']]);
+  const toDecline = await officeSendsEstimate(office, 'UV light for the air handler', [[book.uvLight.name]]);
   await waitForMessage(CUSTOMER.phone, /estimate|presupuesto/i, since);
 
   const customer = await customerActor(browser, CUSTOMER.phoneDigits, CUSTOMER.phone);

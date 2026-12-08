@@ -112,7 +112,16 @@ let warnedUnverifiedTls = false;
  */
 type ConnectCallback = ((err: Error) => void) | ((err: null, client: pg.Client) => void);
 
+/** The `SET` run on every new connection; the value is checked so no NaN or negative number reaches SQL. */
+export function statementTimeoutSql(statementTimeoutMs: number): string {
+  if (!Number.isInteger(statementTimeoutMs) || statementTimeoutMs < 0) {
+    throw new Error(`statementTimeoutMs must be a whole number of milliseconds (0 = no limit), got ${String(statementTimeoutMs)}`);
+  }
+  return `SET statement_timeout = ${statementTimeoutMs}`;
+}
+
 function sessionClientClass(statementTimeoutMs: number): typeof pg.Client {
+  const setTimeoutSql = statementTimeoutSql(statementTimeoutMs);
   return class SessionClient extends pg.Client {
     override connect(): Promise<this>;
     override connect(callback: ConnectCallback): void;
@@ -124,9 +133,15 @@ function sessionClientClass(statementTimeoutMs: number): typeof pg.Client {
       super.connect((err: Error | null) => {
         if (err) return done(err);
         super
-          .query(`SET statement_timeout = ${Math.trunc(statementTimeoutMs)}`)
+          .query(setTimeoutSql)
           .then(() => done(null, this))
-          .catch((setErr: Error) => done(setErr));
+          .catch((setErr: Error) => {
+            // The socket is open but the pool treats a connect error as "no client": close it here.
+            super
+              .end()
+              .catch(() => undefined)
+              .finally(() => done(setErr));
+          });
       });
     }
   };

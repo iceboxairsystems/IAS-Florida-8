@@ -36,6 +36,11 @@
  *
  * Member discount: Deep Freeze members get 10% off repairs, so every item is
  * eligible except the diagnostic, plan, installation and commercial categories.
+ *
+ * Taxes: the owner decided that nothing is taxable for now ("taxes come
+ * later"), so every imported item is saved with taxable = false whatever the
+ * export says; rows the export marks taxable are listed in a warning so the
+ * decision stays visible. Day-to-day changes are made in the app.
  */
 import { parseMoneyToCents, type PriceBookCategory } from '@ias/shared';
 import { parseCsv } from '../reports/csv';
@@ -371,6 +376,8 @@ export function convertHousecall(input: HousecallInput): HousecallConversion {
   const unknownUnits = new Set<string>();
   const codes = new Set<string>();
   const seenRefs = new Set<string>();
+  /** Names of rows the export marks taxable (imported as not taxable, see the header). */
+  const taxableInFile: string[] = [];
   let fallback = 9001;
 
   const nextFallbackCode = (): string => {
@@ -414,6 +421,7 @@ export function convertHousecall(input: HousecallInput): HousecallConversion {
     const { description, urls } = splitDescription(service.description);
     const translation = translations[service.uuid];
     const price = money(service.price, 'price', name) ?? 0;
+    if (parseHousecallBoolean(service.taxable)) taxableInFile.push(name);
     items.push({
       externalRef: service.uuid,
       source: 'service',
@@ -429,7 +437,7 @@ export function convertHousecall(input: HousecallInput): HousecallConversion {
       unit: unitOf(service.unitOfMeasure),
       unitPriceCents: price,
       unitCostCents: money(service.cost, 'cost', name),
-      taxable: parseHousecallBoolean(service.taxable),
+      taxable: false,
       memberDiscountEligible: service.uuid === HOUSECALL_SPECIAL.afterHoursDispatch ? false : memberDiscountFor(category),
       partNumber: null,
       sortOrder: index + 1,
@@ -457,6 +465,7 @@ export function convertHousecall(input: HousecallInput): HousecallConversion {
     codes.add(code);
     const { description, urls } = splitDescription(material.description);
     const translation = translations[material.uuid];
+    if (parseHousecallBoolean(material.taxable)) taxableInFile.push(name);
     items.push({
       externalRef: material.uuid,
       source: 'material',
@@ -472,7 +481,7 @@ export function convertHousecall(input: HousecallInput): HousecallConversion {
       unit: unitOf(material.unitOfMeasure),
       unitPriceCents: money(material.price, 'price', name) ?? 0,
       unitCostCents: money(material.cost, 'cost', name),
-      taxable: parseHousecallBoolean(material.taxable),
+      taxable: false,
       memberDiscountEligible: memberDiscountFor('material'),
       partNumber: blank(material.partNumber),
       sortOrder: index + 1,
@@ -481,6 +490,13 @@ export function convertHousecall(input: HousecallInput): HousecallConversion {
 
   const untranslated = items.filter((item) => !item.nameEs).length;
   if (untranslated) warnings.push(`${untranslated} item(s) have no Spanish name in translations.json`);
+  if (taxableInFile.length) {
+    const shown = taxableInFile.slice(0, 5).join(', ');
+    warnings.push(
+      `${taxableInFile.length} item(s) are marked taxable in the export but were imported as not taxable (the owner's decision: taxes come later): ` +
+        `${shown}${taxableInFile.length > 5 ? ', …' : ''}`,
+    );
+  }
 
   return { items, unknownUnits: [...unknownUnits].sort(), warnings };
 }

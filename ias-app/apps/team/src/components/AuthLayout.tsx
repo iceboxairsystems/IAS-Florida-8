@@ -27,18 +27,15 @@ export function AuthLayout({
     <div className="relative min-h-dvh bg-bg text-fg">
       <AuroraBackground />
       <div className="relative z-[1] grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        {/* Brand panel (desktop) */}
-        <section
-          aria-hidden
-          className="relative hidden overflow-hidden border-r border-border lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16"
-        >
-          <div className="grid-pattern pointer-events-none absolute inset-0 opacity-40" />
-          <div className="pointer-events-none absolute -top-40 -left-32 size-[520px] rounded-full bg-primary/14 blur-3xl" />
-          <div className="pointer-events-none absolute -right-24 bottom-[-180px] size-[460px] rounded-full bg-accent/16 blur-3xl" />
+        {/* Brand panel (desktop): the logo is announced; the marketing copy is decorative (the form has the page's heading). */}
+        <section className="relative hidden overflow-hidden border-r border-border lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+          <div aria-hidden className="grid-pattern pointer-events-none absolute inset-0 opacity-40" />
+          <div aria-hidden className="pointer-events-none absolute -top-40 -left-32 size-[520px] rounded-full bg-primary/14 blur-3xl" />
+          <div aria-hidden className="pointer-events-none absolute -right-24 bottom-[-180px] size-[460px] rounded-full bg-accent/16 blur-3xl" />
           <div className="relative">
             <Logo size="md" product="Team" />
           </div>
-          <div className="relative max-w-xl">
+          <div aria-hidden className="relative max-w-xl">
             <div className="eyebrow mb-4 text-accent">{t('auth.tagline')}</div>
             <h1 className="font-display text-display leading-[1.05] font-normal text-balance">
               <span className="text-gradient-ice">{t('auth.heroTitle')}</span>

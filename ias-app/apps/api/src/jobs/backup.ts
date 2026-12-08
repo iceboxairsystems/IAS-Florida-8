@@ -106,6 +106,19 @@ export function createS3BackupStore(options: {
 const SIDECAR_SUFFIX = '.sha256';
 
 /**
+ * The UTC time in a backup's key (`…/ias-20261201T080000Z.dump.enc`), or null.
+ * Used when the store reports no modification time, so retention never treats
+ * a backup as infinitely old.
+ */
+export function dateFromBackupKey(key: string): Date | null {
+  const match = /ias-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\.dump\.enc(?:\.sha256)?$/.exec(key);
+  if (!match) return null;
+  const [, y, mo, d, h, mi, s] = match;
+  const date = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
  * Supabase Storage (private bucket, service_role key). The file is read into
  * memory for the upload (a dump of this database is a few megabytes; Supabase's
  * per-file limit is 50 MB on the free plan, 5 GB on Pro).
@@ -131,7 +144,7 @@ export function createSupabaseBackupStore(options: {
     async list(prefix) {
       return (await client.list(bucket, prefix))
         .filter((o) => !o.key.endsWith(SIDECAR_SUFFIX))
-        .map((o) => ({ key: o.key, size: o.size ?? 0, lastModified: o.updatedAt ?? new Date(0) }));
+        .map((o) => ({ key: o.key, size: o.size ?? 0, lastModified: o.updatedAt ?? dateFromBackupKey(o.key) ?? new Date(0) }));
     },
     async remove(key) {
       await client.remove(bucket, key);

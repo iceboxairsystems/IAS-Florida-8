@@ -198,7 +198,7 @@ export function PriceBookSheet({
           <div
             className="scrollbar-none -mx-5 flex gap-1.5 overflow-x-auto px-5 sm:-mx-6 sm:px-6"
             role="group"
-            aria-label={t('estimates.pricebook.categories')}
+            aria-label={t('estimates.pricebook.subcategories')}
           >
             {[{ subcategory: 'all', count: counts.get(category as PriceBookCategory) ?? 0 }, ...subcategories].map(
               ({ subcategory: sub, count }) => {
@@ -261,7 +261,11 @@ export function PriceBookSheet({
                       </span>
                     ) : null}
                   </span>
-                  <MoneyText cents={item.unitPriceCents} strong className="shrink-0" />
+                  {item.unitPriceCents > 0 ? (
+                    <MoneyText cents={item.unitPriceCents} strong className="shrink-0" />
+                  ) : (
+                    <span className="shrink-0 text-caption font-semibold text-accent">{t('estimates.pricebook.quoteOnSite')}</span>
+                  )}
                   <span
                     className={cn(
                       'relative grid size-11 shrink-0 place-items-center rounded-full border transition-colors',

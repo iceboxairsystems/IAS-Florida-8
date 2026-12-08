@@ -12,8 +12,9 @@
  *   3. supabase    on a Supabase database: row level security on every public table, no privileges for the
  *                  Data API roles (anon, authenticated, service_role) now or by default, the private storage
  *                  buckets, and a report of the Data API setting (which only the owner can change).
- *   4. data        business settings defaults and the price book (the seed functions the modules export).
- *   5. owners      --owner "Name <email>" (repeatable): active owner accounts without a password plus a
+ *   4. data        business settings defaults and the price book (the seed functions the modules export);
+ *                  --refresh-pricebook also re-imports every Housecall Pro item from the export files (force).
+ *   5. owners      --owner "Name <email>" (repeatable): active owner accounts (English by default) without a password plus a
  *                  single-use invite link (72 h) for each one that has not set a password yet.
  *   6. verify      tables, triggers, RLS, buckets, settings, price book, owners, recorded migrations and a
  *                  read-only smoke query. Exit code 1 when anything is missing.
@@ -37,6 +38,7 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { drizzle as drizzleProxy } from 'drizzle-orm/pg-proxy';
 import { emailSchema, STAFF_ACCEPT_INVITE_PATH, type Language } from '@ias/shared';
 import { auditAuth, createActionToken } from '../modules/auth/common';
+import { seedPriceBookFromHousecall, type HousecallSeedResult } from '../modules/pricebook/seed';
 import { connectionSettings, createDb, schema, type Database } from './client';
 import { guardsPath, migrationsFolder as defaultMigrationsFolder } from './migrate';
 import { actionTokens, staffUsers } from './schema';
@@ -227,6 +229,8 @@ export function createSupabaseTransport(options: SupabaseTransportOptions): Supa
       // Rate limits (the Management API allows about a request per second sustained) and transient
       // gateway errors: wait as told by Retry-After, else back off up to 20 s, for up to ~2 minutes.
       if (RETRY_STATUSES.has(res.status) && attempt < 10) {
+        // Drain the body so the connection goes back to the pool instead of waiting for the GC.
+        await res.text().catch(() => undefined);
         const retryAfter = Number(res.headers.get('retry-after'));
         await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(60_000, retryAfter * 1000) : Math.min(20_000, 1000 * 2 ** (attempt - 1)));
         continue;
@@ -623,8 +627,15 @@ export async function verify(t: SqlTransport, options: VerifyOptions): Promise<C
 export interface ProvisionOptions {
   transport: SqlTransport;
   owners: OwnerSpec[];
-  /** Language of the owner accounts (default es). */
+  /** Language of new owner accounts (default en: English is the default everywhere). */
   language?: Language;
+  /**
+   * Refresh every price book item imported from Housecall Pro from the export
+   * files (`seedPriceBookFromHousecall` with `force`): prices, costs, texts and
+   * active flags edited in the app are overwritten. Default: only add missing items.
+   * Fails when the exports are not on this machine (nothing would be refreshed).
+   */
+  refreshPriceBook?: boolean;
   /** Base of the invite links (PUBLIC_TEAM_APP_URL). */
   teamAppUrl: string;
   /** Supabase hardening + buckets; null skips the step (plain Postgres). */
@@ -647,6 +658,8 @@ export interface ProvisionReport {
   hardening: HardeningResult | null;
   dataApi: DataApiState | null;
   settingsCreated: boolean;
+  /** Result of the forced Housecall refresh (`refreshPriceBook`), null when not requested. */
+  priceBookRefresh: HousecallSeedResult | null;
   owners: OwnerResult[];
   checks: Check[];
   ok: boolean;
@@ -682,6 +695,16 @@ export async function provision(options: ProvisionOptions): Promise<ProvisionRep
 
   log('4. Business settings and price book');
   const seeded = await seed(t.db, { demo: false, nodeEnv: 'production', log: (line) => log(`  ${line}`) });
+  let priceBookRefresh: HousecallSeedResult | null = null;
+  if (options.refreshPriceBook) {
+    log('  refreshing the price book from the Housecall Pro exports (force)');
+    priceBookRefresh = await seedPriceBookFromHousecall(t.db, { force: true, log: (line) => log(`  ${line}`) });
+    if (priceBookRefresh.missingFiles) {
+      throw new Error(
+        '--refresh-pricebook needs the Housecall Pro exports (services.csv, materials.csv) in src/db/seed-data/housecall or PRICEBOOK_DIR: nothing was refreshed',
+      );
+    }
+  }
   for (const extra of options.extraSeeds ?? []) {
     const note = await extra.run(t.db);
     log(`  ${extra.name}: ${note ?? 'done'}`);
@@ -693,7 +716,7 @@ export async function provision(options: ProvisionOptions): Promise<ProvisionRep
         t.db,
         {
           owners: options.owners,
-          language: options.language ?? 'es',
+          language: options.language ?? 'en',
           teamAppUrl: options.teamAppUrl,
           reissueInvites: options.reissueInvites ?? false,
           ...(options.now ? { now: options.now } : {}),
@@ -708,7 +731,7 @@ export async function provision(options: ProvisionOptions): Promise<ProvisionRep
   for (const c of checks) log(`  [${c.ok ? 'ok' : c.warning ? 'warn' : 'MISSING'}] ${c.name}: ${c.detail}`);
   const ok = checks.every((c) => c.ok || c.warning);
   log(ok ? 'Database ready.' : 'Database NOT ready: see the items marked MISSING.');
-  return { transport: t.label, migrations, guards, hardening, dataApi, settingsCreated: seeded.settingsCreated, owners, checks, ok };
+  return { transport: t.label, migrations, guards, hardening, dataApi, settingsCreated: seeded.settingsCreated, priceBookRefresh, owners, checks, ok };
 }
 
 // ---------------------------------------------------------------------------
@@ -724,10 +747,13 @@ Options:
   --project <ref>           Supabase project ref (or SUPABASE_PROJECT_REF); token from SUPABASE_ACCESS_TOKEN when set
   --database-url <url>      Postgres URL for --via pg (default: DATABASE_URL)
   --owner "Name <email>"    owner account to create or keep (repeatable)
-  --language <es|en>        language of new owner accounts (default es)
+  --language <en|es>        language of new owner accounts (default en)
   --team-app-url <url>      base of the invite links (default: PUBLIC_TEAM_APP_URL, else https://team.iasflorida.com)
   --invites-file <path>     write the invite links to this file (mode 600) instead of printing them
   --reissue-invites         void pending invite links and issue new ones
+  --refresh-pricebook       refresh every price book item imported from Housecall Pro from the export files
+                            (services.csv, materials.csv in src/db/seed-data/housecall or PRICEBOOK_DIR); overwrites
+                            prices, costs, texts and active flags edited in the app. Default: only add missing items.
   --hardening <auto|on|off> Supabase hardening (default auto: on for --via supabase or a *.supabase.co/.com host)
   --files-bucket <name>     storage bucket for files (default: SUPABASE_FILES_BUCKET or ias-files)
   --backups-bucket <name>   storage bucket for backups (default: SUPABASE_BACKUPS_BUCKET or ias-backups)
@@ -749,6 +775,7 @@ export async function main(argv: string[], io: CliIo = { out: (l) => process.std
     'team-app-url'?: string;
     'invites-file'?: string;
     'reissue-invites'?: boolean;
+    'refresh-pricebook'?: boolean;
     hardening?: string;
     'files-bucket'?: string;
     'backups-bucket'?: string;
@@ -766,6 +793,7 @@ export async function main(argv: string[], io: CliIo = { out: (l) => process.std
         'team-app-url': { type: 'string' },
         'invites-file': { type: 'string' },
         'reissue-invites': { type: 'boolean' },
+        'refresh-pricebook': { type: 'boolean' },
         hardening: { type: 'string' },
         'files-bucket': { type: 'string' },
         'backups-bucket': { type: 'string' },
@@ -785,8 +813,8 @@ export async function main(argv: string[], io: CliIo = { out: (l) => process.std
   let transport: SqlTransport | undefined;
   try {
     const owners = (values.owner ?? []).map(parseOwnerSpec);
-    const language = values.language ?? 'es';
-    if (language !== 'es' && language !== 'en') throw new Error('--language must be es or en');
+    const language = values.language ?? 'en';
+    if (language !== 'es' && language !== 'en') throw new Error('--language must be en or es');
     const projectRef = values.project ?? io.env.SUPABASE_PROJECT_REF;
     const via = values.via ?? (projectRef ? 'supabase' : 'pg');
     const hardeningMode = values.hardening ?? 'auto';
@@ -822,6 +850,7 @@ export async function main(argv: string[], io: CliIo = { out: (l) => process.std
       supabase,
       ...(dataApi ? { dataApi } : {}),
       reissueInvites: values['reissue-invites'] ?? false,
+      refreshPriceBook: values['refresh-pricebook'] ?? false,
       log: io.out,
     });
 

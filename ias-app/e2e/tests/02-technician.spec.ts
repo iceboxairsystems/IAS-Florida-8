@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { staffActor, staffApi } from '../support/actors';
+import { feeSettings, picks, taxOn } from '../support/catalog';
 import { one, query } from '../support/db';
 import { TEAM_URL, now } from '../support/env';
 import { fillEstimateOptions, sendEstimate } from '../support/flows';
@@ -47,7 +48,8 @@ test('completing a job with a sent but unsigned estimate warns that only the dia
   await sheet.getByRole('switch', { name: /Start with 3 options/ }).uncheck();
   await sheet.getByRole('button', { name: 'Create estimate' }).click();
   await expect(page).toHaveURL(/\/estimates\/[0-9a-f-]{36}/);
-  await fillEstimateOptions(page, [['Contactor replacement', 'Labor (per hour)']]);
+  const book = await picks();
+  await fillEstimateOptions(page, [[book.contactor.name, book.capacitorExtra.name]]);
   await sendEstimate(page);
   const estimate = await one<{ number: number }>(`SELECT number FROM estimates WHERE job_id = $1`, [jobId]);
 
@@ -63,18 +65,26 @@ test('completing a job with a sent but unsigned estimate warns that only the dia
   await complete.getByRole('button', { name: 'Complete & create invoice' }).click();
   await expect(page.getByText('Job completed')).toBeVisible();
 
-  // Diagnostic $99 (taxable) + after-hours $175 (Saturday), 7% tax on the diagnostic only.
+  // The diagnostic fee + the Saturday after-hours fee, each taxed only if the settings say so.
+  const fees = await feeSettings();
   const invoice = await one<{ id: string; tax_cents: number; total_cents: number }>(
     `SELECT id, tax_cents, total_cents FROM invoices WHERE job_id = $1`,
     [jobId],
   );
   const lines = await query<{ kind: string; amount_cents: number }>(`SELECT kind, amount_cents FROM invoice_lines WHERE invoice_id = $1`, [invoice.id]);
   expect(lines.map((l) => [l.kind, l.amount_cents]).sort()).toEqual([
-    ['after_hours_fee', 17_500],
-    ['diagnostic_fee', 9_900],
+    ['after_hours_fee', fees.afterHoursFeeCents],
+    ['diagnostic_fee', fees.diagnosticFeeCents],
   ]);
-  expect(invoice.tax_cents).toBe(693);
-  expect(invoice.total_cents).toBe(9_900 + 17_500 + 693);
+  const tax = taxOn(
+    [
+      { cents: fees.diagnosticFeeCents, taxable: fees.diagnosticFeeTaxable },
+      { cents: fees.afterHoursFeeCents, taxable: fees.afterHoursFeeTaxable },
+    ],
+    fees.salesTaxRateBps,
+  );
+  expect(invoice.tax_cents).toBe(tax);
+  expect(invoice.total_cents).toBe(fees.diagnosticFeeCents + fees.afterHoursFeeCents + tax);
   expect(tech.errors).toEqual([]);
   await tech.close();
 });
