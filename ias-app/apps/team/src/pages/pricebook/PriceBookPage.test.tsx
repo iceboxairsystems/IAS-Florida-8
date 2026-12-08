@@ -155,7 +155,7 @@ describe('PriceBookPage', () => {
     expect(screen.queryByRole('button', { name: /^Repair/ })).toBeNull();
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'nothing-here' } });
     expect(await screen.findByText('No items match your search')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show all items' }));
     await waitFor(() => expect(screen.getByText('Showing 4 of 4 items')).toBeTruthy());
   });
 
