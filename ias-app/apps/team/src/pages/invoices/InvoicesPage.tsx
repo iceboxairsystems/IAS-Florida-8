@@ -183,7 +183,9 @@ export function InvoicesPage() {
             className="ias-table-sticky"
             empty={<EmptyState icon={Receipt} title={tab === 'unpaid' ? t('invoices.allPaid') : t('invoices.empty')} description={tab === 'unpaid' ? t('invoices.allPaidBody') : undefined} />}
           />
-          <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} shown={list.items.length} />
+          {list.items.length > 0 ? (
+            <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} shown={list.items.length} />
+          ) : null}
         </>
       )}
       {tab === 'unpaid' && list.items.some((i) => i.overdue) ? (

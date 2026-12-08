@@ -178,7 +178,9 @@ export function CustomerInvoices({ customerId }: { customerId: string }) {
         defaultSort={{ columnId: 'date', direction: 'desc' }}
         empty={<EmptyState size="sm" icon={Receipt} title={t('invoices.empty')} />}
       />
-      <LoadMore className="mt-3" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} />
+      {list.items.length > 0 ? (
+        <LoadMore className="mt-3" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} />
+      ) : null}
     </section>
   );
 }

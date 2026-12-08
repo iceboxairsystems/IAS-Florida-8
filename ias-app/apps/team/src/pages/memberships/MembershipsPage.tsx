@@ -186,7 +186,9 @@ export function MembershipsPage() {
                 loading={list.isLoading}
                 empty={<EmptyState icon={Snowflake} title={t('memberships.empty')} description={t('memberships.emptyBody')} />}
               />
-              <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} />
+              {list.items.length > 0 ? (
+                <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} />
+              ) : null}
             </>
           )}
         </TabPanel>

@@ -190,7 +190,9 @@ export function CustomersPage() {
               />
             }
           />
-          <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} shown={list.items.length} />
+          {list.items.length > 0 ? (
+            <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} shown={list.items.length} />
+          ) : null}
         </>
       )}
     </>

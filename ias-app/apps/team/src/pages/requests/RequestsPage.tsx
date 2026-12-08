@@ -124,7 +124,9 @@ export function RequestsPage() {
                 <EmptyState icon={Inbox} title={t('requests.empty')} description={status === 'new' ? t('requests.emptyNew') : undefined} />
               </Card>
             )}
-            <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} />
+            {list.items.length > 0 ? (
+              <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} />
+            ) : null}
           </div>
           {desktop ? (
             <div className="min-w-0">

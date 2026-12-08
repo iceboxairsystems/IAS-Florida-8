@@ -196,13 +196,15 @@ export function JobsPage() {
               />
             }
           />
-          <LoadMore
-            className="mt-4"
-            hasMore={Boolean(query.hasNextPage)}
-            loading={query.isFetchingNextPage}
-            onLoadMore={() => void query.fetchNextPage()}
-            shown={rows.length}
-          />
+          {rows.length > 0 ? (
+            <LoadMore
+              className="mt-4"
+              hasMore={Boolean(query.hasNextPage)}
+              loading={query.isFetchingNextPage}
+              onLoadMore={() => void query.fetchNextPage()}
+              shown={rows.length}
+            />
+          ) : null}
         </>
       )}
     </>
