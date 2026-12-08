@@ -179,7 +179,7 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
               <div>
                 <div className="eyebrow text-subtle">{t('invoices.billTo')}</div>
                 <div className="mt-1 font-semibold">{inv.customer.companyName ?? inv.customer.displayName}</div>
-                {inv.property ? <AddressLink address={inv.property} multiline className="text-sm" /> : null}
+                {inv.property ? <AddressLink address={inv.property} multiline className="min-h-11 text-sm" /> : null}
               </div>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
                 <dt className="text-subtle">{t('invoices.col.issued')}</dt>

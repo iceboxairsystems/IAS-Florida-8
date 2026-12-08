@@ -147,20 +147,20 @@ function CustomerView({ customer: c, back }: { customer: CustomerDetailDto; back
               {c.status === 'archived' ? <Badge tone="neutral">{t('customers.archived')}</Badge> : null}
               {c.externalRef ? <Badge tone="neutral">HCP {c.externalRef}</Badge> : null}
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-5 text-sm">
               {c.phone ? (
-                <a href={`tel:${c.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline">
+                <a href={`tel:${c.phone}`} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary hover:underline">
                   <Phone aria-hidden className="size-4" />
                   {f.phone(c.phone)}
                 </a>
               ) : null}
               {c.email ? (
-                <a href={`mailto:${c.email}`} className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-primary hover:underline">
+                <a href={`mailto:${c.email}`} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 font-semibold text-primary hover:underline">
                   <Mail aria-hidden className="size-4" />
                   <span className="truncate">{c.email}</span>
                 </a>
               ) : null}
-              {primary ? <AddressLink address={primary} /> : null}
+              {primary ? <AddressLink address={primary} className="min-h-11" /> : null}
             </div>
           </div>
           <div className="flex flex-col gap-3 lg:items-end">

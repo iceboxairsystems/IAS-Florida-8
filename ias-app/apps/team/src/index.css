@@ -17,11 +17,26 @@
    Pill tabs, segmented controls and small chips grow to 44 px on touch screens
    (the design system's "sm" sizes stop at 40 px). */
 @media (pointer: coarse) {
-  [role='tablist'] > [role='tab'],
-  [role='radiogroup'].rounded-pill > [role='radio'],
+  [role='tablist'] [role='tab'],
+  [role='radiogroup'].rounded-pill [role='radio'],
   [role='group'].rounded-pill > button[lang] {
     min-height: 2.75rem;
   }
+  /* Switches: the component's own hit-area pseudo-element grows to 44px around the 24px track. */
+  [role='switch']::before {
+    inset: -0.625rem;
+  }
+}
+
+/* ───────── KPI tiles ─────────
+   Narrow tiles (2-up on phones, 6-up at 2xl): the StatCard hint wraps to two lines instead of truncating. */
+.ias-kpi span.truncate.text-caption {
+  display: -webkit-box;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* ───────── Office tables ─────────

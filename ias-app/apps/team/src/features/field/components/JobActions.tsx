@@ -119,7 +119,7 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
           loading={pendingAction === name}
           disabled={action.isPending}
           iconLeft={ACTION_ICON[name]}
-          className={cn('press-tilt', layout === 'bar' && 'h-14 shrink-0 px-4')}
+          className={cn('press-tilt', layout === 'bar' && 'h-14! shrink-0 px-3! text-[0.9375rem]!')}
         >
           {t(`field.action.${name}`)}
         </Button>
@@ -131,7 +131,7 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
           loading={pendingAction === primary}
           disabled={action.isPending}
           iconLeft={ACTION_ICON[primary]}
-          className={cn('press-tilt', layout === 'bar' && 'h-14 min-w-0 flex-1 px-4 text-[1.0625rem]')}
+          className={cn('press-tilt', layout === 'bar' && 'h-14! min-w-0 flex-1 px-4! text-base!')}
         >
           {t(`field.action.${primary}`)}
         </Button>

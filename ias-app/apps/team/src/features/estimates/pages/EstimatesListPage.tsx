@@ -52,10 +52,10 @@ function EstimateRow({ estimate }: { estimate: EstimateSummaryDto }) {
           </span>
           <StatusPill kind="estimate" status={estimate.status} size="sm" />
         </span>
-        <span className="mt-1 block truncate text-[0.9375rem] font-bold text-fg">
+        <span className="mt-1 line-clamp-2 text-[0.9375rem] leading-snug font-bold text-fg">
           {estimate.title}
         </span>
-        <span className="block truncate text-sm text-muted">
+        <span className="line-clamp-2 text-sm leading-snug text-muted">
           {estimate.customerName}
           {estimate.jobNumber ? ` · J-${estimate.jobNumber}` : ''} · {when}
         </span>

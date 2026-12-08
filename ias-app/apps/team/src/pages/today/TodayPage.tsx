@@ -61,7 +61,7 @@ export function TodayPage() {
         subtitle={data ? <TodaySummary data={data} /> : <span aria-hidden className="skeleton inline-block h-5 w-72 max-w-full rounded-md align-middle" />}
         actions={
           hasPermission(who, 'jobs.schedule') ? (
-            <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto">
+            <div className="grid w-full gap-2.5 min-[400px]:grid-cols-2 sm:flex sm:w-auto">
               <LinkButton to="/schedule" variant="outline" iconLeft={<CalendarPlus aria-hidden />}>
                 {t('today.scheduleVisit')}
               </LinkButton>
@@ -141,7 +141,7 @@ function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
     <>
       <Stagger
         className={cn(
-          'grid grid-cols-2 gap-3 lg:gap-4',
+          'ias-kpi grid grid-cols-2 gap-3 lg:gap-4',
           owner ? 'md:grid-cols-3 2xl:grid-cols-6' : 'lg:grid-cols-4',
         )}
       >
@@ -442,7 +442,7 @@ function RequestsCard({ data }: { data: OfficeDashboardDto | null }) {
                   </span>
                 }
                 title={<TwoLines>{r.description}</TwoLines>}
-                subtitle={`${r.customerName} · ${f.relative(r.createdAt)}`}
+                subtitle={<TwoLines>{`${r.customerName} · ${f.relative(r.createdAt)}`}</TwoLines>}
                 meta={<Badge size="sm">{t(`request.kind.${r.kind}`)}</Badge>}
               />
             ))}
@@ -511,7 +511,7 @@ function EstimatesCard({ data }: { data: OfficeDashboardDto | null }) {
                 </span>
               }
               title={<TwoLines>{e.title}</TwoLines>}
-              subtitle={`${e.displayNumber} · ${e.customerName}${e.sentAt ? ` · ${f.relative(e.sentAt)}` : ''}`}
+              subtitle={<TwoLines>{`${e.displayNumber} · ${e.customerName}${e.sentAt ? ` · ${f.relative(e.sentAt)}` : ''}`}</TwoLines>}
               meta={<StatusPill kind="estimate" status={e.status} size="sm" />}
             />
           ))}

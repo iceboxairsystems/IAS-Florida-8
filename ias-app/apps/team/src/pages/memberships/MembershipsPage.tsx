@@ -131,7 +131,7 @@ export function MembershipsPage() {
         subtitle={t('memberships.subtitle')}
         actions={
           canManage ? (
-            <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto">
+            <div className="grid w-full gap-2.5 min-[400px]:grid-cols-2 sm:flex sm:w-auto">
               <Button variant="outline" iconLeft={<Building2 aria-hidden />} onClick={() => set({ new: 'glacier' })}>
                 {t('memberships.newGlacier')}
               </Button>

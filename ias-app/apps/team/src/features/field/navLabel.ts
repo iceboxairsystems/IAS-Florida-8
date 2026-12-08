@@ -11,8 +11,7 @@ function currentLanguage(): Language {
   }
   if (typeof document !== 'undefined' && document.documentElement.lang.startsWith('es'))
     return 'es';
-  if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es'))
-    return 'es';
+  // English by default: the device language never decides (a saved choice or the profile does).
   return 'en';
 }
 

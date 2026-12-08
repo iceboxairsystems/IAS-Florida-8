@@ -89,10 +89,11 @@ export function CustomersPage() {
     {
       id: 'address',
       header: t('common.address'),
+      wrap: true,
       cell: (c) =>
         c.primaryAddress ? (
           <span className="flex min-w-0 flex-col">
-            <span className="truncate">{c.primaryAddress.line1}</span>
+            <span className="line-clamp-2 leading-snug">{c.primaryAddress.line1}</span>
             <span className="truncate text-caption text-subtle">
               {c.primaryAddress.city}
               {c.propertyCount > 1 ? ` · ${t('customers.moreAddresses', { count: c.propertyCount - 1 })}` : ''}

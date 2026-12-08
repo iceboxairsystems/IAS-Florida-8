@@ -22,7 +22,7 @@ initNativeShell();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <UiProvider dictionaries={dictionaries} defaultTheme="dark">
+      <UiProvider dictionaries={dictionaries} defaultTheme="dark" defaultLanguage="en">
         <RouterProvider router={router} />
       </UiProvider>
     </QueryClientProvider>

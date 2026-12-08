@@ -245,7 +245,7 @@ export function NewJobPage() {
                 <button
                   type="button"
                   onClick={() => navigate('/customers/new?then=job')}
-                  className="inline-flex items-center gap-2 justify-self-start text-sm font-semibold text-primary hover:underline"
+                  className="-my-2.5 inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-semibold text-primary hover:underline"
                 >
                   <UserPlus aria-hidden className="size-4" />
                   {t('jobForm.newCustomer')}

@@ -105,7 +105,7 @@ export function ReportsPage() {
         <ErrorState onRetry={() => void summary.refetch()} />
       ) : (
         <div className={summary.isFetching && d ? 'opacity-80 transition-opacity' : ''}>
-          <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4 2xl:grid-cols-6">
+          <Stagger className="ias-kpi grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4 2xl:grid-cols-6">
             <StaggerItem className="min-w-0">
               <StatCard label={t('reports.invoiced')} value={<AnimatedNumber value={d?.invoiced.totalCents ?? 0} format={money} />} icon={Receipt} iconTone="ice" hint={d ? p('invoices.count', d.invoiced.count) : undefined} loading={!d} className={KPI} />
             </StaggerItem>

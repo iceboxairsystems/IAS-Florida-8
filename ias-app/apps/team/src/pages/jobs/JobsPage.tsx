@@ -103,7 +103,10 @@ export function JobsPage() {
       sortValue: (j) => (j.window ? new Date(j.window.start) : null),
       cell: (j) =>
         j.window ? (
-          <span className="tabular-nums">{f.window(j.window.start, j.window.end)}</span>
+          <span className="flex min-w-0 flex-col tabular-nums">
+            <span className="whitespace-nowrap">{f.date(j.window.start, 'weekday')}</span>
+            <span className="whitespace-nowrap text-caption text-subtle">{f.timeRange(j.window.start, j.window.end)}</span>
+          </span>
         ) : (
           <span className="text-warning">{t('jobs.noDate')}</span>
         ),
