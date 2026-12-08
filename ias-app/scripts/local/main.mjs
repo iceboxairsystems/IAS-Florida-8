@@ -693,7 +693,9 @@ function makeViteRenderer(label) {
 
 function printBox({ mode, ports, setup }) {
   const teamUrl = `http://localhost:${ports.team}`;
-  const clientUrl = `http://localhost:${ports.client}`;
+  // The customer app lives on 127.0.0.1 on purpose: a browser keeps one session cookie per host
+  // (ports don't count), so on the same host signing in to one app would sign the other out.
+  const clientUrl = `http://127.0.0.1:${ports.client}`;
   const lines = [
     c.bold(
       mode === 'demo'
@@ -980,7 +982,7 @@ export async function main(argv) {
   // The servers.
   const apiUrl = `http://127.0.0.1:${options.ports.api}`;
   const teamUrl = `http://localhost:${options.ports.team}`;
-  const clientUrl = `http://localhost:${options.ports.client}`;
+  const clientUrl = `http://127.0.0.1:${options.ports.client}`; // see summaryBox: one session cookie per host
   step('Starting the API and the apps…', 'Arrancando la API y las aplicaciones…');
   const start = (name, args, cwd, env, renderer) => {
     const child = spawnLogged({

@@ -97,7 +97,7 @@ y después un recuadro con las dos direcciones y las cuentas de prueba:
 │ IAS Florida is running on this computer (demo data)                  │
 │                                                                      │
 │ IAS Team     staff app / app del equipo      http://localhost:5174   │
-│ IAS Florida  customer app / app de clientes  http://localhost:5173   │
+│ IAS Florida  customer app / app de clientes  http://127.0.0.1:5173   │
 │                                                                      │
 │ IAS Team sign-in — password / contraseña: IAS-Demo-Pass-2026         │
 │   owner@demo.iasflorida.com      owner / dueño          + two-step   │
@@ -118,7 +118,11 @@ El navegador se abre solo con las dos aplicaciones. Si no se abre, escribe
 las direcciones a mano:
 
 - **IAS Team** (equipo): <http://localhost:5174>
-- **IAS Florida** (clientes): <http://localhost:5173>
+- **IAS Florida** (clientes): <http://127.0.0.1:5173>
+
+(La app de clientes usa `127.0.0.1` y la del equipo `localhost` a propósito: el
+navegador guarda una sesión por cada nombre, así puedes tener las dos abiertas a
+la vez en el mismo navegador sin que entrar en una te saque de la otra.)
 
 La primera vez tarda entre 20 y 40 segundos. Las siguientes, unos 10.
 **Deja esa ventana de la Terminal abierta** mientras uses las aplicaciones:

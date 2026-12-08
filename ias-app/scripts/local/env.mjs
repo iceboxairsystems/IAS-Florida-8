@@ -180,12 +180,14 @@ export function supabaseEnvProblems(env) {
  */
 export function composeApiEnv({ mode, base, supabase = {}, ports, databaseUrl, localDir }) {
   const team = `http://localhost:${ports.team}`;
-  const client = `http://localhost:${ports.client}`;
+  // Customer app on 127.0.0.1, staff app on localhost: one session cookie per host, so both apps
+  // can be signed in at the same time in the same browser (see printBox in main.mjs).
+  const client = `http://127.0.0.1:${ports.client}`;
   const origins = [
     team,
     client,
     `http://127.0.0.1:${ports.team}`,
-    `http://127.0.0.1:${ports.client}`,
+    `http://localhost:${ports.client}`,
   ];
   const env = { ...base };
   // Backups belong to the server: never from a laptop, in either mode.

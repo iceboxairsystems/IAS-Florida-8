@@ -15,7 +15,7 @@ One command runs everything on a laptop with demo data: an embedded PostgreSQL 1
 ```bash
 cd ias-app
 npm install        # once (Node 22+: https://nodejs.org)
-npm run local      # opens IAS Team (http://localhost:5174) and IAS Florida (http://localhost:5173)
+npm run local      # opens IAS Team (http://localhost:5174) and IAS Florida (http://127.0.0.1:5173)
 ```
 
 Demo sign-ins: `owner@` / `dispatch@` / `carlos@` / `mike@demo.iasflorida.com`, password `IAS-Demo-Pass-2026` (owner and dispatcher set up two-step verification with an authenticator app at first sign-in). Customer app: phone 305-555-0110; the 6-digit code is printed in the same terminal window. Ctrl+C stops everything; data persists between runs; `npm run local -- --reset` reloads the demo data; `npm run local -- --supabase` connects the apps to the production database instead.

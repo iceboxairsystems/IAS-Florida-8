@@ -140,7 +140,7 @@ Never logged anywhere: passwords, codes, tokens, TOTP secrets, recovery codes (t
 - **First enrollment is trust-on-first-use**: whoever first completes the invite and authenticator setup owns the account. Invite links are single use and expire in 72 h.
 - **Native token in JSON**: a compromised device with the app unlocked can use the session until it expires or the person signs out everywhere / the owner deactivates them.
 - The notifications outbox keeps the text of a queued code or link until it is sent (then it is redacted by the notifications module).
-- One browser holds one `ias_session` cookie: signing in to the client app in the same browser as the team app replaces the staff session.
+- One browser holds one `ias_session` cookie per host: signing in to the client app on the same host as the team app replaces the staff session. In production the apps live on different hosts; the local launcher serves the customer app on `127.0.0.1` and the staff app on `localhost` for the same reason.
 - **Dependency audit (December 8, 2026)**: after upgrading the runtime libraries that had advisories (`sharp` 0.35, `nodemailer` 10), `npm audit` reports only development tooling: `tar` 7.x inside `@capacitor/cli` (extracts Capacitor's own templates on a developer's computer; the fix needs tar 8, outside the CLI's declared range), `esbuild` 0.18/0.27 pinned by `drizzle-kit` and `tsup` (development servers only) and `vitest`'s `tinypool`/`@vitest/mocker` (the test runner). None of these ship to the server or to the apps; they are revisited when those tools release compatible versions.
 
 ## 10. Review findings (backend security review, December 2026)
