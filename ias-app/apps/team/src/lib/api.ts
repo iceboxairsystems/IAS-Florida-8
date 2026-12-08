@@ -11,8 +11,9 @@ export const UNAUTHORIZED_EVENT = 'ias:unauthorized';
 
 /**
  * The language the app shows, as @ias/ui's I18nProvider picks it (saved choice in
- * localStorage "ias.language", else the device language). Sent as Accept-Language
- * so API error messages come back in it.
+ * localStorage "ias.language", else English: the default is English everywhere,
+ * whatever the device language). Sent as Accept-Language so API error messages
+ * come back in it.
  */
 export function getUiLanguage(): Language {
   try {
@@ -21,7 +22,7 @@ export function getUiLanguage(): Language {
   } catch {
     /* storage unavailable */
   }
-  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es') ? 'es' : 'en';
+  return 'en';
 }
 
 export const api = createApiClient({

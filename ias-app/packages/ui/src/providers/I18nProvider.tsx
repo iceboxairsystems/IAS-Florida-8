@@ -37,9 +37,13 @@ function isLanguage(value: unknown): value is Language {
   return typeof value === 'string' && (LANGUAGES as readonly string[]).includes(value);
 }
 
+/**
+ * The apps open in English unless the person chose Spanish (saved choice) or
+ * their profile says so: the owner decided English is the default everywhere,
+ * whatever the device language is.
+ */
 function detectLanguage(): Language {
-  if (typeof navigator === 'undefined') return 'en';
-  return navigator.language?.toLowerCase().startsWith('es') ? 'es' : 'en';
+  return 'en';
 }
 
 export function I18nProvider({
