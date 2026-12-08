@@ -64,7 +64,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
     <Page
       backTo="/billing?tab=bills"
       backLabel={t('billing.title')}
-      eyebrow={invoice.numberLabel}
+      eyebrow={invoice.issuedAt ? t('bill.issuedOn', { date: f.date(invoice.issuedAt, 'medium') }) : undefined}
       title={t('bill.number', { number: invoice.numberLabel })}
       meta={<StatusPill kind="invoice" status={invoice.status} />}
       subtitle={invoice.property ? addressToString(invoice.property) : undefined}
@@ -172,13 +172,8 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
               </ul>
             )}
           </Card>
+          {(invoice.jobId && invoice.jobNumber) || (invoice.estimateId && invoice.estimateNumber) ? (
           <dl className="flex flex-col gap-2 rounded-xl border border-border p-4 text-sm">
-            {invoice.issuedAt ? (
-              <div className="flex min-h-7 items-center justify-between gap-3">
-                <dt className="text-muted">{t('bill.issued')}</dt>
-                <dd className="font-medium text-fg">{f.date(invoice.issuedAt, 'medium')}</dd>
-              </div>
-            ) : null}
             {invoice.jobId && invoice.jobNumber ? (
               <div className="flex min-h-7 items-center justify-between gap-3">
                 <dt className="text-muted">{t('bill.visit')}</dt>
@@ -200,6 +195,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
               </div>
             ) : null}
           </dl>
+          ) : null}
         </aside>
       </div>
     </Page>

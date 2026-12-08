@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CalendarOff, Clock, Percent, Plus, Receipt, Snowflake, X, Zap } from 'lucide-react';
 import {
@@ -30,6 +30,8 @@ interface Draft {
   settings: BusinessSettings;
   diagnosticFee: string;
   afterHoursFee: string;
+  commercialDiagnosticFee: string;
+  commercialEmergencyDiagnosticFee: string;
   deepFreezeMonthly: string;
   taxRate: string;
   memberDiscount: string;
@@ -40,6 +42,8 @@ function toDraft(s: BusinessSettings): Draft {
     settings: structuredClone(s),
     diagnosticFee: centsToInput(s.diagnosticFeeCents),
     afterHoursFee: centsToInput(s.afterHoursFeeCents),
+    commercialDiagnosticFee: centsToInput(s.commercialDiagnosticFeeCents),
+    commercialEmergencyDiagnosticFee: centsToInput(s.commercialEmergencyDiagnosticFeeCents),
     deepFreezeMonthly: centsToInput(s.deepFreezeMonthlyCents),
     taxRate: bpsToPercentText(s.salesTaxRateBps),
     memberDiscount: bpsToPercentText(s.memberRepairDiscountBps),
@@ -50,14 +54,18 @@ function toDraft(s: BusinessSettings): Draft {
 export function draftToSettings(d: Draft): BusinessSettings | null {
   const diagnostic = parseCentsInput(d.diagnosticFee);
   const afterHours = parseCentsInput(d.afterHoursFee);
+  const commercial = parseCentsInput(d.commercialDiagnosticFee);
+  const commercialEmergency = parseCentsInput(d.commercialEmergencyDiagnosticFee);
   const deepFreeze = parseCentsInput(d.deepFreezeMonthly);
   const tax = percentTextToBps(d.taxRate);
   const discount = percentTextToBps(d.memberDiscount);
-  if (diagnostic == null || afterHours == null || deepFreeze == null || tax == null || discount == null) return null;
+  if (diagnostic == null || afterHours == null || commercial == null || commercialEmergency == null || deepFreeze == null || tax == null || discount == null) return null;
   return {
     ...d.settings,
     diagnosticFeeCents: diagnostic,
     afterHoursFeeCents: afterHours,
+    commercialDiagnosticFeeCents: commercial,
+    commercialEmergencyDiagnosticFeeCents: commercialEmergency,
     deepFreezeMonthlyCents: deepFreeze,
     salesTaxRateBps: tax,
     memberRepairDiscountBps: discount,
@@ -72,6 +80,7 @@ export function SettingsPage() {
   const toast = useToast();
   const qc = useQueryClient();
   usePageTitle(t('nav.settings'));
+  const commercialHintId = useId();
   const settings = useSettings();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -120,7 +129,7 @@ export function SettingsPage() {
 
   const s = draft.settings;
   const setS = (patch: Partial<BusinessSettings>) => setDraft((d) => (d ? { ...d, settings: { ...d.settings, ...patch } } : d));
-  const setText = (key: 'diagnosticFee' | 'afterHoursFee' | 'deepFreezeMonthly' | 'taxRate' | 'memberDiscount', value: string) =>
+  const setText = (key: 'diagnosticFee' | 'afterHoursFee' | 'commercialDiagnosticFee' | 'commercialEmergencyDiagnosticFee' | 'deepFreezeMonthly' | 'taxRate' | 'memberDiscount', value: string) =>
     setDraft((d) => (d ? { ...d, [key]: value } : d));
 
   const submit = async () => {
@@ -167,6 +176,15 @@ export function SettingsPage() {
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
               <Input label={t('settings.diagnosticFee')} hint={t('settings.diagnosticFeeHint')} inputMode="decimal" leading="$" value={draft.diagnosticFee} onChange={(e) => setText('diagnosticFee', e.target.value)} error={moneyError(draft.diagnosticFee) ?? errors.diagnosticFeeCents} />
               <Checkbox label={t('invoices.taxable')} checked={s.diagnosticFeeTaxable} onChange={(e) => setS({ diagnosticFeeTaxable: e.target.checked })} />
+            </div>
+            <div role="group" aria-label={t('settings.commercialFees')} aria-describedby={commercialHintId} className="grid gap-3">
+              <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+                <Input label={t('settings.commercialDiagnosticFee')} inputMode="decimal" leading="$" value={draft.commercialDiagnosticFee} onChange={(e) => setText('commercialDiagnosticFee', e.target.value)} error={moneyError(draft.commercialDiagnosticFee) ?? errors.commercialDiagnosticFeeCents} />
+                <Input label={t('settings.commercialEmergencyDiagnosticFee')} inputMode="decimal" leading="$" value={draft.commercialEmergencyDiagnosticFee} onChange={(e) => setText('commercialEmergencyDiagnosticFee', e.target.value)} error={moneyError(draft.commercialEmergencyDiagnosticFee) ?? errors.commercialEmergencyDiagnosticFeeCents} />
+              </div>
+              <p id={commercialHintId} className="text-caption text-subtle">
+                {t('settings.commercialFeesHint')}
+              </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
               <Input label={t('settings.afterHoursFee')} hint={t('settings.afterHoursFeeHint')} inputMode="decimal" leading="$" value={draft.afterHoursFee} onChange={(e) => setText('afterHoursFee', e.target.value)} error={moneyError(draft.afterHoursFee) ?? errors.afterHoursFeeCents} />
