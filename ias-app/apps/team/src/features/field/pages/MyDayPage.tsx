@@ -82,7 +82,7 @@ export function MyDayPage() {
             <Sun aria-hidden className="size-3.5" />
             {f.date(today, 'day')}
           </p>
-          <h1 className="mt-1.5 truncate font-display text-title leading-tight font-normal">
+          <h1 className="mt-1.5 font-display text-title leading-tight font-normal">
             {t(greetingKey(nowParts.minutes), { name: firstName })}
           </h1>
           {query.data ? <p className="mt-1 text-[0.9375rem] text-muted">{summary}</p> : null}

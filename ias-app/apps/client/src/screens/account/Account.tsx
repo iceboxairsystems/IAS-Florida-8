@@ -90,12 +90,27 @@ export function AccountScreen() {
         <Rise className="aura-ice">
         <Card variant="glass" padding="lg" className="surface-lift">
           {!user || !customer ? (
-            <div className="flex items-center gap-4">
-              <Skeleton variant="circle" className="size-16" />
-              <div className="flex flex-1 flex-col gap-2">
-                <Skeleton className="h-6 w-40" />
-                <Skeleton className="h-4 w-56" />
+            // Same shape as the loaded card (name, contact details, role, hint) so nothing jumps when it arrives.
+            <div className="flex flex-col gap-5" aria-busy="true">
+              <div className="flex items-center gap-4">
+                <Skeleton variant="circle" className="size-16" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <Skeleton className="h-6 w-40" />
+                  <Skeleton className="h-4 w-56 max-w-full" />
+                </div>
               </div>
+              <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-5 w-36" />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Skeleton className="h-3 w-28" />
+                  <Skeleton className="h-5 w-48 max-w-full" />
+                </div>
+              </div>
+              <Skeleton className="h-7 w-44 rounded-pill" />
+              <Skeleton className="h-4 w-full" />
             </div>
           ) : (
             <div className="flex flex-col gap-5">

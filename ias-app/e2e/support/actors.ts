@@ -139,7 +139,7 @@ export async function signInStaffUi(page: Page, who: StaffKey): Promise<void> {
     await page.getByLabel(/6-digit code|Código de 6 dígitos/).fill(await nextTotpCode(email));
     await page.getByRole('button', { name: /Turn on two-step verification|Activar la verificación/ }).click();
     await expect(page.getByRole('heading', { name: /Save your recovery codes|recuperación/ })).toBeVisible();
-    await page.getByLabel(/I've saved my recovery codes|Guardé/).check();
+    await page.getByLabel(/I've saved my recovery codes|guardé/i).check();
     await page.getByRole('button', { name: /Continue to IAS Team|Continuar/ }).click();
   } else if (await verify.isVisible()) {
     await page.getByLabel(/6-digit code|Código de 6 dígitos/).fill(await nextTotpCode(email));

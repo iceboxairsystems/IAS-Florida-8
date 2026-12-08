@@ -177,7 +177,7 @@ function RegistrationCard({ registration: r }: { registration: RegistrationDto }
           {choice.kind === 'other' ? (
             <div className="mt-3">
               <Combobox<CustomerListItemDto>
-                label={t('registrations.searchOther')}
+                label={t(r.suggestedMatches.length ? 'registrations.searchOther' : 'registrations.searchExisting')}
                 hideLabel
                 placeholder={t('jobForm.customerPlaceholder')}
                 value={choice.customer}

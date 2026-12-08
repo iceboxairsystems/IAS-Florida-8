@@ -37,7 +37,7 @@ export function CustomerHistory({ customerId, compact = false }: { customerId: s
           icon: Wrench,
           tone: e.status === 'completed' ? 'success' : e.status === 'canceled' ? 'neutral' : 'primary',
           title: (
-            <button type="button" className="text-left hover:underline" onClick={() => navigate(`/jobs/${e.id}`)}>
+            <button type="button" className="-my-2.5 py-2.5 text-left hover:underline" onClick={() => navigate(`/jobs/${e.id}`)}>
               J-{e.number} · {e.summary}
             </button>
           ),
@@ -50,7 +50,7 @@ export function CustomerHistory({ customerId, compact = false }: { customerId: s
           icon: FileText,
           tone: 'violet',
           title: (
-            <button type="button" className="text-left hover:underline" onClick={() => navigate(`/estimates/${e.id}`)}>
+            <button type="button" className="-my-2.5 py-2.5 text-left hover:underline" onClick={() => navigate(`/estimates/${e.id}`)}>
               E-{e.number} · {e.title}
             </button>
           ),
@@ -63,7 +63,7 @@ export function CustomerHistory({ customerId, compact = false }: { customerId: s
           icon: Receipt,
           tone: e.status === 'paid' ? 'success' : 'accent',
           title: (
-            <button type="button" className="text-left hover:underline" onClick={() => navigate(`/invoices/${e.id}`)}>
+            <button type="button" className="-my-2.5 py-2.5 text-left hover:underline" onClick={() => navigate(`/invoices/${e.id}`)}>
               INV-{e.number} · {f.money(e.totalCents)}
             </button>
           ),
@@ -90,7 +90,7 @@ export function CustomerHistory({ customerId, compact = false }: { customerId: s
           icon: Snowflake,
           tone: 'info',
           title: (
-            <button type="button" className="text-left hover:underline" onClick={() => navigate(`/memberships/${e.id}`)}>
+            <button type="button" className="-my-2.5 py-2.5 text-left hover:underline" onClick={() => navigate(`/memberships/${e.id}`)}>
               {t(`membership.${e.plan}`)} · {f.money(e.priceCents)}
             </button>
           ),

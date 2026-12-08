@@ -80,7 +80,7 @@ export function SignInPage() {
           error={errors.password}
           required
           labelAside={
-            <Link to="/forgot-password" className="text-sm font-semibold text-primary hover:underline">
+            <Link to="/forgot-password" className="-my-3 inline-flex items-center py-3 text-sm font-semibold text-primary hover:underline">
               {t('auth.forgot')}
             </Link>
           }

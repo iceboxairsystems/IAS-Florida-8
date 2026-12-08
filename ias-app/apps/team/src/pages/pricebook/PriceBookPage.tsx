@@ -299,7 +299,8 @@ function CategoryGroup({
   const name = t(`pricebook.cat.${group.category}`);
   const single = group.subgroups.length === 1 && group.subgroups[0]!.subcategory === null;
   return (
-    <Card as="section" padding="none" className="overflow-hidden">
+    // 400+ rows: groups below the fold are laid out only when they scroll into view.
+    <Card as="section" padding="none" className="overflow-hidden [contain-intrinsic-size:auto_40rem] [content-visibility:auto]">
       <h2 className="m-0">
         <button
           type="button"

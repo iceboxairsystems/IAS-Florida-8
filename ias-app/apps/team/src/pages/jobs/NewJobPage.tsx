@@ -329,7 +329,8 @@ export function NewJobPage() {
           {/* When & who */}
           <Card padding="lg">
             <CardHeader
-              className="flex-wrap"
+              // The title keeps a minimum width so the segmented control wraps under it on phones instead of covering it.
+              className="flex-wrap [&>div:first-child]:min-w-28"
               title={t('jobForm.when')}
               action={
                 <SegmentedControl

@@ -304,7 +304,8 @@ export function SettingsPage() {
       {/* Sticky save bar */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[var(--ias-bottom-offset,0px)] z-20 px-4 pb-4 lg:pl-[calc(var(--ias-sidebar-current)+2rem)]">
         <div
-          className={`glass-strong pointer-events-auto mx-auto flex max-w-3xl items-center gap-3 rounded-pill border border-border px-4 py-2.5 shadow-pop transition-all duration-300 ${
+          // On narrow phones the buttons wrap under the badge (a pill can't hold all three side by side at 360 px).
+          className={`glass-strong pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-2.5 shadow-pop transition-all duration-300 sm:rounded-pill ${
             dirty ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0'
           }`}
           aria-hidden={!dirty}
@@ -313,13 +314,14 @@ export function SettingsPage() {
             {t('settings.unsaved')}
           </Badge>
           <span className="hidden flex-1 text-sm text-muted sm:block">{t('settings.unsavedHint')}</span>
-          <span className="flex-1 sm:hidden" />
-          <Button variant="ghost" size="sm" onClick={() => setDraft(toDraft(settings.data!.settings))} tabIndex={dirty ? 0 : -1}>
-            {t('common.cancel')}
-          </Button>
-          <Button size="sm" loading={save.isPending} onClick={submit} tabIndex={dirty ? 0 : -1}>
-            {t('common.saveChanges')}
-          </Button>
+          <span className="ml-auto flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setDraft(toDraft(settings.data!.settings))} tabIndex={dirty ? 0 : -1}>
+              {t('common.cancel')}
+            </Button>
+            <Button size="sm" loading={save.isPending} onClick={submit} tabIndex={dirty ? 0 : -1}>
+              {t('common.saveChanges')}
+            </Button>
+          </span>
         </div>
       </div>
       <p className="text-caption text-subtle">

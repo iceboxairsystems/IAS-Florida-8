@@ -102,7 +102,7 @@ export const account = defineDictionaries({
     'account.terms': 'Términos del servicio',
     'account.privacy': 'Política de privacidad',
     'account.signOut': 'Cerrar sesión',
-    'account.signOutEverywhere': 'Cerrar sesión en todos los dispositivos',
+    'account.signOutEverywhere': 'Salir de todos los dispositivos',
     'account.signedOutEverywhere': 'Sesión cerrada en todos los dispositivos',
     'account.delete': 'Borrar mi cuenta',
     'account.version': 'App de IAS Florida · {version}',
