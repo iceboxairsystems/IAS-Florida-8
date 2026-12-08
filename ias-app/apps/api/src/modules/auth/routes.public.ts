@@ -17,6 +17,7 @@ import {
   resetPasswordSchema,
   staffLoginSchema,
   type AcceptedResponse,
+  type PortalCodeRequestedResponse,
   type AccountDeletedResponse,
   type AuthSessionResponse,
   type MeResponse,
@@ -201,26 +202,26 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     '/auth/portal/request-code',
     { config: perIp(limits.rate.portalRequestCode), preHandler: requireAppRequest },
-    async (request, reply): Promise<AcceptedResponse> => {
+    async (request, reply): Promise<PortalCodeRequestedResponse> => {
       const startedAt = Date.now();
       const input = parse(portalRequestCodeSchema, request.body);
-      await requestPortalCode(ctx(request), input);
+      const { demoCode } = await requestPortalCode(ctx(request), input);
       await responseFloor(startedAt, limits.responseFloorMs);
       reply.status(202);
-      return { ok: true };
+      return { ok: true, ...(demoCode ? { demoCode } : {}) };
     },
   );
 
   app.post(
     '/auth/portal/register',
     { config: perIp(limits.rate.portalRegister), preHandler: requireAppRequest },
-    async (request, reply): Promise<AcceptedResponse> => {
+    async (request, reply): Promise<PortalCodeRequestedResponse> => {
       const startedAt = Date.now();
       const input = parse(portalRegisterSchema, request.body);
-      await registerPortalUser(ctx(request), input);
+      const { demoCode } = await registerPortalUser(ctx(request), input);
       await responseFloor(startedAt, limits.responseFloorMs);
       reply.status(202);
-      return { ok: true };
+      return { ok: true, ...(demoCode ? { demoCode } : {}) };
     },
   );
 

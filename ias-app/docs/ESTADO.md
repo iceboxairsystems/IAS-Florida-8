@@ -19,8 +19,9 @@ npm run local      # arranca todo; Ctrl+C para detener
 - **IAS Florida** (clientes): <http://127.0.0.1:5173>
 - Cuentas de prueba: `owner@`, `dispatch@`, `carlos@`, `mike@demo.iasflorida.com`
   con la contraseña `IAS-Demo-Pass-2026` (en la versión local no piden la
-  verificación en dos pasos; en la real es obligatoria para dueño y despacho). Clientes: teléfono 305-555-0110; el
-  código de seis dígitos aparece en la misma ventana de la Terminal.
+  verificación en dos pasos; en la real es obligatoria para dueño y despacho). Clientes: teléfono 305-555-0110, sin
+  código (en la versión local entran solo con el número; en la real reciben un
+  código de seis dígitos por mensaje de texto).
 
 ## Qué hay
 

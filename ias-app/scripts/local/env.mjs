@@ -213,6 +213,8 @@ export function composeApiEnv({ mode, base, supabase = {}, ports, databaseUrl, l
     COOKIE_SECURE: 'false',
     // Demo: the sample accounts sign in with the password alone. Real data: two-step stays mandatory.
     MFA_ENFORCED: mode === 'demo' ? 'false' : 'true',
+    // Demo: customers sign in with the phone number alone (the app verifies the code itself).
+    DEMO_SIGN_IN_WITHOUT_CODE: mode === 'demo' ? 'true' : 'false',
     SMS_PROVIDER: 'console',
     EMAIL_PROVIDER: 'console',
     PUSH_PROVIDER: 'console',

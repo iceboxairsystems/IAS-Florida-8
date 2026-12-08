@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
-import type { Language, PortalRegisterInput } from '@ias/shared';
+import type { Language, PortalCodeRequestedResponse, PortalRegisterInput } from '@ias/shared';
 import { Button, Checkbox, Input, SegmentedControl, Textarea, useI18n } from '@ias/ui';
 import { AuthCard, AuthLayout } from '../../components/AuthLayout';
 import { Rich } from '../../components/Rich';
@@ -85,12 +85,14 @@ export function RegisterScreen() {
     }
     setSubmitting(true);
     try {
-      await api.post('/auth/portal/register', payload);
+      const response = await api.post<PortalCodeRequestedResponse>('/auth/portal/register', payload);
       const state: SignInLocationState = {
         registered: {
           contact,
           method: contact.phone ? 'phone' : 'email',
           value: contact.phone ? formatPhoneInput(contact.phone.replace(/^\+1/, '')) : contact.email!,
+          // Local demo: the sign-in screen verifies it on its own (no code to type).
+          ...(response.demoCode ? { demoCode: response.demoCode } : {}),
         },
       };
       navigate('/sign-in', { state });

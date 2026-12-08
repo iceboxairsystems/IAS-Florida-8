@@ -733,8 +733,8 @@ function printBox({ mode, ports, setup }) {
         `  ${formatPhone(user.phone).padEnd(15)} ${(user.customer ?? user.name).padEnd(18)} ${c.dim(status)}`,
       );
     }
-    lines.push(c.bold('  The 6-digit code appears HERE, in this window (no phone needed).'));
-    lines.push(c.bold('  El código de 6 dígitos aparece AQUÍ, en esta ventana (sin teléfono).'));
+    lines.push(c.bold('  Customers sign in with the phone number alone in this demo (no code).'));
+    lines.push(c.bold('  En esta demo los clientes entran solo con el número de teléfono (sin código).'));
   } else {
     lines.push(`${c.bold('IAS Team sign-in')}: your own account (password + authenticator app).`);
     lines.push(c.dim('Entra a IAS Team con tu propia cuenta (contraseña + app autenticadora).'));
@@ -759,12 +759,12 @@ function printBox({ mode, ports, setup }) {
     out('');
     out(
       c.dim(
-        'Messages the system "sends" (texts, emails) show up below as they happen; sign-in codes stand out in green.',
+        'Messages the system "sends" (texts, emails) show up below as they happen.',
       ),
     );
     out(
       c.dim(
-        'Los mensajes que el sistema "envía" aparecen abajo; los códigos para entrar se ven en verde.',
+        'Los mensajes que el sistema "envía" (textos, correos) aparecen abajo según ocurren.',
       ),
     );
   }

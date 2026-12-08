@@ -532,6 +532,15 @@ export interface AcceptedResponse {
   ok: true;
 }
 
+/** request-code and register: `ok`, plus the code itself in the local demo only. */
+export interface PortalCodeRequestedResponse extends AcceptedResponse {
+  /**
+   * Local demo (DEMO_SIGN_IN_WITHOUT_CODE, refused in production): the client app verifies
+   * this code on its own, so customers sign in with the phone number alone.
+   */
+  demoCode?: string;
+}
+
 export interface AccountDeletedResponse {
   deleted: true;
   /** In the account's language. */

@@ -68,6 +68,8 @@ Out of scope here (handled elsewhere): Stripe card data (never touches our serve
 
 **Account deletion** (`DELETE /auth/portal/account`, required by the App Store and Google Play): the sign-in account is anonymized immediately (name, phone, email and sign-up details erased, status `deleted`, SMS consent withdrawn), every session is revoked, push devices are removed and pending codes are voided. **Business records are kept** (jobs, estimates with signatures, invoices, payments, and the customer record they belong to), because Florida and federal tax and contractor rules require keeping them (generally 5+ years); the response tells the customer this in their language. The consent audit entry is also kept as legal proof. Requests to erase the customer record itself are handled by the office (customers module).
 
+- `DEMO_SIGN_IN_WITHOUT_CODE=true` makes request-code and register answer with the code itself, so the client app signs the customer in with the phone number alone. Local demo launcher only: production refuses to start with it, Supabase mode never sets it, and the code is still generated, stored hashed and consumed as usual.
+
 ## 4. Sessions
 
 - Token: 256 random bits (base64url). The database stores only **SHA-256(token)**, so a database leak does not expose usable sessions.

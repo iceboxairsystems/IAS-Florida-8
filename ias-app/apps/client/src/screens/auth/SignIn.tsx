@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, Mail, MessageSquareText, RotateCw } from 'lucide-react';
-import type { AuthSessionResponse } from '@ias/shared';
+import type { AuthSessionResponse, PortalCodeRequestedResponse } from '@ias/shared';
 import { Button, Input, SegmentedControl, useNow } from '@ias/ui';
 import { AuthCard, AuthLayout } from '../../components/AuthLayout';
 import { CodeInput } from '../../components/CodeInput';
@@ -28,8 +28,8 @@ import { useAppT } from '../../i18n';
 export interface SignInLocationState {
   /** Where to go after signing in (a deep link). */
   from?: string;
-  /** Just registered: skip to the code step. */
-  registered?: { contact: ContactPayload; method: ContactMethod; value: string };
+  /** Just registered: skip to the code step (the local demo hands the code over, see demoCode). */
+  registered?: { contact: ContactPayload; method: ContactMethod; value: string; demoCode?: string };
 }
 
 function sendErrorKind(error: unknown): SendErrorKind {
@@ -79,7 +79,30 @@ export function SignInScreen() {
     else navigate(returnTo ?? '/', { replace: true });
   };
 
-  const requestCode = async (contact: ContactPayload) => api.post('/auth/portal/request-code', contact);
+  const requestCode = async (contact: ContactPayload) =>
+    api.post<PortalCodeRequestedResponse>('/auth/portal/request-code', contact);
+
+  const verifyCode = async (contact: ContactPayload, code: string) => {
+    dispatch({ type: 'verify' });
+    try {
+      const response = await api.post<AuthSessionResponse>('/auth/portal/verify-code', { ...contact, code });
+      dispatch({ type: 'verified', next: response.next });
+      await finish(response);
+    } catch (error) {
+      dispatch({ type: 'verifyFailed', kind: verifyErrorKind(error), message: error instanceof Error ? error.message : '' });
+    }
+  };
+
+  // Local demo: the API hands the code back, so the person signs in with the phone alone.
+  const demoVerified = useRef(false);
+  useEffect(() => {
+    const registered = routeState.registered;
+    if (!registered?.demoCode || demoVerified.current) return;
+    demoVerified.current = true;
+    void verifyCode(registered.contact, registered.demoCode);
+    // Once, on arrival from the sign-up screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onSubmitContact = async (event: FormEvent) => {
     event.preventDefault();
@@ -88,8 +111,9 @@ export function SignInScreen() {
     dispatch({ type: 'submit' });
     if (!parsed.ok) return;
     try {
-      await requestCode(parsed.contact);
+      const response = await requestCode(parsed.contact);
       dispatch({ type: 'sent', contact: parsed.contact, at: Date.now() });
+      if (response.demoCode) await verifyCode(parsed.contact, response.demoCode);
     } catch (error) {
       dispatch({ type: 'sendFailed', kind: sendErrorKind(error), message: error instanceof Error ? error.message : '' });
     }
@@ -97,22 +121,16 @@ export function SignInScreen() {
 
   const verify = async (code: string) => {
     if (state.step !== 'code' || state.status !== 'idle' || code.length !== 6) return;
-    dispatch({ type: 'verify' });
-    try {
-      const response = await api.post<AuthSessionResponse>('/auth/portal/verify-code', { ...state.contact, code });
-      dispatch({ type: 'verified', next: response.next });
-      await finish(response);
-    } catch (error) {
-      dispatch({ type: 'verifyFailed', kind: verifyErrorKind(error), message: error instanceof Error ? error.message : '' });
-    }
+    await verifyCode(state.contact, code);
   };
 
   const resend = async () => {
     if (state.step !== 'code') return;
     dispatch({ type: 'resend' });
     try {
-      await requestCode(state.contact);
+      const response = await requestCode(state.contact);
       dispatch({ type: 'resent', at: Date.now() });
+      if (response.demoCode) await verifyCode(state.contact, response.demoCode);
     } catch (error) {
       dispatch({ type: 'resendFailed', kind: sendErrorKind(error), message: error instanceof Error ? error.message : '' });
     }

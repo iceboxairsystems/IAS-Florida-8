@@ -84,7 +84,7 @@ async function issueCode(
     channel: 'sms' | 'email';
     purpose: 'portal_login' | 'portal_signup';
   },
-): Promise<boolean> {
+): Promise<string | null> {
   return db.transaction(async (tx) => {
     // One request at a time per destination, so the hourly cap holds under parallel requests.
     await tx.execute(
@@ -106,7 +106,7 @@ async function issueCode(
         entityId: input.user.id,
         metadata: { channel: input.channel },
       });
-      return false;
+      return null;
     }
     const now = new Date();
     await tx
@@ -136,19 +136,29 @@ async function issueCode(
       entityId: input.user.id,
       metadata: { channel: input.channel, purpose: input.purpose },
     });
-    return true;
+    return code;
   });
+}
+
+/** Local demo only (DEMO_SIGN_IN_WITHOUT_CODE): hand the code back so the app signs in by itself. */
+function demoCodeFor(ctx: PortalAuthContext, code: string | null): PortalCodeRequestedResult {
+  return ctx.config.DEMO_SIGN_IN_WITHOUT_CODE && code ? { demoCode: code } : {};
+}
+
+export interface PortalCodeRequestedResult {
+  demoCode?: string;
 }
 
 /** POST /auth/portal/request-code. Sends a code only if a portal account can sign in with that contact. */
 export async function requestPortalCode(
   ctx: PortalAuthContext,
   contact: { phone?: string | undefined; email?: string | undefined },
-): Promise<void> {
+): Promise<PortalCodeRequestedResult> {
   const { destination, channel } = destinationOf(contact);
   const user = await findSignInUser(ctx.db, contact);
-  if (!user) return;
-  await issueCode(ctx.db, ctx, { user, destination, channel, purpose: 'portal_login' });
+  if (!user) return {};
+  const code = await issueCode(ctx.db, ctx, { user, destination, channel, purpose: 'portal_login' });
+  return demoCodeFor(ctx, code);
 }
 
 export interface PortalRegisterInput {
@@ -168,7 +178,7 @@ export interface PortalRegisterInput {
 export async function registerPortalUser(
   ctx: PortalAuthContext,
   input: PortalRegisterInput,
-): Promise<void> {
+): Promise<PortalCodeRequestedResult> {
   const { db, request } = ctx;
   const { destination, channel } = destinationOf(input);
 
@@ -229,9 +239,9 @@ export async function registerPortalUser(
       }
       return user;
     });
-    if (created)
-      await issueCode(db, ctx, { user: created, destination, channel, purpose: 'portal_signup' });
-    return;
+    if (!created) return {};
+    const code = await issueCode(db, ctx, { user: created, destination, channel, purpose: 'portal_signup' });
+    return demoCodeFor(ctx, code);
   }
 
   // Someone already uses this phone or email: never update that account from an anonymous request.
@@ -240,13 +250,15 @@ export async function registerPortalUser(
       (input.phone ? u.phone === input.phone : u.email === input.email) &&
       (SIGN_IN_STATUSES as readonly string[]).includes(u.status),
   );
-  if (owner)
-    await issueCode(db, ctx, { user: owner, destination, channel, purpose: 'portal_login' });
+  const code = owner
+    ? await issueCode(db, ctx, { user: owner, destination, channel, purpose: 'portal_login' })
+    : null;
   await auditAuth(db, request, {
     action: 'portal.register_existing_contact',
     entityType: 'portal_user',
     entityId: owner?.id ?? existing[0]!.id,
   });
+  return demoCodeFor(ctx, code);
 }
 
 export interface PortalSignInResult {

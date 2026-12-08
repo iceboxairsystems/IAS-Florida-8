@@ -43,6 +43,11 @@ const schema = z.object({
    * the local demo launcher sets it to false so the demo accounts sign in with the password alone.
    */
   MFA_ENFORCED: bool.prefault('true'),
+  /**
+   * Local demo only: request-code and register answer with the sign-in code, so the client app
+   * signs customers in with the phone number alone. Refused in production.
+   */
+  DEMO_SIGN_IN_WITHOUT_CODE: bool.prefault('false'),
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
@@ -146,6 +151,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     // Session cookies and CSRF checks rely on HTTPS origins; the development defaults are http://localhost.
     if (config.COOKIE_SECURE === false) missing.push('COOKIE_SECURE (cannot be false in production)');
     if (config.MFA_ENFORCED === false) missing.push('MFA_ENFORCED (cannot be false in production)');
+    if (config.DEMO_SIGN_IN_WITHOUT_CODE) missing.push('DEMO_SIGN_IN_WITHOUT_CODE (cannot be true in production)');
     const insecureOrigins = config.CORS_ORIGINS.filter((o) => o !== 'capacitor://localhost' && !o.startsWith('https://'));
     if (insecureOrigins.length) {
       missing.push(`CORS_ORIGINS (only https:// origins and capacitor://localhost; not ${insecureOrigins.join(', ')})`);

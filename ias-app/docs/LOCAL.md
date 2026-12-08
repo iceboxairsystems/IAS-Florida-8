@@ -108,7 +108,7 @@ y después un recuadro con las dos direcciones y las cuentas de prueba:
 │ IAS Florida (customers) sign-in — phone / teléfono:                  │
 │   (305) 555-0110  María Rodríguez    customer / cliente              │
 │   (305) 555-0150  Patricia Morales   sign-up to approve              │
-│   El código de 6 dígitos aparece AQUÍ, en esta ventana.              │
+│   En esta demo los clientes entran solo con el número (sin código).  │
 │                                                                      │
 │ Stop: press Ctrl+C in this window.   Detener: Ctrl+C en esta ventana.│
 └──────────────────────────────────────────────────────────────────────┘
@@ -152,21 +152,13 @@ cuenta puede activarla desde **Mi cuenta** dentro de IAS Team.
 
 ## 7. Entrar a IAS Florida (la app de los clientes)
 
-Los clientes entran con su número de teléfono y un **código de 6 dígitos que
-les llega por mensaje de texto**. En la versión local no se envían mensajes de
-verdad: el código **aparece en la ventana de la Terminal**, en verde.
+En la versión real, los clientes entran con su número de teléfono y un **código
+de 6 dígitos que les llega por mensaje de texto** (o por correo). En la versión
+local **no hace falta el código**: entran solo con el número.
 
 1. En IAS Florida escribe el teléfono **305-555-0110** (María Rodríguez, una
    clienta con casa, equipos, visitas y facturas) y pulsa **Enviar mi código**.
-2. Mira la ventana de la Terminal. En uno o dos segundos aparece algo así:
-
-   ```
-   📱 Sign-in code for (305) 555-0110:  482913
-      Código para entrar (app de clientes) (305) 555-0110:  482913
-   ```
-
-3. Escribe ese número en la aplicación. Entras directo (los seis dígitos se
-   validan solos).
+2. Entras directo, sin escribir nada más.
 
 La app de clientes también abre en inglés. Con el botón **EN / ES** de arriba se
 cambia a español, y ese idioma queda guardado en el perfil del cliente: sus
@@ -177,9 +169,9 @@ nuevo que está esperando aprobación. Verás la pantalla de "esperando
 aprobación"; en IAS Team, con la cuenta de despacho, puedes aprobarla en
 **Registros**.
 
-Los demás mensajes que el sistema "enviaría" (recordatorios de visita, recibos,
-el aviso de "el técnico va en camino") también aparecen en esa ventana, en gris.
-Así ves exactamente qué texto le llegaría a cada cliente.
+Los mensajes que el sistema "enviaría" (recordatorios de visita, recibos, el
+aviso de "el técnico va en camino", el código de entrada) aparecen en la ventana
+de la Terminal, en gris. Así ves exactamente qué texto le llegaría a cada cliente.
 
 ## 8. Detener
 
