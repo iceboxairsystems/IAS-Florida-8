@@ -82,7 +82,7 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
                 <div className="flex items-center gap-3.5">
                   <Avatar name={visit.technicians[0]?.firstName ?? '?'} size="lg" status={live ? 'online' : undefined} decorative />
                   <div className="min-w-0 flex-1">
-                    <p className={live ? 'font-display text-[1.375rem] leading-tight text-highlight' : 'font-display text-[1.375rem] leading-tight text-fg'}>
+                    <p className={live ? 'font-display text-[1.375rem] leading-tight text-accent' : 'font-display text-[1.375rem] leading-tight text-fg'}>
                       {technicianLine(visit, t)}
                     </p>
                     <p className="mt-0.5 text-sm text-muted">

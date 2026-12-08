@@ -79,7 +79,7 @@ export const property = defineDictionaries({
     'equipment.seer': 'Eficiencia',
     'equipment.seerValue': '{value} SEER',
     'equipment.warranty': 'Garantía hasta',
-    'equipment.warrantyExpired': 'Garantía terminó el {date}',
+    'equipment.warrantyExpired': 'La garantía terminó el {date}',
     'equipment.history': 'Historial de servicio',
     'equipment.history.empty.title': 'Aún no hay visitas a este equipo',
     'equipment.history.empty.body': 'Después de cada visita verás aquí lo que revisamos, lo que encontramos y las fotos.',

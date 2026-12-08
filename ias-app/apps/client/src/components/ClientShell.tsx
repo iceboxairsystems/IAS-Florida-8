@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Building2, CalendarDays, CircleUser, CreditCard, History, House, Phone, Receipt, Snowflake } from 'lucide-react';
@@ -54,11 +54,6 @@ export function ClientShell({ children }: { children: ReactNode }) {
   const session = useSession();
   const home = useHome();
   const me = usePortalMe();
-
-  // New screen: start at the top (keep position when only the query string changes).
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [location.pathname]);
 
   const commercial = me.data?.customer.type === 'commercial';
   const billingBadge = home.data ? home.data.openEstimatesCount + home.data.unpaidInvoices.count : 0;

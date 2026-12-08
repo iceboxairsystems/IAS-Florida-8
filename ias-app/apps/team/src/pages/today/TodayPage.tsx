@@ -124,7 +124,7 @@ const GLOW_ICE =
   "before:pointer-events-none before:absolute before:-top-14 before:-right-14 before:size-44 before:rounded-full before:bg-primary/14 before:blur-2xl before:content-['']";
 const GLOW_SUNSET =
   "before:pointer-events-none before:absolute before:-top-14 before:-right-14 before:size-44 before:rounded-full before:bg-accent/18 before:blur-2xl before:content-['']";
-const KPI = 'h-full min-h-[9.5rem]';
+const KPI = 'h-full w-full min-h-[9.5rem]';
 
 function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
   const t = useAppT();

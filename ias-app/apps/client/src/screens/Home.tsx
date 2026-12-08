@@ -24,7 +24,7 @@ import { useVisit } from '../api/visits';
 import { EmergencyCallButton } from '../components/Emergency';
 import { IconTile } from '../components/IconTile';
 import { Rise, Stagger } from '../components/motion/Reveal';
-import { LoadError } from '../components/QueryState';
+import { CardSkeletons, LoadError } from '../components/QueryState';
 import { Section } from '../components/Page';
 import { VisitCard } from '../components/VisitCard';
 import { BuildingModel } from '../model3d/BuildingModel';
@@ -57,6 +57,13 @@ export function HomeScreen() {
   const live = nextVisit.data ? isLiveStatus(nextVisit.data.status) : false;
   const actionCount = (unpaid.length > 0 ? 1 : 0) + (waitingEstimates.length > 0 ? 1 : 0) + (pastDue ? 1 : 0);
   const needsAction = actionCount > 0;
+  // The summary already says whether anything is pending: hold the space while the details load.
+  const expectedActions = data
+    ? (data.unpaidInvoices.count > 0 ? 1 : 0) +
+      (data.openEstimatesCount > 0 ? 1 : 0) +
+      (data.membership && (data.membership.status === 'past_due' || data.membership.status === 'paused') ? 1 : 0)
+    : 0;
+  const actionsLoading = expectedActions > 0 && !needsAction && (invoices.isPending || estimates.isPending || memberships.isPending);
   const summary = live
     ? t('home.summary.live')
     : needsAction
@@ -88,7 +95,11 @@ export function HomeScreen() {
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-7">
           {/* Needs attention */}
-          {needsAction ? (
+          {actionsLoading ? (
+            <Section title={t('home.alerts')} id="alerts">
+              <CardSkeletons count={expectedActions} itemClassName="h-[4.75rem]" />
+            </Section>
+          ) : needsAction ? (
             <Rise>
               <Section title={t('home.alerts')} id="alerts">
                 <Stagger as="ul" stagger={0.08} delay={0.1} className="flex flex-col gap-2.5">

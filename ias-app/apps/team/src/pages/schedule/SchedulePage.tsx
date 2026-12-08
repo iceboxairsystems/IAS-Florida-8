@@ -152,10 +152,10 @@ export function SchedulePage() {
               {t('date.today')}
             </Button>
           </div>
-          <h2 className="order-last min-w-0 basis-full font-display text-lg leading-tight font-normal sm:order-none sm:basis-auto sm:text-xl" aria-live="polite">
+          <h2 className="order-1 min-w-0 basis-full font-display text-lg leading-tight font-normal sm:order-none sm:basis-auto sm:text-xl" aria-live="polite">
             {label}
           </h2>
-          <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="order-2 ml-auto flex w-full flex-wrap items-center gap-2 sm:order-none sm:w-auto">
             <DateInput
               label={t('schedule.pickDate')}
               hideLabel

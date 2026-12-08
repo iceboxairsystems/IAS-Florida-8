@@ -27,7 +27,7 @@ import { useAppT, usePlural } from '../../i18n';
 
 const METHOD_TONE: Record<string, ChartTone> = { card: 'primary', us_bank_account: 'info', cash: 'success', check: 'violet', other: 'neutral' };
 /** Equal-height KPI tiles that keep their size while loading (no layout shift). */
-const KPI = 'h-full min-h-[9.5rem]';
+const KPI = 'h-full w-full min-h-[9.5rem]';
 
 export function ReportsPage() {
   const t = useAppT();

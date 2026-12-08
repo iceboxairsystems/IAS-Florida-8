@@ -37,7 +37,7 @@ describe('price book search and filters', () => {
     expect(filterPriceBookItems(items, 'serpentín').map((i) => i.id)).toEqual(['6']);
     expect(filterPriceBookItems(items, 'SERPENTIN').map((i) => i.id)).toEqual(['6']);
     expect(filterPriceBookItems(items, 'contactor').map((i) => i.id)).toEqual(['2']);
-    expect(filterPriceBookItems(items, 's-00').map((i) => i.id)).toEqual(['5', '6']);
+    expect(filterPriceBookItems(items, 's-0').map((i) => i.id)).toEqual(['5', '6']);
     expect(filterPriceBookItems(items, 'major comp').map((i) => i.id)).toEqual(['7']);
     expect(filterPriceBookItems(items, '')).toHaveLength(items.length);
     expect(matchesPriceBookSearch(items[0]!, '   ')).toBe(true);

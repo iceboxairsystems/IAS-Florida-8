@@ -66,7 +66,7 @@ export function VisitProgress({ status, className }: { status: JobStatus; classN
             <span
               className={cn(
                 'truncate text-[0.6875rem] font-semibold tracking-wide uppercase',
-                active ? 'text-highlight' : done ? 'text-primary' : 'text-subtle',
+                active ? 'text-accent' : done ? 'text-primary' : 'text-subtle',
               )}
             >
               {t(`visits.stage.${stage}`)}
@@ -157,7 +157,7 @@ export function VisitCard({ visit, emphasis = false, className }: { visit: Porta
                 <AvatarGroup size="sm" people={visit.technicians.map((tech) => ({ name: tech.firstName }))} />
               )
             ) : null}
-            <span className={cn('text-sm font-semibold', live ? 'text-highlight' : 'text-fg')}>{technicianLine(visit, t)}</span>
+            <span className={cn('text-sm font-semibold', live ? 'text-accent' : 'text-fg')}>{technicianLine(visit, t)}</span>
           </div>
         ) : null}
 

@@ -94,7 +94,7 @@ export const membership = defineDictionaries({
     'mem.benefit.tuneups': '2 mantenimientos al año',
     'mem.benefit.tuneupsBody': 'El primero después de tu 3.er pago mensual, en horario regular.',
     'mem.benefit.discount': '{pct} en todas las reparaciones',
-    'mem.benefit.discountBody': 'Se aplica solo en cada factura. No aplica a la instalación de equipos nuevos.',
+    'mem.benefit.discountBody': 'Se aplica automáticamente en cada factura. No aplica a la instalación de equipos nuevos.',
     'mem.benefit.diagnostic': 'Nunca pagas el diagnóstico de {fee}',
     'mem.benefit.diagnosticBody': 'Vamos, encontramos el problema y solo pagas el arreglo.',
     'mem.benefit.priority': 'Despacho prioritario',
