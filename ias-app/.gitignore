@@ -46,3 +46,6 @@ keystore.properties
 *.cer
 uploads/
 backups/
+
+# Business data from Housecall Pro (prices and costs): loaded into the database, never committed to this public repository
+apps/api/src/db/seed-data/housecall/*.csv
