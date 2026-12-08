@@ -105,21 +105,23 @@ test('the price book is grouped by category and subcategory, finds items by name
   await expect(page.getByText('Costs and margins are visible only to you.')).toBeVisible();
 
   // Categories are sections with a heading each; the real list adds the Housecall subcategories under them.
-  const repairGroup = page.getByRole('heading', { level: 2 }).filter({ hasText: /^Repair/ });
-  await expect(repairGroup).toBeVisible();
-  await expect(repairGroup.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+  const repairSection = page.locator('section').filter({ has: page.getByRole('heading', { level: 2 }).filter({ hasText: /^Repair/ }) });
+  const repairToggle = repairSection.getByRole('heading', { level: 2 }).getByRole('button');
+  await expect(repairToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: /^Materials/ })).toBeVisible();
   if (book.source === 'housecall') {
-    const electrical = page.getByRole('heading', { level: 3 }).filter({ hasText: /^Electrical/ });
-    await expect(electrical.first()).toBeVisible();
+    const electrical = repairSection.getByRole('heading', { level: 3 }).filter({ hasText: /^Electrical/ });
+    await expect(electrical).toBeVisible();
     await expect(page.getByRole('heading', { level: 3 }).filter({ hasText: /^Dual run capacitor/ })).toBeVisible();
+    await expect(repairSection.getByRole('button', { name: `Open ${book.capacitorService.name}`, exact: true })).toBeVisible();
     // Collapsing a category hides its items and is remembered for this browser.
-    await repairGroup.getByRole('button').click();
-    await expect(repairGroup.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
-    await expect(electrical).toHaveCount(0);
+    await repairToggle.click();
+    await expect(repairToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(repairSection.getByRole('heading', { level: 3 })).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: /^Repair/ }).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
-    await page.getByRole('heading', { level: 2 }).filter({ hasText: /^Repair/ }).getByRole('button').click();
+    await expect(repairToggle).toHaveAttribute('aria-expanded', 'false');
+    await repairToggle.click();
+    await expect(electrical).toBeVisible();
   }
 
   // Search by name: the capacitor repair shows up, with its code and price.
@@ -280,7 +282,7 @@ test('the commercial diagnostic fees are saved and shown again', async ({ browse
   await page.reload();
   await expect(group.getByRole('textbox', { name: 'Commercial diagnostic', exact: true })).toHaveValue('475.00');
   await expect(group.getByRole('textbox', { name: 'Commercial emergency diagnostic', exact: true })).toHaveValue('650.00');
-  await expect(page.getByText(/Last change .*Luis Herrera/)).toBeVisible();
+  await expect(page.getByText(/Last changed .* by Luis Herrera/)).toBeVisible();
   expect(owner.errors).toEqual([]);
   await owner.close();
 });

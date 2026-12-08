@@ -142,14 +142,11 @@ export function PriceBookSheet({
           onChange={(item) => item && addItem(item)}
           minChars={1}
           debounceMs={200}
+          // Typing searches the whole list: a part number or a name must be found even while a category chip narrows the list below.
           loadOptions={async (q) => {
             const cached = book.data;
-            if (cached) return filterPriceBook(cached, q, category, subcategory).slice(0, 30);
-            const res = await api.get<Page<PriceBookItemDto>>('/team/pricebook', {
-              q,
-              limit: 30,
-              category: category === 'all' ? undefined : category,
-            });
+            if (cached) return filterPriceBook(cached, q, 'all').slice(0, 30);
+            const res = await api.get<Page<PriceBookItemDto>>('/team/pricebook', { q, limit: 30 });
             return res.items;
           }}
           getOptionKey={(item) => item.id}
