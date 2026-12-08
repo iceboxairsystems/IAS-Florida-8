@@ -88,7 +88,8 @@ function RegistrationCard({ registration: r }: { registration: RegistrationDto }
       description: [m.primaryAddress, m.phone ? f.phone(m.phone) : null, m.email].filter(Boolean).join(' · '),
       badge: t('registrations.matchedOn', { fields: m.matchedOn.map((x) => t(`registrations.match.${x}`)).join(', ') }),
     })),
-    { value: 'other', icon: Globe2, title: t('registrations.searchOther') },
+    // With suggested matches above it reads "Or find another customer"; alone it is simply "Find an existing customer".
+    { value: 'other', icon: Globe2, title: t(r.suggestedMatches.length ? 'registrations.searchOther' : 'registrations.searchExisting') },
     { value: 'new', icon: UserPlus, title: t('registrations.createNew'), description: t('registrations.newCustomerTitle', { name: r.name }) },
   ];
 
@@ -177,7 +178,7 @@ function RegistrationCard({ registration: r }: { registration: RegistrationDto }
           {choice.kind === 'other' ? (
             <div className="mt-3">
               <Combobox<CustomerListItemDto>
-                label={t(r.suggestedMatches.length ? 'registrations.searchOther' : 'registrations.searchExisting')}
+                label={t('registrations.searchExisting')}
                 hideLabel
                 placeholder={t('jobForm.customerPlaceholder')}
                 value={choice.customer}

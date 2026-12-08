@@ -321,8 +321,11 @@ test('with "reduce motion" nothing moves on its own: no intro splash, no endless
   await expect(owner.page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
   await expect(owner.page.locator('[aria-busy="true"]')).toHaveCount(0);
   expect(await endlessAnimations(owner.page)).toBe(0);
-  await owner.page.goto(`${TEAM_URL}/schedule`);
-  await expect(owner.page.locator('main')).toBeVisible();
+  // Screens still change hands without the page transition: the old one leaves, the new one arrives.
+  await owner.page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Schedule', exact: true }).click();
+  await expect(owner.page).toHaveURL(/\/schedule$/);
+  await expect(owner.page.getByRole('heading', { level: 1, name: 'Schedule' })).toBeVisible();
+  await expect(owner.page.getByRole('heading', { name: /Good morning/ })).toHaveCount(0);
   await expect(owner.page.locator('[aria-busy="true"]')).toHaveCount(0);
   expect(await endlessAnimations(owner.page)).toBe(0);
   expect(owner.errors).toEqual([]);

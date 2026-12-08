@@ -1,0 +1,167 @@
+# Release QA: the polish wave
+
+Final QA pass over the customer app (**IAS Florida**, `apps/client`) and the staff app (**IAS Team**,
+`apps/team`) after the wave that brought the official logo, the Housecall Pro price book (420 items,
+grouped), Supabase provisioning, English as the default language and the motion/depth polish.
+Date: December 8, 2026. Everything below was run from `ias-app/`.
+
+## 1. End-to-end journeys (`npm run e2e`)
+
+The suite builds its own database (`ias_e2e`), API (port 4100) and apps (5273/5274) on a shifted clock
+(the next Saturday, 9:30 AM Miami time) and runs the journeys in order.
+
+| Run | Result | Time |
+| --- | --- | --- |
+| Before this pass | 13 passed, 4 failed, 2 did not run (19) | 2.0 min (stopped early) |
+| After this pass | **25 passed, 0 failed (25)** | ≈ 4.5 min |
+
+What failed before, and why: the e2e seed imports the real Housecall Pro list when the two CSV exports
+are on the machine, and retires the starter placeholders ("Labor (per hour)", "Dual run capacitor
+replacement"…) that the old journeys quoted. The fee settings the list implies ($105.93 diagnostic,
+not taxable) also replaced the hard-coded `$99 + 7%`. The journeys now read the items and the fee
+settings from the run's database (`e2e/support/catalog.ts`) and compute the money they expect, so they
+pass with the Housecall list and with the starter list alike.
+
+| # | Journey | Status |
+| --- | --- | --- |
+| 00 | Servers up; browser, database and tests agree on the shifted Saturday | pass |
+| 01a | New customer registers, office approves and links, customer signs in | pass |
+| 01b | Customer requests a visit; office schedules it, sees the overlap warning | pass |
+| 01c | Technician on a phone: en route, inspection, photo, 3-option estimate from the real price list, signed on site, cash | pass (adapted) |
+| 01d | Customer sees the finished visit, the sealed estimate, the paid bill and its PDF | pass (adapted) |
+| 01e | Customer signs an office estimate and declines another | pass (adapted) |
+| 02 | Completing with an unsigned estimate bills only the diagnostic (+ Saturday fee) | pass (adapted) |
+| 03 | Permissions: dispatcher sees no costs; technician and customer can't reach others' records | pass |
+| 04 | Owner: fee setting, message template, reports, CSV export, invoice on a phone | pass |
+| 05 | Spanish + sol smoke over every screen of both apps (3 tests) | pass |
+| 06 | Office customer page: delete/retire equipment, archive/restore an address | pass |
+| 07 | QR stickers and the 3D home (4 tests) | pass |
+| **08 (new)** | English is the default for an `es-US` device on both apps; the ES switch works and is remembered | pass |
+| 08 | The official logo (vector, accessible name "IAS Florida…") on both sign-ins and in both shells | pass |
+| 08 | Price book: grouped by category → subcategory, collapsible and remembered; search by name and by part number; costs/margins/internal notes owner-only on screen and in the data | pass |
+| 08 | Technician's "Add from price list": subcategory chips narrow the list, "Quote on site" items are labeled, search by part number works with a chip active | pass |
+| 08 | Commercial diagnostic fees save, persist and show again (with "Last changed … by") | pass |
+| 08 | `prefers-reduced-motion`: no intro splash, no endless animations on the welcome, sign-in, dashboard and schedule screens; client-side navigation still swaps screens | pass |
+
+Total runtime stays under 5 minutes (the budget was 6).
+
+## 2. Screen sweep
+
+A Playwright script (`.local/qa/sweep.ts`, not shipped) opened every route of both apps against the
+dev stack for every role and recorded console errors, uncaught exceptions, HTTP errors, horizontal
+overflow, clipped text, touch targets under 40 px, controls without an accessible name, unlabeled
+fields, broken images, raw translation keys and `{placeholders}`, UI words in the wrong language,
+`<html lang>`/theme mismatches, layout shift (CLS) and settle time, plus a full-page screenshot.
+
+| Dimension | Values |
+| --- | --- |
+| Roles | signed out (both apps), owner, dispatcher, technician (Carlos), customer (María) |
+| Routes | 96 (37 owner, 34 dispatcher, 12 technician, 28 customer, 5 + 6 public) |
+| Widths | 360, 390, 768, 1440 (phones with touch emulation) |
+| Themes | dark, sol |
+| Languages | EN (default), ES |
+| Page loads | 1,416 in the full matrix, then 475 again one at a time for the screenshot combos |
+
+Results after the fixes below: no uncaught errors, no console errors, no horizontal overflow, no
+broken images, no raw keys or placeholders, no unlabeled fields, no unnamed controls, every page in
+the requested language and theme. Remaining "findings" are known false positives: visually-hidden
+captions and legends (1 px boxes flagged as clipped), hidden native radios/checkboxes (1 px targets),
+item names that contain English words on Spanish pages ("Electronic Leak Search", a property named
+"Home") and the sign-estimate screen, which deliberately sets `<html lang>` to the customer's language.
+
+## 3. Defects found and fixed (apps)
+
+| Where | Defect | Fix |
+| --- | --- | --- |
+| `apps/team/src/features/estimates/components/PriceBookSheet.tsx` | Searching the price list while a category chip was active found nothing (a technician typing a part number got "No matches") | The search box now looks through the whole list; the chips only narrow the browse list |
+| same | "Quote on site" items (price $0) showed as **$0.00** in the technician's picker | Labeled "Quote on site" / "Cotizar en sitio", like the office page |
+| same | Subcategory chips announced as "Categories" (same `aria-label` as the category chips) | Own label "Subcategories" / "Subcategorías" |
+| `apps/team/src/pages/jobs/NewJobPage.tsx` | At 360 px the "Schedule now / Leave unscheduled" control covered the "When" title | The title keeps a minimum width so the control wraps under it |
+| `apps/team/src/pages/settings/SettingsPage.tsx` | At 360 px the sticky save bar's "Save changes" button ran off the right edge | The bar wraps: badge on top, Cancel + Save on their own line |
+| `apps/team/src/features/field/pages/MyDayPage.tsx` | "Good afternoon, Ca…": the technician's greeting was truncated at 360 px | Wraps instead |
+| `apps/team/src/pages/registrations/RegistrationsPage.tsx` | Sign-up with no suggested match offered "Or find another customer" (there was no first option) | "Find an existing customer" when there are no matches |
+| `apps/team/src/components/AuthLayout.tsx` | On desktop the sign-in brand panel was `aria-hidden`, so no logo was announced | The logo is exposed; only the marketing copy stays decorative |
+| `apps/team/src/components/PasswordInput.tsx` | Show/hide password button was 36 × 36 px on touch screens | 44 px on coarse pointers |
+| `apps/team/src/pages/auth/SignInPage.tsx` | "Forgot your password?" had a 20 px tap height | 44 px hit area, same layout |
+| `apps/team/src/pages/customers/customerTabs.tsx` | History timeline links were 21 px tall | 44 px hit area, same layout |
+| `apps/team/src/pages/pricebook/PriceBookPage.tsx` | 420 rows laid out at once (5.6 s to settle on the dev server at 1440) | `content-visibility: auto` per category: groups below the fold render when scrolled to |
+| `apps/client/src/i18n/account.ts` | "Cerrar sesión en todos los dispositi…" truncated at 360 px | "Salir de todos los dispositivos" |
+| `apps/client/src/screens/account/Account.tsx` | Profile card skeleton was a quarter of the loaded card's height (CLS 0.26 on phones) | Skeleton with the loaded shape |
+| `e2e/support/actors.ts` | Two-step enrollment step matched the Spanish checkbox label only by chance of casing | Case-insensitive match |
+
+## 4. API findings (for the backend reviewer; not changed here)
+
+**Rate-limited responses are sent with HTTP 200.** `apps/api/src/app.ts:77-89` registers
+`@fastify/rate-limit` with an `errorResponseBuilder` that returns a plain object
+(`{ statusCode, error }`). `@fastify/rate-limit` 10.3 *throws* whatever the builder returns
+(`node_modules/@fastify/rate-limit/index.js:333`); Fastify only treats thrown `Error` instances as
+errors, so the plain object is serialized as a normal **200** payload and the app's `setErrorHandler`
+(which does map a 429 correctly, `app.ts:123-125`) never runs. The default builder returns an `Error`
+with `statusCode`, which is what makes the status stick.
+
+Reproduction (one signed-in session, cookie only):
+
+```bash
+# 400 GETs in under a minute with the same session cookie: the ones past the limit answer
+# HTTP 200 with {"statusCode":429,"error":{"code":"rate_limited",...}} (100 of 400 in our run)
+for i in $(seq 1 400); do curl -s -o /dev/null -w '%{http_code}\n' -H "Cookie: ias_session=<session>" \
+  -H 'X-Requested-With: ias-app' http://127.0.0.1:4000/api/v1/team/jobs/<id>/timeline & done; wait
+```
+
+Effect on the apps: the shared client treats any 2xx JSON as data, so a rate-limited page receives
+`{statusCode, error}` where it expects a job or a timeline. During the sweep (four browsers sharing one
+session) this crashed the office job page three times (`JobDetailPage.tsx`: `job.findings.length` /
+`timeline.data.items.length` on the error body) and showed "We couldn't reach IAS Team" on others. Real
+users are unlikely to make 300 requests a minute, but any 429 reaching a browser today is a wrong-shaped
+200. Suggested fix: return an `Error` from the builder (or drop the custom builder and let the app's
+error handler translate the default one), and consider having the shared client reject 2xx bodies that
+carry `statusCode >= 400`.
+
+Also noted (no change needed): with `SMS_PROVIDER=console` and no worker running, sign-in codes for the
+dev stack are only "sent" when the worker runs; the sweep used a small outbox runner for that.
+
+## 5. Accessibility pass
+
+Keyboard-only walk (Tab/Enter/Escape/arrows, no mouse) through the team app: sign-in → two-step →
+dashboard → Jobs → a job → "New estimate" → builder → "Add from price list" (search, arrow, Enter adds,
+Tab stays inside the sheet, Escape closes and restores focus) → Send dialog → Escape. And through the
+customer app: home → Visits → a visit → Billing → an estimate → options → "Approve and sign".
+
+- Every stop had a visible focus ring (the sol ring is 3 px; table rows draw it around the whole row).
+- The skip link appears on the first Tab in both shells and jumps to the content.
+- Dialogs and sheets trap focus, close on Escape and return focus to the control that opened them.
+- All form fields have labels; all icon buttons have names (sweep: 0 unnamed, 0 unlabeled).
+- Contrast in sol: a sampler over the main screens found no text pair under AA. (Active segment
+  labels are white on the sliding pill, which the sampler can't see; checked by eye.)
+- Touch targets: 44 px everywhere except the EN/ES toggle buttons (39 × 44 px, `@ias/ui`), the small
+  `Switch` track (40 × 24 / 52 × 32 px, `@ias/ui`; its label row is the tap area) and native
+  checkboxes (22 px inputs inside 44 px label rows). These live in the UI package, outside this pass.
+
+## 6. Quality gates (final)
+
+| Gate | Result |
+| --- | --- |
+| `npm run typecheck` | pass |
+| `npx eslint .` | pass |
+| `npx vitest run --root apps/client` | 64 passed |
+| `npx vitest run --root apps/team` | 143 passed |
+| `npm run build -w @ias/client -w @ias/team` | pass |
+| `npm run e2e` | 25 passed |
+
+## 7. What is left (and why)
+
+- **HTTP 200 on rate limit** (API, §4): the apps can't fix the status; they will behave once the API
+  answers 429.
+- **Font swap layout shift on slow networks**: the sweep saw CLS 0.1–0.2 on a few phone screens only
+  while the dev server was saturated; isolated loads show 0.000. The self-hosted fonts are in `@ias/ui`.
+- **Touch targets inside `@ias/ui`** (§5): language toggle width 39 px, switch tracks; owner of the package.
+- **Price book page weight**: 420 rows still ship to the browser in one query (instant search is the
+  point); `content-visibility` keeps layout cheap, virtualization would be the next step if needed.
+- **Dev data**: demo staff have Spanish as their profile language, so the team app opens in Spanish for
+  them after sign-in (by design: profile wins over the English default; a fresh device without a profile
+  is English, see journey 08).
+
+## 8. Screenshots
+
+`docs/screens/final/` holds 16 representative screens (both apps, both themes, English). The sweep's
+full set (1,900 PNGs) is kept out of the repository under `.local/qa/out/`.
