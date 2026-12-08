@@ -211,7 +211,7 @@ function RequestDetail({ id, bare = false }: { id: string; bare?: boolean }) {
               <Smartphone aria-hidden className="size-4 text-subtle" />
               {r.portalUser?.name ?? r.customer.displayName}
             </span>
-            {(r.portalUser?.phone ?? r.customer.phone) ? <PhoneLink phone={(r.portalUser?.phone ?? r.customer.phone)!} /> : null}
+            {(r.portalUser?.phone ?? r.customer.phone) ? <PhoneLink phone={(r.portalUser?.phone ?? r.customer.phone)!} className="min-h-11" /> : null}
           </dd>
         </div>
       </dl>

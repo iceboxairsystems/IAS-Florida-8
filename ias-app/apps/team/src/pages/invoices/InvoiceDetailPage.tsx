@@ -292,8 +292,12 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
                     <div className="eyebrow mb-2 text-subtle">{t('invoices.rules')}</div>
                     <ul className="flex flex-wrap gap-2">
                       {inv.appliedRules.map((rule) => (
-                        <li key={rule.code}>
-                          <Badge tone={rule.code.includes('waived') || rule.code.includes('discount') ? 'success' : 'primary'}>
+                        <li key={rule.code} className="max-w-full">
+                          {/* Long rule names ("No diagnostic charge — work approved · $105.93") wrap on phones instead of running off the card. */}
+                          <Badge
+                            tone={rule.code.includes('waived') || rule.code.includes('discount') ? 'success' : 'primary'}
+                            className="h-auto py-1 text-left whitespace-normal [&>span]:overflow-visible [&>span]:whitespace-normal"
+                          >
                             {L(APPLIED_RULE_LABELS[rule.code])}
                             {rule.amountCents ? ` · ${f.money(Math.abs(rule.amountCents))}` : ''}
                           </Badge>
