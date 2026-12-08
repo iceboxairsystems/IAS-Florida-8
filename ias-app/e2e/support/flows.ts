@@ -1,5 +1,6 @@
 /** Small UI steps used by several journeys. */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { escapeRegExp } from './catalog';
 
 /** Draws a squiggle on the signature canvas with the mouse, like a finger on the phone. */
 export async function drawSignature(page: Page): Promise<void> {
@@ -43,8 +44,10 @@ export async function fillEstimateOptions(page: Page, options: string[][], addOp
     await page.getByRole('button', { name: 'Add from price list' }).click();
     const book = page.getByRole('dialog');
     for (const item of items) {
-      await book.getByRole('button', { name: new RegExp(`Add ${item.replace(/[()]/g, '.')}`) }).click();
-      await expect(book.getByRole('status')).toContainText('Added to');
+      // Each row ends with a screen-reader-only "Add <item>", which makes the name exact.
+      await book.getByRole('button', { name: new RegExp(`Add ${escapeRegExp(item)}$`) }).click();
+      await expect(book.getByRole('status')).toContainText(`Added to`);
+      await expect(book.getByRole('status')).toContainText(item);
     }
     await book.getByRole('button', { name: /Close|Done/ }).first().click();
     await expect(tabs.nth(index)).toContainText(items.length === 1 ? '1 item' : `${items.length} items`);

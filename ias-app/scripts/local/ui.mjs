@@ -9,7 +9,8 @@ import { stdin, stdout, stderr } from 'node:process';
 const colorOn = Boolean(stdout.isTTY) && !process.env.NO_COLOR && process.env.TERM !== 'dumb';
 const ESC = String.fromCharCode(27);
 const ANSI_PATTERN = new RegExp(`${ESC}\\[[0-9;]*m`, 'g');
-const paint = (open, close) => (text) => (colorOn ? `${ESC}[${open}m${text}${ESC}[${close}m` : String(text));
+const paint = (open, close) => (text) =>
+  colorOn ? `${ESC}[${open}m${text}${ESC}[${close}m` : String(text);
 
 export const c = {
   bold: paint(1, 22),
@@ -22,7 +23,10 @@ export const c = {
 };
 
 /** Box-drawing characters and emoji look right on macOS, Linux and Windows Terminal; the old Windows console gets ASCII. */
-export const fancy = process.platform !== 'win32' || Boolean(process.env.WT_SESSION) || process.env.TERM_PROGRAM === 'vscode';
+export const fancy =
+  process.platform !== 'win32' ||
+  Boolean(process.env.WT_SESSION) ||
+  process.env.TERM_PROGRAM === 'vscode';
 const glyph = (nice, plain) => (fancy ? nice : plain);
 export const G = {
   ok: glyph('✓', 'OK'),
@@ -72,7 +76,9 @@ export function stripAnsi(text) {
 /** Draws `lines` inside a box. Lines may carry colors; emoji are avoided inside boxes because their width varies. */
 export function box(lines) {
   const inner = Math.max(...lines.map((line) => stripAnsi(line).length), 10);
-  const [tl, tr, bl, br, h, v] = fancy ? ['┌', '┐', '└', '┘', '─', '│'] : ['+', '+', '+', '+', '-', '|'];
+  const [tl, tr, bl, br, h, v] = fancy
+    ? ['┌', '┐', '└', '┘', '─', '│']
+    : ['+', '+', '+', '+', '-', '|'];
   out(`${tl}${h.repeat(inner + 2)}${tr}`);
   for (const line of lines) out(`${v} ${line}${' '.repeat(inner - stripAnsi(line).length)} ${v}`);
   out(`${bl}${h.repeat(inner + 2)}${br}`);

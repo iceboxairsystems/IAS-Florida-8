@@ -8,6 +8,20 @@ In-house replacement for Housecall Pro: customers and equipment, schedule, techn
 
 Both apps run in the browser and ship to iPhone and Android with Capacitor.
 
+## Quick start (try it on your computer)
+
+One command runs everything on a laptop with demo data: an embedded PostgreSQL 17, the API, the background worker and both apps. No accounts, no Docker, no internet after `npm install`.
+
+```bash
+cd ias-app
+npm install        # once (Node 22+: https://nodejs.org)
+npm run local      # opens IAS Team (http://localhost:5174) and IAS Florida (http://localhost:5173)
+```
+
+Demo sign-ins: `owner@` / `dispatch@` / `carlos@` / `mike@demo.iasflorida.com`, password `IAS-Demo-Pass-2026` (owner and dispatcher set up two-step verification with an authenticator app at first sign-in). Customer app: phone 305-555-0110; the 6-digit code is printed in the same terminal window. Ctrl+C stops everything; data persists between runs; `npm run local -- --reset` reloads the demo data; `npm run local -- --supabase` connects the apps to the production database instead.
+
+Owner's step-by-step guide (Spanish): [docs/LOCAL.md](docs/LOCAL.md).
+
 ## Quick start (development)
 
 Requirements: Node 22, PostgreSQL 16 (or Docker).
@@ -48,3 +62,4 @@ traces and the message log (texts and emails "sent" during the run) are in `e2e/
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): deployment, backups, costs
 - [docs/DESIGN.md](docs/DESIGN.md): design system
 - [docs/MOBILE.md](docs/MOBILE.md): building and publishing the iPhone and Android apps
+- [docs/LOCAL.md](docs/LOCAL.md): running everything on one computer with `npm run local` (owner's guide, Spanish)

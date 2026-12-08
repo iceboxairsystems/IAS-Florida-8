@@ -11,7 +11,15 @@
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, chownSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  chownSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LauncherError } from './procs.mjs';
@@ -28,15 +36,21 @@ async function locateBinaries() {
   try {
     mod = await import(name);
   } catch {
-    throw new LauncherError(`The PostgreSQL binaries for this computer (${name}) are not installed. Run: npm install`, {
-      es: `Faltan los binarios de PostgreSQL para esta computadora (${name}). Ejecuta: npm install`,
-      code: 2,
-    });
+    throw new LauncherError(
+      `The PostgreSQL binaries for this computer (${name}) are not installed. Run: npm install`,
+      {
+        es: `Faltan los binarios de PostgreSQL para esta computadora (${name}). Ejecuta: npm install`,
+        code: 2,
+      },
+    );
   }
   const root = path.resolve(path.dirname(mod.postgres), '..', '..');
   for (const bin of [mod.pg_ctl, mod.initdb, mod.postgres]) {
     if (!existsSync(bin)) {
-      throw new LauncherError(`PostgreSQL binary missing: ${bin}. Run: npm install`, { es: 'Falta un binario de PostgreSQL. Ejecuta: npm install', code: 2 });
+      throw new LauncherError(`PostgreSQL binary missing: ${bin}. Run: npm install`, {
+        es: 'Falta un binario de PostgreSQL. Ejecuta: npm install',
+        code: 2,
+      });
     }
   }
   // Shared libraries ship without their symlinks (npm cannot pack them); the package's own script recreates them.
@@ -55,17 +69,25 @@ async function locateBinaries() {
 
 /** PostgreSQL refuses to run as root; as root (Linux containers) we run it as the system's `postgres` user. */
 function serviceAccount() {
-  if (process.platform === 'win32' || typeof process.getuid !== 'function' || process.getuid() !== 0) return null;
+  if (
+    process.platform === 'win32' ||
+    typeof process.getuid !== 'function' ||
+    process.getuid() !== 0
+  )
+    return null;
   try {
     const uid = Number(execFileSync('id', ['-u', 'postgres'], { encoding: 'utf8' }).trim());
     const gid = Number(execFileSync('id', ['-g', 'postgres'], { encoding: 'utf8' }).trim());
     if (!Number.isInteger(uid) || !Number.isInteger(gid)) throw new Error('no postgres user');
     return { uid, gid };
   } catch {
-    throw new LauncherError('You are running as root and PostgreSQL refuses to run as root. Run `npm run local` as a normal user.', {
-      es: 'Estás ejecutando como root y PostgreSQL no permite eso. Ejecuta `npm run local` como un usuario normal.',
-      code: 2,
-    });
+    throw new LauncherError(
+      'You are running as root and PostgreSQL refuses to run as root. Run `npm run local` as a normal user.',
+      {
+        es: 'Estás ejecutando como root y PostgreSQL no permite eso. Ejecuta `npm run local` como un usuario normal.',
+        code: 2,
+      },
+    );
   }
 }
 
@@ -74,8 +96,19 @@ function run(bin, args, { account, env } = {}) {
     execFile(
       bin,
       args,
-      { windowsHide: true, maxBuffer: 8 * 1024 * 1024, env: { ...process.env, ...env }, ...(account ?? {}) },
-      (error, stdout, stderr) => resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout: String(stdout), stderr: String(stderr), error }),
+      {
+        windowsHide: true,
+        maxBuffer: 8 * 1024 * 1024,
+        env: { ...process.env, ...env },
+        ...(account ?? {}),
+      },
+      (error, stdout, stderr) =>
+        resolve({
+          code: error ? (typeof error.code === 'number' ? error.code : 1) : 0,
+          stdout: String(stdout),
+          stderr: String(stderr),
+          error,
+        }),
     );
   });
 }
@@ -113,7 +146,8 @@ export function embeddedPostgres(options) {
     }
   };
 
-  const readPassword = () => (existsSync(passwordFile) ? readFileSync(passwordFile, 'utf8').trim() : null);
+  const readPassword = () =>
+    existsSync(passwordFile) ? readFileSync(passwordFile, 'utf8').trim() : null;
 
   const createPassword = () => {
     const password = randomBytes(18).toString('base64url');
@@ -193,8 +227,18 @@ export function embeddedPostgres(options) {
 
   const start = async () => {
     await prepare();
-    const serverOptions = [`-p ${port}`, '-c listen_addresses=127.0.0.1', process.platform === 'win32' ? '' : '-k /tmp'].filter(Boolean).join(' ');
-    const result = await run(bins.pg_ctl, ['-D', dataDir, '-l', logFile, '-w', '-t', '90', '-o', serverOptions, 'start'], { account });
+    const serverOptions = [
+      `-p ${port}`,
+      '-c listen_addresses=127.0.0.1',
+      process.platform === 'win32' ? '' : '-k /tmp',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const result = await run(
+      bins.pg_ctl,
+      ['-D', dataDir, '-l', logFile, '-w', '-t', '90', '-o', serverOptions, 'start'],
+      { account },
+    );
     if (result.code !== 0) {
       throw new LauncherError(`The local database did not start (port ${port}).`, {
         es: `La base de datos local no arrancó (puerto ${port}).`,
@@ -207,12 +251,20 @@ export function embeddedPostgres(options) {
   const stop = async ({ immediate = false } = {}) => {
     await prepare();
     if ((await status()) !== 0) return;
-    await run(bins.pg_ctl, ['-D', dataDir, '-m', immediate ? 'immediate' : 'fast', '-w', '-t', '60', 'stop'], { account });
+    await run(
+      bins.pg_ctl,
+      ['-D', dataDir, '-m', immediate ? 'immediate' : 'fast', '-w', '-t', '60', 'stop'],
+      { account },
+    );
   };
 
   const url = (db = database) => {
     const password = readPassword();
-    if (!password) throw new LauncherError('The local database password file is missing.', { es: 'Falta el archivo con la contraseña de la base local.', code: 4 });
+    if (!password)
+      throw new LauncherError('The local database password file is missing.', {
+        es: 'Falta el archivo con la contraseña de la base local.',
+        code: 4,
+      });
     return `postgres://postgres:${encodeURIComponent(password)}@127.0.0.1:${port}/${db}`;
   };
 

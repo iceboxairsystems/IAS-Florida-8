@@ -49,3 +49,7 @@ backups/
 
 # Business data from Housecall Pro (prices and costs): loaded into the database, never committed to this public repository
 apps/api/src/db/seed-data/housecall/*.csv
+
+# Local launcher (`npm run local`): embedded database, logs and the production credentials for --supabase mode
+.local/
+apps/api/.env.supabase

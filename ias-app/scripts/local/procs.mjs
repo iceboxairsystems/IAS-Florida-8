@@ -6,7 +6,14 @@
  * with absolute paths, so folders with spaces and Windows work the same.
  */
 import { spawn } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -30,7 +37,9 @@ export function portFree(port) {
     const server = net.createServer();
     server.unref();
     server.once('error', () => resolve(false));
-    server.listen({ port, host: '127.0.0.1', exclusive: true }, () => server.close(() => resolve(true)));
+    server.listen({ port, host: '127.0.0.1', exclusive: true }, () =>
+      server.close(() => resolve(true)),
+    );
   });
 }
 
@@ -62,7 +71,10 @@ export function killTree(pid, signal = 'SIGTERM') {
   if (!pid) return;
   if (process.platform === 'win32') {
     try {
-      spawn('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true }).unref();
+      spawn('taskkill', ['/pid', String(pid), '/t', '/f'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      }).unref();
     } catch {
       /* already gone */
     }
@@ -110,7 +122,17 @@ export function spawnLogged({ name, command, args, cwd, env, logFile, onLine }) 
   };
   handle(child.stdout, 'stdout');
   handle(child.stderr, 'stderr');
-  const state = { name, child, pid: child.pid, logFile, exited: false, code: null, signal: null, recent, spawnError: null };
+  const state = {
+    name,
+    child,
+    pid: child.pid,
+    logFile,
+    exited: false,
+    code: null,
+    signal: null,
+    recent,
+    spawnError: null,
+  };
   state.done = new Promise((resolve) => {
     child.once('error', (error) => {
       state.spawnError = error;
@@ -143,13 +165,26 @@ export async function stopAll(children, graceMs = 8000) {
  * Waits until `url` answers with an accepted status (2xx by default). Gives up
  * early when `failed()` returns a message (a child exited).
  */
-export async function waitForHttp(url, { timeoutMs = 120_000, accept = (status) => status >= 200 && status < 300, failed = () => null, fatal = () => null } = {}) {
+export async function waitForHttp(
+  url,
+  {
+    timeoutMs = 120_000,
+    accept = (status) => status >= 200 && status < 300,
+    failed = () => null,
+    fatal = () => null,
+  } = {},
+) {
   const started = Date.now();
   let last = '';
   const seen = new Map();
   while (Date.now() - started < timeoutMs) {
     const problem = failed();
-    if (problem) throw new LauncherError(problem.en, { es: problem.es, code: problem.code ?? 1, details: problem.details });
+    if (problem)
+      throw new LauncherError(problem.en, {
+        es: problem.es,
+        code: problem.code ?? 1,
+        details: problem.details,
+      });
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
@@ -161,14 +196,22 @@ export async function waitForHttp(url, { timeoutMs = 120_000, accept = (status) 
       const times = (seen.get(response.status) ?? 0) + 1;
       seen.set(response.status, times);
       const stop = fatal(response.status, times);
-      if (stop) throw new LauncherError(stop.en, { es: stop.es, code: stop.code ?? 1, details: stop.details });
+      if (stop)
+        throw new LauncherError(stop.en, {
+          es: stop.es,
+          code: stop.code ?? 1,
+          details: stop.details,
+        });
     } catch (error) {
       if (error instanceof LauncherError) throw error;
       last = error?.cause?.code ?? error?.message ?? String(error);
     }
     await sleep(300);
   }
-  throw new LauncherError(`${url} did not answer in time (${last}).`, { es: `${url} no respondió a tiempo (${last}).`, code: 1 });
+  throw new LauncherError(`${url} did not answer in time (${last}).`, {
+    es: `${url} no respondió a tiempo (${last}).`,
+    code: 1,
+  });
 }
 
 /** Opens URLs in the default browser; silent when no opener is available. */
@@ -183,7 +226,8 @@ export function openBrowser(urls) {
     }
   };
   if (process.platform === 'darwin') launch('open', urls);
-  else if (process.platform === 'win32') for (const url of urls) launch('rundll32', ['url.dll,FileProtocolHandler', url]);
+  else if (process.platform === 'win32')
+    for (const url of urls) launch('rundll32', ['url.dll,FileProtocolHandler', url]);
   else for (const url of urls) launch('xdg-open', [url]);
 }
 

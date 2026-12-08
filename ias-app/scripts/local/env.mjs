@@ -16,7 +16,9 @@ export function parseDotenv(text) {
     const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
     if (!match) continue;
     let value = match[2].trim();
-    const quoted = (value.startsWith('"') && value.endsWith('"') && value.length >= 2) || (value.startsWith("'") && value.endsWith("'") && value.length >= 2);
+    const quoted =
+      (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
+      (value.startsWith("'") && value.endsWith("'") && value.length >= 2);
     if (quoted) value = value.slice(1, -1);
     else {
       const comment = value.indexOf(' #');
@@ -33,7 +35,8 @@ export function readEnvFile(file) {
 
 /** 32 random bytes in base64: what APP_ENCRYPTION_KEY and APP_HMAC_KEY must be (openssl rand -base64 32). */
 export const newKey = () => randomBytes(32).toString('base64');
-export const isKey32 = (value) => typeof value === 'string' && value.length > 0 && Buffer.from(value, 'base64').length === 32;
+export const isKey32 = (value) =>
+  typeof value === 'string' && value.length > 0 && Buffer.from(value, 'base64').length === 32;
 
 /** Sets KEY=VALUE lines in a .env text: replaces existing lines (even empty ones), appends the rest. */
 export function setEnvValues(text, values) {
@@ -62,7 +65,9 @@ function writePrivate(file, text) {
   }
 }
 
-const API_ENV_TEMPLATE = (keys) => `# apps/api/.env — created by \`npm run local\`. Private: never commit this file.
+const API_ENV_TEMPLATE = (
+  keys,
+) => `# apps/api/.env — created by \`npm run local\`. Private: never commit this file.
 # Creado por \`npm run local\`. Privado: nunca lo subas a git.
 NODE_ENV=development
 PORT=4000
@@ -104,7 +109,11 @@ export function ensureApiEnv(file) {
   const env = parseDotenv(text);
   const fixes = {};
   if (!isKey32(env.APP_ENCRYPTION_KEY)) fixes.APP_ENCRYPTION_KEY = newKey();
-  if (!isKey32(env.APP_HMAC_KEY) || env.APP_HMAC_KEY === (fixes.APP_ENCRYPTION_KEY ?? env.APP_ENCRYPTION_KEY)) fixes.APP_HMAC_KEY = newKey();
+  if (
+    !isKey32(env.APP_HMAC_KEY) ||
+    env.APP_HMAC_KEY === (fixes.APP_ENCRYPTION_KEY ?? env.APP_ENCRYPTION_KEY)
+  )
+    fixes.APP_HMAC_KEY = newKey();
   const filled = Object.keys(fixes);
   if (filled.length) {
     writeFileSync(file, setEnvValues(text, fixes));
@@ -135,8 +144,13 @@ export function writeSupabaseEnv(file, values) {
     'SUPABASE_BACKUPS_BUCKET=ias-backups',
   ];
   if (values.APP_ENCRYPTION_KEY && values.APP_HMAC_KEY) {
-    lines.push('# The server\'s application keys (Render): two-step verification set up on the server works here too.');
-    lines.push(`APP_ENCRYPTION_KEY=${values.APP_ENCRYPTION_KEY}`, `APP_HMAC_KEY=${values.APP_HMAC_KEY}`);
+    lines.push(
+      "# The server's application keys (Render): two-step verification set up on the server works here too.",
+    );
+    lines.push(
+      `APP_ENCRYPTION_KEY=${values.APP_ENCRYPTION_KEY}`,
+      `APP_HMAC_KEY=${values.APP_HMAC_KEY}`,
+    );
   }
   writePrivate(file, `${lines.join('\n')}\n`);
 }
@@ -148,7 +162,8 @@ export function supabaseEnvProblems(env) {
   else {
     try {
       const url = new URL(env.DATABASE_URL);
-      if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) problems.push('DATABASE_URL');
+      if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname)
+        problems.push('DATABASE_URL');
     } catch {
       problems.push('DATABASE_URL');
     }
@@ -166,10 +181,22 @@ export function supabaseEnvProblems(env) {
 export function composeApiEnv({ mode, base, supabase = {}, ports, databaseUrl, localDir }) {
   const team = `http://localhost:${ports.team}`;
   const client = `http://localhost:${ports.client}`;
-  const origins = [team, client, `http://127.0.0.1:${ports.team}`, `http://127.0.0.1:${ports.client}`];
+  const origins = [
+    team,
+    client,
+    `http://127.0.0.1:${ports.team}`,
+    `http://127.0.0.1:${ports.client}`,
+  ];
   const env = { ...base };
   // Backups belong to the server: never from a laptop, in either mode.
-  for (const key of ['BACKUP_S3_BUCKET', 'BACKUP_ENCRYPTION_KEY', 'BACKUP_HEARTBEAT_URL', 'BACKUP_S3_ACCESS_KEY_ID', 'BACKUP_S3_SECRET_ACCESS_KEY']) delete env[key];
+  for (const key of [
+    'BACKUP_S3_BUCKET',
+    'BACKUP_ENCRYPTION_KEY',
+    'BACKUP_HEARTBEAT_URL',
+    'BACKUP_S3_ACCESS_KEY_ID',
+    'BACKUP_S3_SECRET_ACCESS_KEY',
+  ])
+    delete env[key];
   Object.assign(env, {
     NODE_ENV: 'development',
     HOST: '127.0.0.1',
@@ -199,7 +226,12 @@ export function composeApiEnv({ mode, base, supabase = {}, ports, databaseUrl, l
       env.APP_ENCRYPTION_KEY = supabase.APP_ENCRYPTION_KEY;
       env.APP_HMAC_KEY = supabase.APP_HMAC_KEY;
     }
-    for (const key of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_PRICE_DEEP_FREEZE']) {
+    for (const key of [
+      'STRIPE_SECRET_KEY',
+      'STRIPE_WEBHOOK_SECRET',
+      'STRIPE_PUBLISHABLE_KEY',
+      'STRIPE_PRICE_DEEP_FREEZE',
+    ]) {
       if (supabase[key]) env[key] = supabase[key];
     }
   } else {
@@ -207,9 +239,19 @@ export function composeApiEnv({ mode, base, supabase = {}, ports, databaseUrl, l
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_DIR: path.join(localDir, 'uploads'),
     });
-    for (const key of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'DATABASE_SSL_CA', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']) delete env[key];
+    for (const key of [
+      'SUPABASE_URL',
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'DATABASE_SSL_CA',
+      'S3_ENDPOINT',
+      'S3_BUCKET',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
+    ])
+      delete env[key];
   }
   // Empty values would be treated as unset by the API anyway; drop them so the child environment stays clean.
-  for (const [key, value] of Object.entries(env)) if (value === undefined || value === '') delete env[key];
+  for (const [key, value] of Object.entries(env))
+    if (value === undefined || value === '') delete env[key];
   return env;
 }

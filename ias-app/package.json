@@ -12,6 +12,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "local": "node scripts/local.mjs",
     "db:start": "bash scripts/dev-db.sh start",
     "db:stop": "bash scripts/dev-db.sh stop",
     "dev:api": "npm run dev -w @ias/api",

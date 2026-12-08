@@ -32,7 +32,8 @@ interface PortalDemoUser {
   customer: string | null;
 }
 
-const emit = (payload: Record<string, unknown>) => process.stdout.write(`${JSON.stringify(payload)}\n`);
+const emit = (payload: Record<string, unknown>) =>
+  process.stdout.write(`${JSON.stringify(payload)}\n`);
 const log = (text: string) => emit({ type: 'log', text });
 
 const { values } = parseArgs({
@@ -52,23 +53,39 @@ if (!url) throw new Error('DATABASE_URL is required');
 
 /** Journal entries newer than the last applied migration (drizzle applies by folder timestamp). */
 function pendingMigrations(lastAppliedMillis: number | null): number {
-  const journal = JSON.parse(readFileSync(path.join(migrationsFolder(), 'meta', '_journal.json'), 'utf8')) as { entries: { when: number }[] };
-  return journal.entries.filter((entry) => lastAppliedMillis === null || entry.when > lastAppliedMillis).length;
+  const journal = JSON.parse(
+    readFileSync(path.join(migrationsFolder(), 'meta', '_journal.json'), 'utf8'),
+  ) as { entries: { when: number }[] };
+  return journal.entries.filter(
+    (entry) => lastAppliedMillis === null || entry.when > lastAppliedMillis,
+  ).length;
 }
 
 function classify(error: unknown): { kind: string; message: string } {
   const err = error as { code?: string; message?: string; errno?: string } | undefined;
   const code = err?.code ?? '';
   const message = err?.message ?? String(error);
-  if (code === '28P01' || code === '28000' || /password authentication failed|Tenant or user not found/i.test(message)) return { kind: 'auth', message };
+  if (
+    code === '28P01' ||
+    code === '28000' ||
+    /password authentication failed|Tenant or user not found/i.test(message)
+  )
+    return { kind: 'auth', message };
   if (code === '3D000') return { kind: 'nodb', message };
   if (['ENOTFOUND', 'EAI_AGAIN'].includes(code)) return { kind: 'dns', message };
-  if (['ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET'].includes(code) || /timeout/i.test(message)) return { kind: 'unreachable', message };
+  if (
+    ['ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET'].includes(code) ||
+    /timeout/i.test(message)
+  )
+    return { kind: 'unreachable', message };
   if (/certificate|self[- ]signed|TLS|SSL/i.test(message)) return { kind: 'tls', message };
   return { kind: 'other', message };
 }
 
-async function withClient<T>(connectionString: string, work: (client: pg.Client) => Promise<T>): Promise<T> {
+async function withClient<T>(
+  connectionString: string,
+  work: (client: pg.Client) => Promise<T>,
+): Promise<T> {
   const settings = connectionSettings(connectionString);
   const client = new pg.Client({
     connectionString: settings.connectionString,
@@ -105,9 +122,13 @@ async function demoDatabase(): Promise<void> {
   });
 
   const pending = await withClient(url, async (client) => {
-    const table = await client.query<{ present: boolean }>(`select to_regclass('drizzle.__drizzle_migrations') is not null as present`);
+    const table = await client.query<{ present: boolean }>(
+      `select to_regclass('drizzle.__drizzle_migrations') is not null as present`,
+    );
     if (!table.rows[0]?.present) return pendingMigrations(null);
-    const last = await client.query<{ last: string | null }>('select max(created_at)::text as last from drizzle.__drizzle_migrations');
+    const last = await client.query<{ last: string | null }>(
+      'select max(created_at)::text as last from drizzle.__drizzle_migrations',
+    );
     return pendingMigrations(last.rows[0]?.last ? Number(last.rows[0].last) : null);
   });
   await runMigrations(url);
@@ -127,7 +148,15 @@ async function demoDatabase(): Promise<void> {
       );
       return rows.rows;
     });
-    emit({ type: 'result', ok: true, mode, demo: result.demo, settingsCreated: result.settingsCreated, credentials: result.credentials, portalUsers: portal });
+    emit({
+      type: 'result',
+      ok: true,
+      mode,
+      demo: result.demo,
+      settingsCreated: result.settingsCreated,
+      credentials: result.credentials,
+      portalUsers: portal,
+    });
   } finally {
     await handle.close();
   }
@@ -141,16 +170,24 @@ async function supabaseDatabase(): Promise<void> {
   }
   try {
     const report = await withClient(url, async (client) => {
-      const table = await client.query<{ present: boolean }>(`select to_regclass('drizzle.__drizzle_migrations') is not null as present`);
+      const table = await client.query<{ present: boolean }>(
+        `select to_regclass('drizzle.__drizzle_migrations') is not null as present`,
+      );
       const hasSchema = Boolean(table.rows[0]?.present);
       let pending = pendingMigrations(null);
       let owners = 0;
       if (hasSchema) {
-        const last = await client.query<{ last: string | null }>('select max(created_at)::text as last from drizzle.__drizzle_migrations');
+        const last = await client.query<{ last: string | null }>(
+          'select max(created_at)::text as last from drizzle.__drizzle_migrations',
+        );
         pending = pendingMigrations(last.rows[0]?.last ? Number(last.rows[0].last) : null);
-        const staff = await client.query<{ present: boolean }>(`select to_regclass('public.staff_users') is not null as present`);
+        const staff = await client.query<{ present: boolean }>(
+          `select to_regclass('public.staff_users') is not null as present`,
+        );
         if (staff.rows[0]?.present) {
-          const count = await client.query<{ n: string }>(`select count(*)::text as n from staff_users where role = 'owner' and active`);
+          const count = await client.query<{ n: string }>(
+            `select count(*)::text as n from staff_users where role = 'owner' and active`,
+          );
           owners = Number(count.rows[0]?.n ?? 0);
         }
       }
@@ -159,7 +196,13 @@ async function supabaseDatabase(): Promise<void> {
     emit({ type: 'result', ok: true, mode, ...report });
   } catch (error) {
     const problem = classify(error);
-    emit({ type: 'result', ok: false, mode, error: problem.kind, message: problem.message.slice(0, 300) });
+    emit({
+      type: 'result',
+      ok: false,
+      mode,
+      error: problem.kind,
+      message: problem.message.slice(0, 300),
+    });
     process.exitCode = 1;
   }
 }
@@ -169,6 +212,12 @@ try {
   else await demoDatabase();
 } catch (error) {
   const problem = classify(error);
-  emit({ type: 'result', ok: false, mode, error: problem.kind, message: problem.message.slice(0, 500) });
+  emit({
+    type: 'result',
+    ok: false,
+    mode,
+    error: problem.kind,
+    message: problem.message.slice(0, 500),
+  });
   process.exitCode = 1;
 }

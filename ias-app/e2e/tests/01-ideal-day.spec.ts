@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { customerActor, newActor, signInCustomerUi, staffActor, type Actor } from '../support/actors';
 import { CLIENT_URL, STAFF, TEAM_URL } from '../support/env';
 import { one, query } from '../support/db';
+import { feeSettings, money, moneyInput, picks, taxOn } from '../support/catalog';
 import { drawSignature, fillEstimateOptions, openPdf, sendEstimate } from '../support/flows';
 import { messageCount, waitForCode, waitForMessage } from '../support/messages';
 

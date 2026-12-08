@@ -25,9 +25,14 @@ const config = loadConfig();
 const log = pino({
   level: config.LOG_LEVEL,
   base: { service: 'ias-local-worker' },
-  redact: { paths: ['password', 'token', '*.password', '*.token', '*.authorization'], censor: '[redacted]' },
+  redact: {
+    paths: ['password', 'token', '*.password', '*.token', '*.authorization'],
+    censor: '[redacted]',
+  },
 });
-const handle = createDb(config.DATABASE_URL, { max: 6 });
+// Every task holds one connection for its advisory lock while it runs, plus the ones it queries with:
+// the pool must be larger than the number of tasks or a cold start deadlocks until the connection timeout.
+const handle = createDb(config.DATABASE_URL, { max: 12 });
 const providers = createProviders(config, log);
 const storage = createStorage(config);
 
@@ -41,8 +46,17 @@ const timeZone = async () => {
 
 const tasks: TaskDefinition[] = buildWorkerTasks({ config, db: handle.db, log, storage, providers })
   .filter((task) => task.name !== TASK_NAMES.backup)
-  .map((task) => (task.name === TASK_NAMES.outbox ? { ...task, schedule: { every: OUTBOX_EVERY_MS } } : task));
-const scheduler = createScheduler({ db: handle.db, pool: handle.pool, log, tasks, timeZone, tickMs: OUTBOX_EVERY_MS });
+  .map((task) =>
+    task.name === TASK_NAMES.outbox ? { ...task, schedule: { every: OUTBOX_EVERY_MS } } : task,
+  );
+const scheduler = createScheduler({
+  db: handle.db,
+  pool: handle.pool,
+  log,
+  tasks,
+  timeZone,
+  tickMs: OUTBOX_EVERY_MS,
+});
 
 process.on('unhandledRejection', (err) => log.error({ err }, 'unhandled rejection in worker'));
 process.on('uncaughtException', (err) => log.error({ err }, 'uncaught exception in worker'));
@@ -61,4 +75,7 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 process.on('SIGINT', () => void shutdown('SIGINT'));
 
 scheduler.start();
-log.info({ tasks: tasks.map((t) => t.name), sms: providers.sms.name, email: providers.email.name }, 'local worker started');
+log.info(
+  { tasks: tasks.map((t) => t.name), sms: providers.sms.name, email: providers.email.name },
+  'local worker started',
+);
