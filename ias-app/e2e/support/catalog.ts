@@ -19,6 +19,8 @@ export interface CatalogItem {
   partNumber: string | null;
   unit: string;
   unitPriceCents: number;
+  /** The company's cost (owner-only in the apps; read here only to check what the owner sees). */
+  unitCostCents: number | null;
   taxable: boolean;
 }
 
@@ -58,8 +60,12 @@ export async function itemNamed(name: string): Promise<CatalogItem> {
     part_number: string | null;
     unit: string;
     unit_price_cents: number;
+    unit_cost_cents: number | null;
     taxable: boolean;
-  }>(`SELECT id, code, name, category, subcategory, part_number, unit, unit_price_cents, taxable FROM price_book_items WHERE active AND name = $1`, [name]);
+  }>(
+    `SELECT id, code, name, category, subcategory, part_number, unit, unit_price_cents, unit_cost_cents, taxable FROM price_book_items WHERE active AND name = $1`,
+    [name],
+  );
   if (rows.length !== 1) throw new Error(`Expected one active price book item named "${name}", found ${rows.length}`);
   const r = rows[0]!;
   return {
@@ -71,6 +77,7 @@ export async function itemNamed(name: string): Promise<CatalogItem> {
     partNumber: r.part_number,
     unit: r.unit,
     unitPriceCents: r.unit_price_cents,
+    unitCostCents: r.unit_cost_cents,
     taxable: r.taxable,
   };
 }
