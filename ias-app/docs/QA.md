@@ -160,6 +160,10 @@ opens it). The estimate signing flow is covered by journey 01e.
 | `npm run build -w @ias/client -w @ias/team` | pass |
 | `npm run e2e` | 25 passed |
 
+Re-run after the post-QA fixes (API 429 status, English demo profiles, UI touch targets, `sharp` 0.35 and
+`nodemailer` 10): `npm run typecheck` pass · `npx eslint .` 0 problems · vitest API 857, shared 23, ui 48,
+client 64, team 143 · `npm run build --workspaces` pass · `npm run e2e` 25 passed (3.9 min).
+
 ## 7. What is left (and why)
 
 - **HTTP 200 on rate limit** (API, §4): fixed after this pass. The custom `errorResponseBuilder` was

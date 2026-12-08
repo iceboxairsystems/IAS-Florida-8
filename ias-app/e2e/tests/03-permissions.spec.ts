@@ -78,17 +78,17 @@ test("a customer can't open another customer's estimate by its link", async ({ b
   const page = maria.page;
   const data = await apiBodies(page, async () => {
     await page.goto(`${CLIENT_URL}/estimates/${other.id}`);
-    // María reads the app in Spanish.
-    await expect(page.getByText('No encontramos esto', { exact: false })).toBeVisible();
+    // María reads the app in English (the default; a Spanish profile would say "No encontramos esto").
+    await expect(page.getByText(/We couldn't find this|No encontramos esto/)).toBeVisible();
   });
   await expect(page.getByText(other.title)).toHaveCount(0);
   // Nothing to sign, and no pointless "try again" on a record that isn't hers.
-  await expect(page.getByRole('button', { name: /Aprobar y firmar|Reintentar/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Approve and sign|Try again|Aprobar y firmar|Reintentar/ })).toHaveCount(0);
   expect(data).not.toContain(other.title);
   // Same for signing it directly.
   await page.goto(`${CLIENT_URL}/estimates/${other.id}/sign`);
   await expect(page.getByText(other.title)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Firmar y aprobar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Sign and approve|Firmar y aprobar/ })).toHaveCount(0);
   expect(maria.errors).toEqual([]);
   await maria.close();
 });

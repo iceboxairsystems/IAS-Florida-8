@@ -50,6 +50,9 @@ function mockApi(handler: Handler) {
     const hit = handler(url, init);
     if (hit) return json(hit.status, hit.body);
     if (url.pathname === '/api/v1/team/dashboard') return json(200, dashboard);
+    // The dashboard's jobs trend reads the calendar: answer with its real (empty) shape.
+    if (url.pathname === '/api/v1/team/calendar')
+      return json(200, { from: url.searchParams.get('from') ?? '', to: url.searchParams.get('to') ?? '', jobs: [], technicians: [] });
     if (url.pathname === '/api/v1/team/settings') return json(404, { error: { code: 'not_found', message: 'Not found' } });
     return json(200, { items: [], nextCursor: null });
   });
