@@ -174,6 +174,27 @@ export async function signInCustomerUi(page: Page, phoneDigits: string, phoneE16
 }
 
 /**
+ * Makes the signed-in customer's profile language match what the test asked for
+ * (default English). The client app follows the profile after sign-in, so a
+ * journey that wants Spanish screens needs a Spanish profile, and the next
+ * journey with the same customer wants English back. Pending sign-ups can't edit
+ * their profile yet; that's fine, they see the UI language.
+ */
+async function ensurePortalLanguage(page: Page, language: 'en' | 'es'): Promise<void> {
+  const headers = { 'X-Requested-With': 'ias-app', Origin: CLIENT_URL };
+  const me = await page.request.get(`${CLIENT_URL}/api/v1/portal/me`, { headers });
+  if (!me.ok()) return;
+  const current = (await me.json()) as { language?: string };
+  if (current.language === language) return;
+  const patched = await page.request.patch(`${CLIENT_URL}/api/v1/portal/me`, { headers, data: { language } });
+  if (!patched.ok()) return;
+  if (page.url().startsWith(CLIENT_URL)) {
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+  }
+}
+
+/**
  * A customer's phone, signed in. The session is saved after the first sign-in
  * and reused (each phone gets at most 5 codes an hour).
  */
@@ -190,11 +211,15 @@ export async function customerActor(
     const home = actor.page.getByRole('navigation').first();
     const signedOut = actor.page.getByRole('link', { name: /^(Sign in|Entrar)$/ }).or(actor.page.getByRole('button', { name: /^(Send my code|Enviar mi código)$/ }));
     await expect(home.or(signedOut).first()).toBeVisible();
-    if (await home.isVisible()) return actor;
+    if (await home.isVisible()) {
+      await ensurePortalLanguage(actor.page, options.language ?? 'en');
+      return actor;
+    }
   }
   await signInCustomerUi(actor.page, phoneDigits, phoneE164);
   await expect(actor.page.getByRole('navigation').first()).toBeVisible();
   await actor.context.storageState({ path: file });
+  await ensurePortalLanguage(actor.page, options.language ?? 'en');
   return actor;
 }
 

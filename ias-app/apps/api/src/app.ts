@@ -80,13 +80,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     timeWindow: '1 minute',
     // Per signed-in session when the credential is valid, else per IP (see lib/rate-limit.ts).
     keyGenerator: rateLimitKey,
-    errorResponseBuilder: (_request, context) => {
-      const body: ApiErrorBody & { statusCode: number } = {
-        statusCode: context.statusCode,
-        error: { code: 'rate_limited', message: 'Too many requests. Please wait a moment and try again.' },
-      };
-      return body;
-    },
+    // No errorResponseBuilder: the plugin *throws* whatever the builder returns, and only an Error
+    // carries a status code through Fastify (a plain object is serialized as HTTP 200 with the 429
+    // inside, which the apps then read as data). The default builder throws an Error with
+    // statusCode 429 (403 when banned); setErrorHandler below turns it into the app's
+    // { error: { code: 'rate_limited' } } body, and the Retry-After header set before the throw stays.
   });
   await app.register(multipart, {
     limits: { fileSize: 15 * 1024 * 1024, files: 10, fields: 20, fieldSize: 64 * 1024 },

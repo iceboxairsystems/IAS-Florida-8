@@ -122,6 +122,25 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (response.status === 401) options.onUnauthorized?.(error);
       throw error;
     }
+    // A 2xx whose body is an error (a proxy or limiter answering "200 { statusCode: 429, error }")
+    // is still an error: never hand it to a screen as data.
+    const smuggled = data as (Partial<ApiErrorBody> & { statusCode?: unknown }) | null;
+    if (
+      smuggled !== null &&
+      typeof smuggled === 'object' &&
+      typeof smuggled.statusCode === 'number' &&
+      smuggled.statusCode >= 400 &&
+      typeof smuggled.error?.code === 'string'
+    ) {
+      throw new ApiError(
+        smuggled.statusCode,
+        smuggled.error.code,
+        smuggled.error.message ?? clientMessage('generic'),
+        smuggled.error.fields,
+        smuggled.error.requestId,
+        smuggled as Record<string, unknown>,
+      );
+    }
     return data as T;
   };
 

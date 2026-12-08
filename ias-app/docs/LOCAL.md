@@ -127,11 +127,14 @@ es la que las mantiene funcionando.
 ## 6. Entrar a IAS Team (la app del equipo)
 
 Todas las cuentas de prueba usan la misma contraseña: **`IAS-Demo-Pass-2026`**.
+Todas abren **en inglés**, que es el idioma por defecto de la aplicación; solo
+Carlos tiene su perfil en español, para que veas la versión en español con una
+cuenta real. Cualquiera cambia de idioma con el botón **EN / ES**.
 
 | Cuenta                         | Quién es                          | Para qué sirve                                                                                                |
 | ------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `carlos@demo.iasflorida.com`   | Carlos Ruiz, técnico              | La forma más rápida de entrar: solo contraseña. Ve sus trabajos del día, fotos, firmas, facturas en campo.    |
-| `mike@demo.iasflorida.com`     | Mike Johnson, técnico (en inglés) | Igual que Carlos, en inglés.                                                                                  |
+| `carlos@demo.iasflorida.com`   | Carlos Ruiz, técnico (perfil en español) | La forma más rápida de entrar: solo contraseña. Ve sus trabajos del día, fotos, firmas, facturas en campo. |
+| `mike@demo.iasflorida.com`     | Mike Johnson, técnico             | Igual que Carlos, en inglés.                                                                                  |
 | `dispatch@demo.iasflorida.com` | Ana Morales, despacho             | Agenda, clientes, solicitudes, aprobar registros. Pide verificación en dos pasos.                             |
 | `owner@demo.iasflorida.com`    | Luis Herrera, dueño               | Todo, incluidos costos, márgenes, reportes, lista de precios y configuración. Pide verificación en dos pasos. |
 
@@ -167,6 +170,10 @@ verdad: el código **aparece en la ventana de la Terminal**, en verde.
 
 3. Escribe ese número en la aplicación. Entras directo (los seis dígitos se
    validan solos).
+
+La app de clientes también abre en inglés. Con el botón **EN / ES** de arriba se
+cambia a español, y ese idioma queda guardado en el perfil del cliente: sus
+mensajes de texto y correos le llegan en el idioma que eligió.
 
 También puedes probar con **305-555-0150** (Patricia Morales): es un registro
 nuevo que está esperando aprobación. Verás la pantalla de "esperando

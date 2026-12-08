@@ -20,7 +20,7 @@ export function LanguageToggle({ size = 'sm', className }: LanguageToggleProps) 
     <div
       role="group"
       aria-label={t('language.label')}
-      className={cn('inline-flex rounded-pill border border-border bg-surface-2/70 p-1', className)}
+      className={cn('inline-flex rounded-pill border border-border bg-surface-2/70 p-1 pointer-coarse:p-0.5', className)}
     >
       {LANGUAGES.map((lang: Language) => {
         const active = lang === language;
@@ -34,7 +34,10 @@ export function LanguageToggle({ size = 'sm', className }: LanguageToggleProps) 
             onClick={() => setLanguage(lang)}
             className={cn(
               'relative rounded-pill font-mono font-semibold tracking-[0.08em] uppercase transition-colors',
-              size === 'sm' ? 'h-8 px-3 text-[0.6875rem] pointer-coarse:h-9' : 'h-9 px-4 text-caption',
+              // 44 px tap targets on touch screens (the pill grows with them); compact with a mouse.
+              size === 'sm'
+                ? 'h-8 px-3 text-[0.6875rem] pointer-coarse:h-11 pointer-coarse:min-w-11'
+                : 'h-9 px-4 text-caption pointer-coarse:h-11 pointer-coarse:min-w-11',
               active ? 'text-primary-fg' : 'text-muted hover:text-fg',
             )}
           >

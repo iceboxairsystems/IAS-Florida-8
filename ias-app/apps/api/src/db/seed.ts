@@ -115,8 +115,8 @@ export async function seed(db: Database, options: SeedOptions): Promise<SeedResu
 // ---------------------------------------------------------------------------
 
 const DEMO_STAFF = [
-  { role: 'owner', name: 'Luis Herrera', email: DEMO_OWNER_EMAIL, phone: '+13055550100', language: 'es', color: '#F97316' },
-  { role: 'dispatcher', name: 'Ana Morales', email: 'dispatch@demo.iasflorida.com', phone: '+13055550101', language: 'es', color: '#A78BFA' },
+  { role: 'owner', name: 'Luis Herrera', email: DEMO_OWNER_EMAIL, phone: '+13055550100', language: 'en', color: '#F97316' },
+  { role: 'dispatcher', name: 'Ana Morales', email: 'dispatch@demo.iasflorida.com', phone: '+13055550101', language: 'en', color: '#A78BFA' },
   { role: 'technician', name: 'Carlos Ruiz', email: 'carlos@demo.iasflorida.com', phone: '+13055550102', language: 'es', color: '#0EA5E9' },
   { role: 'technician', name: 'Mike Johnson', email: 'mike@demo.iasflorida.com', phone: '+13055550103', language: 'en', color: '#22C55E' },
 ] as const;
@@ -157,7 +157,7 @@ const split = (brand: string, model: string, tons: number, year: number, refrige
 ];
 
 const DEMO_CUSTOMERS: DemoCustomer[] = [
-  { type: 'residential', first: 'María', last: 'Rodríguez', phone: '+13055550110', language: 'es', smsConsent: true, address: { line1: '1420 SW 22nd St', city: 'Miami', zip: '33145', county: 'miami_dade', lat: 25.7505, lng: -80.2201, accessNotes: 'Small dog in the back yard. Gate code 2580.' }, equipment: split('Carrier', '24ACC636', 3, 2016) },
+  { type: 'residential', first: 'María', last: 'Rodríguez', phone: '+13055550110', language: 'en', smsConsent: true, address: { line1: '1420 SW 22nd St', city: 'Miami', zip: '33145', county: 'miami_dade', lat: 25.7505, lng: -80.2201, accessNotes: 'Small dog in the back yard. Gate code 2580.' }, equipment: split('Carrier', '24ACC636', 3, 2016) },
   { type: 'residential', first: 'James', last: 'Carter', phone: '+13055550111', language: 'en', smsConsent: true, address: { line1: '4815 SW 8th St', city: 'Coral Gables', zip: '33134', county: 'miami_dade', lat: 25.7635, lng: -80.2725 }, equipment: [{ type: 'heat_pump', name: 'Heat pump', brand: 'Trane', model: '4TWR4036', tonnage: 3, seer: 14, refrigerant: 'R-22', installYear: 2007, location: 'Back yard' }] },
   { type: 'residential', first: 'Yolanda', last: 'Pérez', phone: '+13055550112', language: 'es', smsConsent: true, address: { line1: '10450 NW 41st St', city: 'Doral', zip: '33178', county: 'miami_dade', lat: 25.8105, lng: -80.3672 }, equipment: split('Lennox', 'ML14XC1', 2.5, 2019) },
   { type: 'residential', first: 'Kevin', last: 'Nguyen', phone: '+13055550113', language: 'en', smsConsent: true, address: { line1: '3200 NE 188th St, Apt 1407', city: 'Aventura', zip: '33180', county: 'miami_dade', lat: 25.9479, lng: -80.1438, accessNotes: 'Check in at the front desk; service elevator in the back.' }, building: { shape: 'condo', floors: 1 }, equipment: [{ type: 'mini_split', name: 'Living room mini split', brand: 'Daikin', model: 'FTX18', tonnage: 1.5, seer: 19, refrigerant: 'R-32', installYear: 2022, location: 'Balcony' }] },
@@ -334,8 +334,8 @@ async function createDemoData(tx: DbOrTx, options: { passwordHash: string; now: 
 
   // Client app accounts: one approved, one waiting for approval.
   await tx.insert(portalUsers).values([
-    { customerId: created[0]!.id, status: 'active', name: 'María Rodríguez', phone: '+13055550110', email: 'maria.rodriguez@example.com', language: 'es', smsConsent: true, smsConsentAt: daysAgo(120), approvedById: dispatcher.id, approvedAt: daysAgo(120) },
-    { customerId: null, status: 'pending', name: 'Patricia Morales', phone: '+13055550150', email: 'patricia.morales@example.com', language: 'es', smsConsent: true, smsConsentAt: daysAgo(0), signupDetails: '7730 SW 52nd Ave, Miami 33143' },
+    { customerId: created[0]!.id, status: 'active', name: 'María Rodríguez', phone: '+13055550110', email: 'maria.rodriguez@example.com', language: 'en', smsConsent: true, smsConsentAt: daysAgo(120), approvedById: dispatcher.id, approvedAt: daysAgo(120) },
+    { customerId: null, status: 'pending', name: 'Patricia Morales', phone: '+13055550150', email: 'patricia.morales@example.com', language: 'en', smsConsent: true, smsConsentAt: daysAgo(0), signupDetails: '7730 SW 52nd Ave, Miami 33143' },
   ]);
 
   // Service requests from the client app.

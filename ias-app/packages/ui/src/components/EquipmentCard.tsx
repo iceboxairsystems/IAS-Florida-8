@@ -125,9 +125,10 @@ export function EquipmentCard({
             </Badge>
           ) : null}
         </div>
-        <p className="mt-0.5 truncate text-sm text-muted">
-          {[brand, model].filter(Boolean).join(' · ') || t('equipment.unknown')}
-          {name ? <span className="text-subtle"> · {typeLabel}</span> : null}
+        <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1 text-sm text-muted">
+          <span className="min-w-0 truncate">{[brand, model].filter(Boolean).join(' · ') || t('equipment.unknown')}</span>
+          {/* The type label wraps under a long brand/model on narrow phones instead of being cut off. */}
+          {name ? <span className="shrink-0 text-subtle"> · {typeLabel}</span> : null}
         </p>
         {location ? <p className="truncate text-caption text-subtle">{location}</p> : null}
       </div>

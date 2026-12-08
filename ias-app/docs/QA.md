@@ -13,7 +13,7 @@ The suite builds its own database (`ias_e2e`), API (port 4100) and apps (5273/52
 | Run | Result | Time |
 | --- | --- | --- |
 | Before this pass | 13 passed, 4 failed, 2 did not run (19) | 2.0 min (stopped early) |
-| After this pass | **25 passed, 0 failed (25)** | ≈ 4.5 min |
+| After this pass | **25 passed, 0 failed (25)** | 3.8 min |
 
 What failed before, and why: the e2e seed imports the real Housecall Pro list when the two CSV exports
 are on the machine, and retires the starter placeholders ("Labor (per hour)", "Dual run capacitor
@@ -43,7 +43,7 @@ pass with the Housecall list and with the starter list alike.
 | 08 | Commercial diagnostic fees save, persist and show again (with "Last changed … by") | pass |
 | 08 | `prefers-reduced-motion`: no intro splash, no endless animations on the welcome, sign-in, dashboard and schedule screens; client-side navigation still swaps screens | pass |
 
-Total runtime stays under 5 minutes (the budget was 6).
+Total runtime: 3.8 minutes (the budget was 6).
 
 ## 2. Screen sweep
 
@@ -60,14 +60,18 @@ fields, broken images, raw translation keys and `{placeholders}`, UI words in th
 | Widths | 360, 390, 768, 1440 (phones with touch emulation) |
 | Themes | dark, sol |
 | Languages | EN (default), ES |
-| Page loads | 1,416 in the full matrix, then 475 again one at a time for the screenshot combos |
+| Page loads | 1,416 in the full matrix (4 browsers at once), then 595 again one at a time for the 5 screenshot combos |
 
-Results after the fixes below: no uncaught errors, no console errors, no horizontal overflow, no
-broken images, no raw keys or placeholders, no unlabeled fields, no unnamed controls, every page in
-the requested language and theme. Remaining "findings" are known false positives: visually-hidden
-captions and legends (1 px boxes flagged as clipped), hidden native radios/checkboxes (1 px targets),
-item names that contain English words on Spanish pages ("Electronic Leak Search", a property named
-"Home") and the sign-estimate screen, which deliberately sets `<html lang>` to the customer's language.
+The first pass ran four browsers on one staff session and tripped the API's 300-requests-a-minute
+limit, which surfaced the API bug in §4 (error states and one crash). The second pass, one page at a
+time after the fixes below: **no uncaught errors, no console errors, no error states, no horizontal
+overflow, no broken images, no raw keys or placeholders, no unlabeled fields, no unnamed controls, no
+page over 3 s, every page in the requested language and theme.** What the report still lists is
+understood: visually-hidden captions and legends (1 px boxes flagged as clipped), hidden native
+radios/checkboxes (1 px targets), decorative glows that extend past the viewport without making the
+page scroll, item names and demo data that contain English words on Spanish pages ("Electronic Leak
+Search", a property named "Home"), the sign-estimate screen (which deliberately sets `<html lang>` to
+the customer's language), and the UI-package items in §7.
 
 ## 3. Defects found and fixed (apps)
 
@@ -79,7 +83,9 @@ item names that contain English words on Spanish pages ("Electronic Leak Search"
 | `apps/team/src/pages/jobs/NewJobPage.tsx` | At 360 px the "Schedule now / Leave unscheduled" control covered the "When" title | The title keeps a minimum width so the control wraps under it |
 | `apps/team/src/pages/settings/SettingsPage.tsx` | At 360 px the sticky save bar's "Save changes" button ran off the right edge | The bar wraps: badge on top, Cancel + Save on their own line |
 | `apps/team/src/features/field/pages/MyDayPage.tsx` | "Good afternoon, Ca…": the technician's greeting was truncated at 360 px | Wraps instead |
-| `apps/team/src/pages/registrations/RegistrationsPage.tsx` | Sign-up with no suggested match offered "Or find another customer" (there was no first option) | "Find an existing customer" when there are no matches |
+| `apps/team/src/pages/registrations/RegistrationsPage.tsx` | Sign-up with no suggested match offered "Or find another customer" (there was no first option) | "Find an existing customer" / "Buscar un cliente existente" when there are no matches |
+| `apps/team/src/pages/invoices/InvoiceDetailPage.tsx` | "No diagnostic charge — work approved · $105.93" rule chip ran off the card at 360 px (Spanish) | The chip wraps |
+| `apps/team/src/pages/requests/RequestsPage.tsx` | The customer's phone link on a request was 25 px tall | 44 px hit area |
 | `apps/team/src/components/AuthLayout.tsx` | On desktop the sign-in brand panel was `aria-hidden`, so no logo was announced | The logo is exposed; only the marketing copy stays decorative |
 | `apps/team/src/components/PasswordInput.tsx` | Show/hide password button was 36 × 36 px on touch screens | 44 px on coarse pointers |
 | `apps/team/src/pages/auth/SignInPage.tsx` | "Forgot your password?" had a 20 px tap height | 44 px hit area, same layout |
@@ -89,7 +95,7 @@ item names that contain English words on Spanish pages ("Electronic Leak Search"
 | `apps/client/src/screens/account/Account.tsx` | Profile card skeleton was a quarter of the loaded card's height (CLS 0.26 on phones) | Skeleton with the loaded shape |
 | `e2e/support/actors.ts` | Two-step enrollment step matched the Spanish checkbox label only by chance of casing | Case-insensitive match |
 
-## 4. API findings (for the backend reviewer; not changed here)
+## 4. API finding (fixed after this pass)
 
 **Rate-limited responses are sent with HTTP 200.** `apps/api/src/app.ts:77-89` registers
 `@fastify/rate-limit` with an `errorResponseBuilder` that returns a plain object
@@ -99,7 +105,7 @@ errors, so the plain object is serialized as a normal **200** payload and the ap
 (which does map a 429 correctly, `app.ts:123-125`) never runs. The default builder returns an `Error`
 with `statusCode`, which is what makes the status stick.
 
-Reproduction (one signed-in session, cookie only):
+Reproduction (one signed-in session, cookie only; `AUTH_RATE_LIMITS` doesn't change the global limit):
 
 ```bash
 # 400 GETs in under a minute with the same session cookie: the ones past the limit answer
@@ -122,20 +128,26 @@ dev stack are only "sent" when the worker runs; the sweep used a small outbox ru
 
 ## 5. Accessibility pass
 
-Keyboard-only walk (Tab/Enter/Escape/arrows, no mouse) through the team app: sign-in → two-step →
-dashboard → Jobs → a job → "New estimate" → builder → "Add from price list" (search, arrow, Enter adds,
-Tab stays inside the sheet, Escape closes and restores focus) → Send dialog → Escape. And through the
-customer app: home → Visits → a visit → Billing → an estimate → options → "Approve and sign".
+Keyboard-only walk (Tab/Enter/Escape/arrows, no mouse; `.local/qa/keyboard.ts`) through the team app:
+sign-in → two-step code → dashboard → skip link → Jobs → a job row (Enter opens it) → arrow keys across
+the job's tabs → "New estimate" → dialog (focus lands on the title) → Create → builder → "Add from price
+list" (focus lands in the search box; ArrowDown + Enter adds an item and the status is announced; 12
+Tabs stay inside the sheet; Escape closes it and focus returns to the button) → Send dialog → Escape
+(focus back on Send). And through the customer app: home → skip link → Visits → a visit card (Enter
+opens it). The estimate signing flow is covered by journey 01e.
 
-- Every stop had a visible focus ring (the sol ring is 3 px; table rows draw it around the whole row).
+- Every stop had a visible focus ring (the sol ring is 3 px; table rows draw it around the whole row;
+  the "New estimate", "Create" and "Send" buttons all show it).
 - The skip link appears on the first Tab in both shells and jumps to the content.
 - Dialogs and sheets trap focus, close on Escape and return focus to the control that opened them.
 - All form fields have labels; all icon buttons have names (sweep: 0 unnamed, 0 unlabeled).
-- Contrast in sol: a sampler over the main screens found no text pair under AA. (Active segment
-  labels are white on the sliding pill, which the sampler can't see; checked by eye.)
-- Touch targets: 44 px everywhere except the EN/ES toggle buttons (39 × 44 px, `@ias/ui`), the small
+- Contrast in sol: a sampler over 15 main screens found no text pair under AA. (Active segment labels
+  are white on the sliding pill, which the sampler can't see; checked by eye.)
+- Touch targets: 44 px everywhere except the EN/ES toggle buttons (39 × 44 px, `@ias/ui`; widened to 44 px after this pass), the small
   `Switch` track (40 × 24 / 52 × 32 px, `@ias/ui`; its label row is the tap area) and native
   checkboxes (22 px inputs inside 44 px label rows). These live in the UI package, outside this pass.
+- One extra tab stop: each `role="tabpanel"` (`@ias/ui` Tabs) takes focus with no visible ring. Harmless
+  but worth removing from the tab order when the panel has focusable content.
 
 ## 6. Quality gates (final)
 
@@ -150,18 +162,26 @@ customer app: home → Visits → a visit → Billing → an estimate → option
 
 ## 7. What is left (and why)
 
-- **HTTP 200 on rate limit** (API, §4): the apps can't fix the status; they will behave once the API
-  answers 429.
+- **HTTP 200 on rate limit** (API, §4): fixed after this pass. The custom `errorResponseBuilder` was
+  removed from `apps/api/src/app.ts`, so the plugin throws the default `Error` and the app's error handler
+  answers `429 { error: { code: 'rate_limited' } }` with `Retry-After` (regression test
+  `apps/api/src/lib/rate-limit.test.ts`). The shared client (`packages/shared/src/http.ts`) also rejects a
+  2xx whose body is an error (`statusCode ≥ 400` + `error.code`) instead of handing it to a screen.
 - **Font swap layout shift on slow networks**: the sweep saw CLS 0.1–0.2 on a few phone screens only
   while the dev server was saturated; isolated loads show 0.000. The self-hosted fonts are in `@ias/ui`.
-- **Touch targets inside `@ias/ui`** (§5): language toggle width 39 px, switch tracks; owner of the package.
+- **Inside `@ias/ui`** (§5): fixed after this pass: the EN/ES toggle buttons are 44 px on touch screens and
+  the `EquipmentCard` type label wraps under a long brand/model at 360 px instead of being cut off.
+  Still as they were: the small `Switch` track (its label row is the tap area) and focusable tab panels
+  without a visible ring.
 - **Price book page weight**: 420 rows still ship to the browser in one query (instant search is the
   point); `content-visibility` keeps layout cheap, virtualization would be the next step if needed.
-- **Dev data**: demo staff have Spanish as their profile language, so the team app opens in Spanish for
+- **Dev data** (changed after this pass: the demo owner, dispatcher, Mike, María and Patricia now have English
+  profiles; Carlos keeps Spanish so the Spanish UI can be seen with a real profile): demo staff had Spanish as their profile language, so the team app opened in Spanish for
   them after sign-in (by design: profile wins over the English default; a fresh device without a profile
   is English, see journey 08).
 
 ## 8. Screenshots
 
-`docs/screens/final/` holds 16 representative screens (both apps, both themes, English). The sweep's
-full set (1,900 PNGs) is kept out of the repository under `.local/qa/out/`.
+`docs/screens/final/` holds 16 representative screens (both apps, both themes, English; 3.1 MB). The
+sweep's full set is kept out of the repository under `.local/qa/out/`, with the scripts that produced it
+(`sweep.ts`, `keyboard.ts`, `final-shots.ts`, `dev-outbox.ts`) under `.local/qa/`.
