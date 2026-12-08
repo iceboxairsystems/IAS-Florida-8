@@ -15,9 +15,11 @@ import {
 import type { CompleteJobResultDto, JobDetailDto } from '@ias/shared';
 import { Button, Sheet, Textarea, createTranslator, cn, useToast } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
+import { haptic } from '../../../lib/haptics';
 import { useJobAction } from '../api';
 import { draftKey, useDraft } from '../drafts';
 import { useFieldT, type FieldKey } from '../i18n';
+import { DraftStatus } from './DraftStatus';
 import {
   primaryAction,
   secondaryActions,
@@ -77,6 +79,7 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
   useStickyBarSpace(layout === 'bar' && Boolean(primary || secondary.length));
 
   const run = (name: JobAction) => {
+    haptic('tap');
     if (name === 'complete') {
       setCompleteOpen(true);
       return;
@@ -85,6 +88,7 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
       { action: name },
       {
         onSuccess: () => {
+          haptic('success');
           const key = ACTION_DONE[name];
           if (key)
             setNotice({
@@ -95,8 +99,10 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
                 : {}),
             });
         },
-        onError: (e) =>
-          toast.error(t('field.action.failed'), errorMessage(e, t('field.error.generic'))),
+        onError: (e) => {
+          haptic('warning');
+          toast.error(t('field.action.failed'), errorMessage(e, t('field.error.generic')));
+        },
       },
     );
   };
@@ -113,7 +119,7 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
           loading={pendingAction === name}
           disabled={action.isPending}
           iconLeft={ACTION_ICON[name]}
-          className={cn(layout === 'bar' && 'h-14 shrink-0 px-4')}
+          className={cn('press-tilt', layout === 'bar' && 'h-14 shrink-0 px-4')}
         >
           {t(`field.action.${name}`)}
         </Button>
@@ -125,12 +131,29 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
           loading={pendingAction === primary}
           disabled={action.isPending}
           iconLeft={ACTION_ICON[primary]}
-          className={cn(layout === 'bar' && 'h-14 min-w-0 flex-1 px-4 text-[1.0625rem]')}
+          className={cn('press-tilt', layout === 'bar' && 'h-14 min-w-0 flex-1 px-4 text-[1.0625rem]')}
         >
           {t(`field.action.${primary}`)}
         </Button>
       ) : null}
     </>
+  );
+
+  /* A green flash over the bar when an action lands (the buttons morph to the next step underneath). */
+  const flash = (
+    <AnimatePresence>
+      {notice ? (
+        <motion.span
+          key={notice.id}
+          aria-hidden
+          initial={{ opacity: 0.75 }}
+          animate={{ opacity: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1, ease: 'easeOut' }}
+          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-success/30"
+        />
+      ) : null}
+    </AnimatePresence>
   );
 
   const noticeView = (
@@ -164,14 +187,16 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
       {!hasActions ? null : layout === 'bar' ? (
         <div className={cn(STICKY_BAR_CLASS, '-mx-1 mt-2 lg:hidden')}>
           {noticeView}
-          <div className="glass-strong flex gap-2 rounded-pill border border-border p-1.5 shadow-pop">
+          <div className="glass-strong relative flex gap-2 overflow-hidden rounded-pill border border-border p-1.5 shadow-pop">
             {buttons}
+            {flash}
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap justify-end gap-2.5">
+        <div className="relative flex flex-wrap justify-end gap-2.5 rounded-pill">
           {buttons}
           {noticeView}
+          {flash}
         </div>
       )}
       <CompleteJobSheet
@@ -233,6 +258,7 @@ function CompleteJobSheet({
       .mutateAsync({ action: 'complete', body: { workSummary } })
       .then((result) => {
         summary.clear();
+        haptic('success');
         const res = result as CompleteJobResultDto;
         toast.success(
           t('field.complete.done'),
@@ -240,7 +266,10 @@ function CompleteJobSheet({
         );
         onCompleted(res);
       })
-      .catch((e: unknown) => setError(errorMessage(e, t('field.error.generic'))));
+      .catch((e: unknown) => {
+        haptic('warning');
+        setError(errorMessage(e, t('field.error.generic')));
+      });
   };
 
   return (
@@ -292,9 +321,7 @@ function CompleteJobSheet({
             ) : (
               <span />
             )}
-            {summary.restored && summary.value ? (
-              <span className="text-caption text-subtle">{t('field.draft.restored')}</span>
-            ) : null}
+            <DraftStatus draft={summary} />
           </div>
         </div>
 

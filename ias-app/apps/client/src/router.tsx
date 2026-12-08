@@ -1,22 +1,12 @@
 import { Navigate, createBrowserRouter, useParams, type RouteObject } from 'react-router';
 import { ClientLayoutRoute } from './components/ClientShell';
 import { PublicOnly, RequireActive, RootRoute, Splash } from './components/Guards';
-import { AccountScreen } from './screens/account/Account';
-import { PendingScreen } from './screens/auth/Pending';
-import { RegisterScreen } from './screens/auth/Register';
 import { SignInScreen } from './screens/auth/SignIn';
 import { WelcomeScreen } from './screens/auth/Welcome';
 import { BillingScreen } from './screens/billing/Billing';
-import { EstimateDetailScreen } from './screens/billing/EstimateDetail';
-import { InvoiceDetailScreen } from './screens/billing/InvoiceDetail';
-import { PaymentResultScreen } from './screens/billing/PaymentResult';
 import { HomeScreen } from './screens/Home';
 import { NotFoundScreen, RouteError } from './screens/NotFound';
-import { EquipmentDetailScreen } from './screens/property/EquipmentDetail';
 import { MyHomeScreen } from './screens/property/MyHome';
-import { QrLandingScreen } from './screens/scan/QrLanding';
-import { RequestVisitScreen } from './screens/visits/RequestVisit';
-import { VisitDetailScreen } from './screens/visits/VisitDetail';
 import { VisitsScreen } from './screens/visits/Visits';
 
 /** Old or shared links to a request open the requests tab. */
@@ -36,12 +26,12 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'welcome', element: <WelcomeScreen /> },
           { path: 'sign-in', element: <SignInScreen /> },
-          { path: 'register', element: <RegisterScreen /> },
+          { path: 'register', lazy: async () => ({ Component: (await import('./screens/auth/Register')).RegisterScreen }) },
         ],
       },
-      { path: 'pending', element: <PendingScreen /> },
+      { path: 'pending', lazy: async () => ({ Component: (await import('./screens/auth/Pending')).PendingScreen }) },
       // A unit's QR sticker: works signed in or not.
-      { path: 'q/:token', element: <QrLandingScreen /> },
+      { path: 'q/:token', lazy: async () => ({ Component: (await import('./screens/scan/QrLanding')).QrLandingScreen }) },
       { path: 'account/delete', lazy: async () => ({ Component: (await import('./screens/account/DeleteAccount')).DeleteAccountScreen }) },
       {
         element: <RequireActive />,
@@ -58,22 +48,22 @@ export const routes: RouteObject[] = [
               { index: true, element: <HomeScreen /> },
               { path: 'my-home', element: <MyHomeScreen /> },
               { path: 'my-home/new', lazy: async () => ({ Component: (await import('./screens/property/AddProperty')).AddPropertyScreen }) },
-              { path: 'equipment/:id', element: <EquipmentDetailScreen /> },
+              { path: 'equipment/:id', lazy: async () => ({ Component: (await import('./screens/property/EquipmentDetail')).EquipmentDetailScreen }) },
               { path: 'visits', element: <VisitsScreen /> },
-              { path: 'visits/:id', element: <VisitDetailScreen /> },
-              { path: 'request', element: <RequestVisitScreen /> },
+              { path: 'visits/:id', lazy: async () => ({ Component: (await import('./screens/visits/VisitDetail')).VisitDetailScreen }) },
+              { path: 'request', lazy: async () => ({ Component: (await import('./screens/visits/RequestVisit')).RequestVisitScreen }) },
               { path: 'requests/:id?', element: <RequestRedirect /> },
               { path: 'billing', element: <BillingScreen /> },
               { path: 'estimates', element: <Navigate to="/billing?tab=estimates" replace /> },
-              { path: 'estimates/:id', element: <EstimateDetailScreen /> },
+              { path: 'estimates/:id', lazy: async () => ({ Component: (await import('./screens/billing/EstimateDetail')).EstimateDetailScreen }) },
               { path: 'estimates/:id/sign', lazy: async () => ({ Component: (await import('./screens/billing/SignEstimate')).SignEstimateScreen }) },
               { path: 'invoices', element: <Navigate to="/billing?tab=bills" replace /> },
-              { path: 'invoices/:id', element: <InvoiceDetailScreen /> },
+              { path: 'invoices/:id', lazy: async () => ({ Component: (await import('./screens/billing/InvoiceDetail')).InvoiceDetailScreen }) },
               {
                 path: 'invoices/:id/pay',
                 lazy: async () => ({ Component: (await import('./screens/billing/PayInvoice')).PayInvoiceScreen }),
               },
-              { path: 'invoices/:id/paid', element: <PaymentResultScreen /> },
+              { path: 'invoices/:id/paid', lazy: async () => ({ Component: (await import('./screens/billing/PaymentResult')).PaymentResultScreen }) },
               { path: 'payments', lazy: async () => ({ Component: (await import('./screens/billing/PaymentHistory')).PaymentHistoryScreen }) },
               { path: 'payment-methods', lazy: async () => ({ Component: (await import('./screens/billing/PaymentMethods')).PaymentMethodsScreen }) },
               {
@@ -88,7 +78,7 @@ export const routes: RouteObject[] = [
               { path: 'membership/join', lazy: async () => ({ Component: (await import('./screens/membership/JoinMembership')).JoinMembershipScreen }) },
               { path: 'memberships', element: <Navigate to="/membership" replace /> },
               { path: 'memberships/:id', lazy: async () => ({ Component: (await import('./screens/membership/MembershipDetail')).MembershipDetailScreen }) },
-              { path: 'account', element: <AccountScreen /> },
+              { path: 'account', lazy: async () => ({ Component: (await import('./screens/account/Account')).AccountScreen }) },
               { path: '*', element: <NotFoundScreen /> },
             ],
           },

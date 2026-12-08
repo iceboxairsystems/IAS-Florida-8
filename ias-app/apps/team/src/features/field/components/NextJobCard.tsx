@@ -1,8 +1,10 @@
 import { Link, useNavigate } from 'react-router';
 import { ArrowRight, ChevronRight, Phone, Play, Truck } from 'lucide-react';
 import type { JobSummaryDto, MembershipPlan } from '@ias/shared';
-import { AddressLink, Button, PhoneLink, StatusPill, cn, useFormatters, useToast } from '@ias/ui';
+import { AddressLink, Button, PhoneLink, cn, useFormatters, useToast } from '@ias/ui';
+import { AnimatedStatusPill } from '../../../components/AnimatedStatusPill';
 import { errorMessage } from '../../../lib/errors';
+import { haptic } from '../../../lib/haptics';
 import { useJobAction } from '../api';
 import { useFieldT } from '../i18n';
 import { JobBadges } from './JobCard';
@@ -27,28 +29,38 @@ export function NextJobCard({
   // Another day: nothing to report yet, just open the job.
   const quickAction = today || job.status !== 'scheduled';
   const onPrimary = () => {
+    haptic('tap');
     if (!quickAction) {
       navigate(`/field/jobs/${job.id}`);
     } else if (job.status === 'scheduled') {
       action.mutate(
         { action: 'en_route' },
         {
-          onSuccess: () =>
+          onSuccess: () => {
+            haptic('success');
             toast.success(
               t('field.action.enRouteDone'),
               t('field.action.enRouteDoneHint', { name: job.customer.displayName }),
-            ),
-          onError: (e) =>
-            toast.error(t('field.action.failed'), errorMessage(e, t('field.error.generic'))),
+            );
+          },
+          onError: (e) => {
+            haptic('warning');
+            toast.error(t('field.action.failed'), errorMessage(e, t('field.error.generic')));
+          },
         },
       );
     } else if (job.status === 'en_route') {
       action.mutate(
         { action: 'start' },
         {
-          onSuccess: () => navigate(`/field/jobs/${job.id}`),
-          onError: (e) =>
-            toast.error(t('field.action.failed'), errorMessage(e, t('field.error.generic'))),
+          onSuccess: () => {
+            haptic('success');
+            navigate(`/field/jobs/${job.id}`);
+          },
+          onError: (e) => {
+            haptic('warning');
+            toast.error(t('field.action.failed'), errorMessage(e, t('field.error.generic')));
+          },
         },
       );
     } else {
@@ -67,11 +79,21 @@ export function NextJobCard({
   return (
     <section
       aria-labelledby={`next-${job.id}`}
-      className="relative overflow-hidden rounded-2xl border border-primary/30 bg-surface-1 shadow-card"
+      className={cn(
+        'relative overflow-hidden rounded-2xl border bg-surface-1 shadow-card',
+        live ? 'border-accent/40 shadow-[0_0_0_1px_rgb(251_146_60/0.15),0_24px_60px_-28px_rgb(251_146_60/0.55)]' : 'border-primary/30 shadow-[0_24px_60px_-30px_rgb(14_165_233/0.5)]',
+      )}
     >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgb(125_211_252/0.16),transparent_60%),radial-gradient(90%_70%_at_0%_100%,rgb(251_146_60/0.12),transparent_60%)]"
+      />
+      <div
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute -top-24 -right-24 size-56 rounded-full blur-3xl',
+          live ? 'bg-accent/20' : 'bg-primary/16',
+        )}
       />
       <div className="relative flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
@@ -82,7 +104,7 @@ export function NextJobCard({
             />
             {live ? t('field.next.now') : today ? t('field.next.upNext') : t('field.next.first')}
           </span>
-          <StatusPill kind="job" status={job.status} />
+          <AnimatedStatusPill kind="job" status={job.status} />
         </div>
 
         <div className="flex flex-col gap-1">
@@ -97,7 +119,7 @@ export function NextJobCard({
           >
             <Link
               to={`/field/jobs/${job.id}`}
-              className="group/name inline-flex items-center gap-1 rounded-xs hover:text-primary"
+              className="group/name inline-flex min-h-11 items-center gap-1 rounded-xs hover:text-primary"
             >
               {job.customer.displayName}
               <ChevronRight
@@ -117,7 +139,7 @@ export function NextJobCard({
           </div>
         </div>
 
-        <AddressLink address={job.property} multiline className="text-[0.9375rem]" />
+        <AddressLink address={job.property} multiline className="min-h-11 text-[0.9375rem]" />
 
         <Button
           size="lg"
@@ -125,7 +147,7 @@ export function NextJobCard({
           onClick={onPrimary}
           loading={action.isPending}
           iconLeft={primary.icon}
-          className="h-14 text-[1.0625rem]"
+          className="press-tilt h-14 text-[1.0625rem]"
         >
           {primary.label}
         </Button>
@@ -135,7 +157,7 @@ export function NextJobCard({
             directions
             variant="button"
             buttonVariant="secondary"
-            className="h-12"
+            className="press-tilt h-12"
           >
             {t('field.action.directions')}
           </AddressLink>
@@ -144,7 +166,7 @@ export function NextJobCard({
               phone={job.customer.phone}
               variant="button"
               buttonVariant="outline"
-              className="h-12"
+              className="press-tilt h-12"
             >
               {t('field.action.call')}
             </PhoneLink>

@@ -329,6 +329,7 @@ export function NewJobPage() {
           {/* When & who */}
           <Card padding="lg">
             <CardHeader
+              className="flex-wrap"
               title={t('jobForm.when')}
               action={
                 <SegmentedControl

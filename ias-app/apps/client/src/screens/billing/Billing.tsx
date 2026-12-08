@@ -1,11 +1,13 @@
 import { Link, useSearchParams } from 'react-router';
 import { ClipboardSignature, CreditCard, History, Receipt, ShieldCheck } from 'lucide-react';
 import type { EstimateSummaryDto, InvoiceSummaryDto } from '@ias/shared';
-import { Card, EmptyState, LoadMore, MoneyText, StatusPill, Tab, TabList, TabPanel, Tabs, buttonClasses, useFormatters, useNow } from '@ias/ui';
+import { Card, EmptyState, LoadMore, MoneyText, Skeleton, StatusPill, Tab, TabList, TabPanel, Tabs, buttonClasses, useFormatters, useNow } from '@ias/ui';
 import { useInvoices } from '../../api/billing';
 import { useEstimates } from '../../api/estimates';
 import { IconTile } from '../../components/IconTile';
 import { LinkRow, RowList } from '../../components/LinkRow';
+import { AnimatedMoney } from '../../components/motion/AnimatedMoney';
+import { FadeUp } from '../../components/motion/Reveal';
 import { Page } from '../../components/Page';
 import { CardSkeletons, LoadError } from '../../components/QueryState';
 import { billState, daysUntil, estimateAwaitsDecision, isPayable, sortBills, totalOwedCents } from '../../lib/billing';
@@ -32,14 +34,18 @@ export function BillingScreen() {
   return (
     <Page title={t('billing.title')} subtitle={t('billing.subtitle')} width="medium">
       <div className="mb-6 grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Card variant={owed > 0 ? 'featured' : 'glass'} padding="lg" className="overflow-hidden">
+        <FadeUp className={owed > 0 ? 'aura-sunset' : 'aura-mint'}>
+        <Card variant={owed > 0 ? 'featured' : 'glass'} padding="lg" className="surface-lift overflow-hidden">
           {invoices.isPending ? (
-            <div className="h-20" aria-busy="true" />
+            <div className="flex h-20 flex-col justify-center gap-3" aria-busy="true">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-10 w-40" />
+            </div>
           ) : owed > 0 ? (
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <div className="eyebrow text-accent">{t('billing.owed')}</div>
-                <MoneyText cents={owed} size="display" className="mt-2 block" />
+                <AnimatedMoney cents={owed} size="display" className="mt-2" />
               </div>
               <Link
                 to={unpaid.length === 1 ? `/invoices/${unpaid[0]!.id}/pay` : `/invoices/${unpaid[0]!.id}`}
@@ -60,6 +66,7 @@ export function BillingScreen() {
             </div>
           )}
         </Card>
+        </FadeUp>
         <RowList className="self-start">
           <LinkRow to="/payment-methods" title={t('billing.paymentMethods')} leading={<IconTile tone="violet" size="sm"><CreditCard aria-hidden /></IconTile>} />
           <LinkRow to="/payments" title={t('billing.history')} leading={<IconTile tone="slate" size="sm"><History aria-hidden /></IconTile>} />

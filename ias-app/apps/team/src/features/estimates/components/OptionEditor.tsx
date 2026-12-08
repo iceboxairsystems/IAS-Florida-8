@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { ArrowLeft, ArrowRight, BookOpen, Copy, PenSquare, Star, Trash2 } from 'lucide-react';
 import type { EstimateDto, EstimateLineDto, EstimateOptionDto } from '@ias/shared';
 import {
@@ -218,17 +219,19 @@ export function OptionEditor({
               className="py-6"
             />
           ) : (
-            <ul className="divide-y divide-border">
-              {lines.map((line) => (
-                <LineRow
-                  key={line.id}
-                  estimateId={estimate.id}
-                  line={line}
-                  editable={editable}
-                  showCosts={showCosts}
-                  onEdit={(l) => setLineSheet({ open: true, line: l })}
-                />
-              ))}
+            <ul className="relative divide-y divide-border">
+              <AnimatePresence mode="popLayout" initial={false}>
+                {lines.map((line) => (
+                  <LineRow
+                    key={line.id}
+                    estimateId={estimate.id}
+                    line={line}
+                    editable={editable}
+                    showCosts={showCosts}
+                    onEdit={(l) => setLineSheet({ open: true, line: l })}
+                  />
+                ))}
+              </AnimatePresence>
             </ul>
           )}
           {editable ? (

@@ -3,6 +3,8 @@ import { CalendarClock, CircleCheckBig, CreditCard, Hourglass, MessageSquareText
 import type { InvoiceDto } from '@ias/shared';
 import { Card, MoneyText, Skeleton, StatusPill, addressToString, buttonClasses, cn, useFormatters, useI18n } from '@ias/ui';
 import { useInvoice, usePaymentMethods, usePayments } from '../../api/billing';
+import { AnimatedMoney } from '../../components/motion/AnimatedMoney';
+import { FadeUp } from '../../components/motion/Reveal';
 import { Page, Section } from '../../components/Page';
 import { LineList, TotalsList, WaivedRules } from '../../components/PriceBreakdown';
 import { PdfButton } from '../../components/PdfButton';
@@ -72,13 +74,14 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           {/* Balance */}
-          <Card variant={payable ? 'featured' : 'glass'} padding="lg" className="overflow-hidden">
+          <FadeUp className={payable ? 'aura-sunset' : state === 'paid' ? 'aura-mint' : undefined}>
+          <Card variant={payable ? 'featured' : 'glass'} padding="lg" className="surface-lift overflow-hidden">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <div className={cn('eyebrow', payable ? 'text-accent' : 'text-success')}>
                   {payable ? t('bill.balance') : state === 'void' ? t('status.invoice.void') : t('status.invoice.paid')}
                 </div>
-                <MoneyText cents={payable ? invoice.balanceCents : invoice.totalCents} size="display" className="mt-2 block" />
+                <AnimatedMoney cents={payable ? invoice.balanceCents : invoice.totalCents} size="display" className="mt-2" />
                 <p className={cn('mt-2 flex items-center gap-1.5 text-sm', state === 'overdue' ? 'font-semibold text-danger' : 'text-muted')}>
                   {state === 'paid' ? <CircleCheckBig aria-hidden className="size-4 text-success" /> : <CalendarClock aria-hidden className="size-4" />}
                   {headline}
@@ -104,6 +107,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
             ) : null}
             {state === 'void' ? <p className="mt-3 text-sm text-muted">{t('bill.void')}</p> : null}
           </Card>
+          </FadeUp>
 
           {invoice.customerNote ? (
             <Card variant="outline">
@@ -170,26 +174,26 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
           </Card>
           <dl className="flex flex-col gap-2 rounded-xl border border-border p-4 text-sm">
             {invoice.issuedAt ? (
-              <div className="flex justify-between gap-3">
+              <div className="flex min-h-7 items-center justify-between gap-3">
                 <dt className="text-muted">{t('bill.issued')}</dt>
                 <dd className="font-medium text-fg">{f.date(invoice.issuedAt, 'medium')}</dd>
               </div>
             ) : null}
             {invoice.jobId && invoice.jobNumber ? (
-              <div className="flex justify-between gap-3">
+              <div className="flex min-h-7 items-center justify-between gap-3">
                 <dt className="text-muted">{t('bill.visit')}</dt>
                 <dd>
-                  <Link to={`/visits/${invoice.jobId}`} className="font-semibold text-primary hover:underline">
+                  <Link to={`/visits/${invoice.jobId}`} className="-my-2 inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
                     J-{invoice.jobNumber}
                   </Link>
                 </dd>
               </div>
             ) : null}
             {invoice.estimateId && invoice.estimateNumber ? (
-              <div className="flex justify-between gap-3">
+              <div className="flex min-h-7 items-center justify-between gap-3">
                 <dt className="text-muted">{t('bill.estimate')}</dt>
                 <dd>
-                  <Link to={`/estimates/${invoice.estimateId}`} className="font-semibold text-primary hover:underline">
+                  <Link to={`/estimates/${invoice.estimateId}`} className="-my-2 inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
                     E-{invoice.estimateNumber}
                   </Link>
                 </dd>

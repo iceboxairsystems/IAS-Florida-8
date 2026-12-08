@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { motion } from 'motion/react';
-import { Check, CircleCheckBig, FileText, Hammer, MapPin, Package, Siren, Sparkles, Wrench } from 'lucide-react';
+import { Check, FileText, Hammer, MapPin, Package, Siren, Sparkles, Wrench } from 'lucide-react';
 import { SERVICE_REQUEST_KINDS, type ServiceRequestKind } from '@ias/shared';
 import { Button, Card, EmptyState, Input, RadioCards, Select, Skeleton, Textarea, addressToString, buttonClasses, cn, useT } from '@ias/ui';
 import { useProperties } from '../../api/portal';
 import { useCreateRequest } from '../../api/visits';
 import { EmergencyPanel } from '../../components/Emergency';
+import { DrawnCheck } from '../../components/motion/DrawnCheck';
+import { FadeUp } from '../../components/motion/Reveal';
 import { Page } from '../../components/Page';
+import { haptic } from '../../lib/haptics';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { ApiError } from '../../lib/api';
 import { useAppT, type AppKey } from '../../i18n';
@@ -76,6 +78,7 @@ export function RequestVisitScreen() {
         preferredTimes: preferredTimes.slice(0, 500) || undefined,
       });
       setSent(true);
+      haptic('success');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       // Native app: a good moment to offer notifications ("we'll tell you when it's scheduled").
       void askAfterVisitRequest();
@@ -90,15 +93,8 @@ export function RequestVisitScreen() {
   if (sent) {
     return (
       <Page title={t('request.title')} backTo="/" backLabel={t('nav.home')} width="narrow">
-        <Card variant="glass" padding="lg" className="text-center">
-          <motion.span
-            initial={{ scale: 0.6, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-            className="mx-auto mb-4 grid size-20 place-items-center rounded-full bg-success/15 text-success"
-          >
-            <CircleCheckBig aria-hidden className="size-10" strokeWidth={1.6} />
-          </motion.span>
+        <Card variant="glass" padding="lg" className="surface-lift aura-mint text-center">
+          <DrawnCheck size={84} className="mx-auto mb-4 text-success" />
           {/* A live region around the heading (role="status" on the <h2> itself would hide it from heading navigation). */}
           <div role="status">
             <h2 className="font-display text-title font-normal text-fg">{t('request.sent.title')}</h2>
@@ -120,6 +116,7 @@ export function RequestVisitScreen() {
 
   return (
     <Page title={t('request.title')} subtitle={t('request.subtitle')} backTo="/visits" backLabel={t('nav.visits')} width="narrow">
+      <FadeUp as="div">
       <form className="flex flex-col gap-8" onSubmit={onSubmit} noValidate>
         <RadioCards<ServiceRequestKind>
           legend={t('request.kind')}
@@ -262,6 +259,7 @@ export function RequestVisitScreen() {
           </Button>
         </div>
       </form>
+      </FadeUp>
     </Page>
   );
 }

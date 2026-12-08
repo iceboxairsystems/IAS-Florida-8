@@ -114,6 +114,16 @@ export const common = defineDictionaries({
     'nav.searchLabel': 'Search customers',
     'nav.menu': 'All sections',
     'nav.signedInAs': 'Signed in as {name}',
+
+    'shortcuts.title': 'Keyboard shortcuts',
+    'shortcuts.hint': 'Press ? on any screen to see this list.',
+    'shortcuts.button': 'Keyboard shortcuts',
+    'shortcuts.search': 'Search customers',
+    'shortcuts.newJob': 'New job',
+    'shortcuts.goto': 'Go to',
+    'shortcuts.then': 'then',
+    'shortcuts.close': 'Close a dialog or menu',
+    'shortcuts.help': 'Show this list',
   },
   es: {
     'common.save': 'Guardar',
@@ -227,5 +237,15 @@ export const common = defineDictionaries({
     'nav.searchLabel': 'Buscar clientes',
     'nav.menu': 'Todas las secciones',
     'nav.signedInAs': 'Sesión de {name}',
+
+    'shortcuts.title': 'Atajos de teclado',
+    'shortcuts.hint': 'Pulsa ? en cualquier pantalla para ver esta lista.',
+    'shortcuts.button': 'Atajos de teclado',
+    'shortcuts.search': 'Buscar clientes',
+    'shortcuts.newJob': 'Nuevo trabajo',
+    'shortcuts.goto': 'Ir a',
+    'shortcuts.then': 'luego',
+    'shortcuts.close': 'Cerrar un diálogo o menú',
+    'shortcuts.help': 'Mostrar esta lista',
   },
 });

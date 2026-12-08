@@ -1,6 +1,8 @@
 /**
- * API contract: price book (about 288 items). Costs are owner-only: the API
- * leaves `unitCostCents` out of every response unless the caller is the owner.
+ * API contract: price book (420 items imported from Housecall Pro plus the
+ * business plans). Costs are owner-only: the API leaves `unitCostCents` out of
+ * every response unless the caller is the owner. Internal notes (supplier
+ * links, part sources) only reach staff who manage the price book.
  */
 import { z } from 'zod';
 import { PRICE_BOOK_CATEGORIES, type PriceBookCategory } from '../enums';
@@ -18,6 +20,8 @@ export const PRICE_BOOK_CSV_COLUMNS = [
   'taxable',
   'member_discount_eligible',
   'active',
+  'subcategory',
+  'part_number',
 ] as const;
 export type PriceBookCsvColumn = (typeof PRICE_BOOK_CSV_COLUMNS)[number];
 
@@ -54,6 +58,7 @@ export const createPriceBookItemSchema = z.object({
   description: optionalText(2000),
   descriptionEs: optionalText(2000),
   category: z.enum(PRICE_BOOK_CATEGORIES),
+  subcategory: optionalText(80),
   unit: z.string().trim().min(1).max(20).default('each'),
   unitPriceCents: centsSchema,
   /** Owner-only. */
@@ -62,6 +67,9 @@ export const createPriceBookItemSchema = z.object({
   memberDiscountEligible: z.boolean().default(true),
   active: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(100_000).default(0),
+  partNumber: optionalText(80),
+  /** Supplier links and part sources; never shown to customers. */
+  internalNotes: optionalText(2000),
 });
 export type CreatePriceBookItemInput = z.input<typeof createPriceBookItemSchema>;
 
@@ -73,6 +81,7 @@ export const updatePriceBookItemSchema = z
     description: optionalText(2000),
     descriptionEs: optionalText(2000),
     category: z.enum(PRICE_BOOK_CATEGORIES),
+    subcategory: optionalText(80),
     unit: z.string().trim().min(1).max(20),
     unitPriceCents: centsSchema,
     unitCostCents: centsSchema.nullable(),
@@ -80,6 +89,8 @@ export const updatePriceBookItemSchema = z
     memberDiscountEligible: z.boolean(),
     active: z.boolean(),
     sortOrder: z.number().int().min(0).max(100_000),
+    partNumber: optionalText(80),
+    internalNotes: optionalText(2000),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
@@ -114,6 +125,8 @@ export interface PriceBookItemDto {
   description: string | null;
   descriptionEs: string | null;
   category: PriceBookCategory;
+  /** Finer grouping inside the category ("Dual run capacitor", "Coils"); null when none. */
+  subcategory: string | null;
   unit: string;
   unitPriceCents: number;
   /** Present only for the owner. */
@@ -122,6 +135,10 @@ export interface PriceBookItemDto {
   memberDiscountEligible: boolean;
   active: boolean;
   sortOrder: number;
+  /** Manufacturer / supplier part number (materials). */
+  partNumber: string | null;
+  /** Present only for staff who manage the price book (owner). Never in customer responses. */
+  internalNotes?: string | null;
   createdAt: string;
   updatedAt: string;
 }

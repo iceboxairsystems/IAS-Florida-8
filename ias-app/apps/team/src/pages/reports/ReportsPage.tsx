@@ -19,12 +19,15 @@ import { REPORT_EXPORT_DATASETS, type ReportExportDataset, type ReportSummaryDto
 import { BarList, Donut, type ChartTone } from '../../components/Charts';
 import { api } from '../../lib/api';
 import { downloadApiFile } from '../../lib/files';
+import { AnimatedNumber, Stagger, StaggerItem } from '../../lib/motion';
 import { presetRange } from '../../lib/ranges';
 import { todayLocal } from '../../lib/time';
 import { usePageTitle } from '../../lib/title';
 import { useAppT, usePlural } from '../../i18n';
 
 const METHOD_TONE: Record<string, ChartTone> = { card: 'primary', us_bank_account: 'info', cash: 'success', check: 'violet', other: 'neutral' };
+/** Equal-height KPI tiles that keep their size while loading (no layout shift). */
+const KPI = 'h-full min-h-[9.5rem]';
 
 export function ReportsPage() {
   const t = useAppT();
@@ -45,6 +48,7 @@ export function ReportsPage() {
     enabled: range.from <= range.to,
   });
   const d = summary.data;
+  const money = (v: number) => f.money(Math.round(v));
 
   const exportCsv = async (dataset: ReportExportDataset) => {
     setExporting(dataset);
@@ -101,21 +105,34 @@ export function ReportsPage() {
         <ErrorState onRetry={() => void summary.refetch()} />
       ) : (
         <div className={summary.isFetching && d ? 'opacity-80 transition-opacity' : ''}>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6 lg:gap-4">
-            <StatCard label={t('reports.invoiced')} value={f.money(d?.invoiced.totalCents ?? 0)} icon={Receipt} iconTone="ice" hint={d ? p('invoices.count', d.invoiced.count) : undefined} loading={!d} />
-            <StatCard label={t('reports.collected')} value={f.money(d?.collected.totalCents ?? 0)} icon={CircleDollarSign} iconTone="mint" hint={d ? p('reports.payments', d.collected.count) : undefined} loading={!d} />
-            <StatCard label={t('reports.outstanding')} value={f.money(d?.outstanding.balanceCents ?? 0)} icon={Hourglass} iconTone="sunset" hint={d ? p('invoices.count', d.outstanding.count) : undefined} loading={!d} />
-            <StatCard label={t('reports.jobsDone')} value={d?.jobs.completed ?? 0} icon={Wrench} iconTone="indigo" loading={!d} />
-            <StatCard
-              label={t('reports.conversion')}
-              value={f.percent((d?.estimates.conversionRateBps ?? 0) / 10000)}
-              icon={FileCheck2}
-              iconTone="violet"
-              hint={d ? t('reports.conversionHint', { approved: d.estimates.approved, sent: d.estimates.sent }) : undefined}
-              loading={!d}
-            />
-            <StatCard label={t('reports.mrr')} value={f.money(d?.memberships.mrrCents ?? 0)} icon={Snowflake} iconTone="gold" hint={d ? p('reports.activeMembers', d.memberships.active) : undefined} loading={!d} />
-          </div>
+          <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4 2xl:grid-cols-6">
+            <StaggerItem className="min-w-0">
+              <StatCard label={t('reports.invoiced')} value={<AnimatedNumber value={d?.invoiced.totalCents ?? 0} format={money} />} icon={Receipt} iconTone="ice" hint={d ? p('invoices.count', d.invoiced.count) : undefined} loading={!d} className={KPI} />
+            </StaggerItem>
+            <StaggerItem className="min-w-0">
+              <StatCard label={t('reports.collected')} value={<AnimatedNumber value={d?.collected.totalCents ?? 0} format={money} />} icon={CircleDollarSign} iconTone="mint" hint={d ? p('reports.payments', d.collected.count) : undefined} loading={!d} className={KPI} />
+            </StaggerItem>
+            <StaggerItem className="min-w-0">
+              <StatCard label={t('reports.outstanding')} value={<AnimatedNumber value={d?.outstanding.balanceCents ?? 0} format={money} />} icon={Hourglass} iconTone="sunset" hint={d ? p('invoices.count', d.outstanding.count) : undefined} loading={!d} className={KPI} />
+            </StaggerItem>
+            <StaggerItem className="min-w-0">
+              <StatCard label={t('reports.jobsDone')} value={<AnimatedNumber value={d?.jobs.completed ?? 0} />} icon={Wrench} iconTone="indigo" hint={t('reports.jobsDoneHint')} loading={!d} className={KPI} />
+            </StaggerItem>
+            <StaggerItem className="min-w-0">
+              <StatCard
+                label={t('reports.conversion')}
+                value={<AnimatedNumber value={(d?.estimates.conversionRateBps ?? 0) / 100} format={(v) => f.percent(Math.round(v) / 100)} />}
+                icon={FileCheck2}
+                iconTone="violet"
+                hint={d ? t('reports.conversionHint', { approved: d.estimates.approved, sent: d.estimates.sent }) : undefined}
+                loading={!d}
+                className={KPI}
+              />
+            </StaggerItem>
+            <StaggerItem className="min-w-0">
+              <StatCard label={t('reports.mrr')} value={<AnimatedNumber value={d?.memberships.mrrCents ?? 0} format={money} />} icon={Snowflake} iconTone="gold" hint={d ? p('reports.activeMembers', d.memberships.active) : undefined} loading={!d} className={KPI} />
+            </StaggerItem>
+          </Stagger>
 
           {!d ? (
             <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">

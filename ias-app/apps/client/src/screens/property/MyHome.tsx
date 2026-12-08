@@ -1,14 +1,17 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Building2, House, MapPin, Plus, Wrench } from 'lucide-react';
+import { Building2, ChevronRight, House, MapPin, Plus, Wrench } from 'lucide-react';
 import type { PortalPropertyDto, Refrigerant } from '@ias/shared';
-import { Badge, EmptyState, EquipmentCard, addressToString, buttonClasses } from '@ias/ui';
+import { Badge, EmptyState, EquipmentCard, addressToString, buttonClasses, cn } from '@ias/ui';
 import { usePortalMe, useProperties } from '../../api/portal';
 import { IconTile } from '../../components/IconTile';
+import { Rise, Stagger } from '../../components/motion/Reveal';
 import { Page } from '../../components/Page';
 import { CardSkeletons, LoadError } from '../../components/QueryState';
+import { UnitGlyph } from '../../components/UnitGlyph';
 import { useAppT } from '../../i18n';
 import { BuildingModel } from '../../model3d/BuildingModel';
+import type { Model3dConditionKey } from '../../model3d/model3d';
 
 export function MyHomeScreen() {
   const t = useAppT();
@@ -57,11 +60,11 @@ export function MyHomeScreen() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-10">
+        <Stagger stagger={0.1} className="flex flex-col gap-10">
           {properties.data.map((property) => (
             <PropertySection key={property.id} property={property} commercial={commercial} />
           ))}
-        </div>
+        </Stagger>
       )}
     </Page>
   );
@@ -73,10 +76,11 @@ function PropertySection({ property, commercial }: { property: PortalPropertyDto
   const active = property.equipment.filter((e) => e.status === 'active');
   const retired = property.equipment.filter((e) => e.status !== 'active');
   const headingId = `property-${property.id}`;
+  const conditions = new Map<string, Model3dConditionKey>(property.model3d.units.map((u) => [u.id, u.condition]));
 
   return (
-    <section aria-labelledby={headingId} data-property={property.id} className="flex scroll-mt-20 flex-col gap-4">
-      <header className="flex items-center gap-3.5 rounded-xl border border-border bg-surface-1/70 p-4 shadow-card backdrop-blur">
+    <Rise as="section" aria-labelledby={headingId} data-property={property.id} className="flex scroll-mt-20 flex-col gap-4">
+      <header className="glass gradient-border surface-lift flex items-center gap-3.5 rounded-xl p-4">
         <IconTile tone="mint">{commercial ? <Building2 aria-hidden /> : <House aria-hidden />}</IconTile>
         <div className="min-w-0 flex-1">
           <h2 id={headingId} className="truncate font-display text-heading font-normal text-fg">
@@ -99,23 +103,25 @@ function PropertySection({ property, commercial }: { property: PortalPropertyDto
           <EmptyState size="sm" icon={Wrench} title={t('myHome.noEquipment.title')} description={t('myHome.noEquipment.body')} />
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <Stagger stagger={0.07} delay={0.1} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {active.map((unit) => (
-            <EquipmentCard
-              key={unit.id}
-              type={unit.type}
-              name={unit.name ?? undefined}
-              brand={unit.brand}
-              model={unit.model}
-              tonnage={unit.tonnage}
-              refrigerant={unit.refrigerant as Refrigerant | null}
-              filterSize={unit.filterSize}
-              installedOn={unit.installDate}
-              location={unit.location}
-              onClick={() => navigate(`/equipment/${unit.id}`)}
-            />
+            <Rise key={unit.id} className="flex min-w-0 [&>article]:w-full [&_button]:press-tilt">
+              <EquipmentCard
+                type={unit.type}
+                name={unit.name ?? undefined}
+                brand={unit.brand}
+                model={unit.model}
+                tonnage={unit.tonnage}
+                refrigerant={unit.refrigerant as Refrigerant | null}
+                filterSize={unit.filterSize}
+                installedOn={unit.installDate}
+                location={unit.location}
+                onClick={() => navigate(`/equipment/${unit.id}`)}
+                actions={<UnitCondition type={unit.type} condition={conditions.get(unit.id) ?? ''} />}
+              />
+            </Rise>
           ))}
-        </div>
+        </Stagger>
       )}
 
       {retired.length ? (
@@ -139,6 +145,26 @@ function PropertySection({ property, commercial }: { property: PortalPropertyDto
           </div>
         </details>
       ) : null}
-    </section>
+    </Rise>
+  );
+}
+
+const CONDITION_TONE: Record<Model3dConditionKey, string> = {
+  good: 'text-success',
+  watch: 'text-warning',
+  repair: 'text-danger',
+  '': 'text-muted',
+};
+
+/** Footer strip of an equipment card: the unit's isometric glyph and its condition, colored like the 3D model. */
+function UnitCondition({ type, condition }: { type: PortalPropertyDto['equipment'][number]['type']; condition: Model3dConditionKey }) {
+  const t = useAppT();
+  const label = t(`model3d.condition.${condition || 'none'}`);
+  return (
+    <span className="flex w-full items-center gap-2.5">
+      <UnitGlyph type={type} condition={condition} size={26} />
+      <span className={cn('flex-1 text-sm font-semibold', CONDITION_TONE[condition])}>{label}</span>
+      <ChevronRight aria-hidden className="size-4 text-subtle" />
+    </span>
   );
 }

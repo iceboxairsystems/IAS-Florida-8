@@ -42,7 +42,7 @@ Preguntas abiertas para IAS Florida. Cada punto dice qué decidimos mientras tan
 
 ## Diseño
 
-17. **Logotipo oficial:** el del banner no coincide con el de la web, la camioneta y los uniformes. La app usa un logotipo provisional fácil de cambiar.
+17. ~~**Logotipo oficial:** el del banner no coincide con el de la web, la camioneta y los uniformes. La app usa un logotipo provisional fácil de cambiar.~~ **Resuelto (8 dic 2026):** el dueño entregó el logotipo oficial (`docs/brand/logo-official.jpg`: asterisco cian de ocho brazos, barra naranja, "IAS / FLORIDA LLC"). Ya está en vector en las dos apps, los PDF, los correos, las etiquetas QR y los iconos de las apps. Archivos para la web, los uniformes y la imprenta en `docs/brand/` (SVG y PNG de 2000 px); reglas de uso en `docs/DESIGN.md` § Logo.
 
 ## Cuentas que necesita el dueño (para publicar)
 

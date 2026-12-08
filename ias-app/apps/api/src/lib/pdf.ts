@@ -10,6 +10,7 @@
  */
 import type { FastifyReply } from 'fastify';
 import PDFDocument from 'pdfkit';
+import { LOGO_GEOMETRY } from './brand-geometry';
 import {
   APPLIED_RULE_LABELS,
   AUTOMATIC_LINE_LABELS,
@@ -303,6 +304,26 @@ const RULE_GRAY = '#555555';
 const SHADE = '#E6E6E6';
 const PAGE_MARGIN = 50;
 const FOOTER_SPACE = 36;
+/** Height of the logo in the header, in points (the lockup is ≈ 3.44 × as wide). */
+const LOGO_HEIGHT = 30;
+
+/**
+ * Draws the official IAS Florida logo (mark, bar, "IAS / FLORIDA LLC") in one
+ * color with vector paths, `height` points tall, top-left corner at (x, y).
+ * The geometry is generated from the brand module (scripts/brand-assets.mjs).
+ */
+export function drawLogo(doc: PDFKit.PDFDocument, x: number, y: number, height: number, color = BLACK): number {
+  const g = LOGO_GEOMETRY;
+  const scale = height / g.lockup.height;
+  doc.save().translate(x, y).scale(scale);
+  doc.path(g.mark.path).fill(color);
+  doc.rect(g.bar.x, g.bar.y, g.bar.width, g.bar.height).fill(color);
+  doc.path(g.ias.path).lineWidth(g.ias.strokeWidth).lineJoin('round').fillAndStroke(color, color);
+  doc.path(g.florida.path).lineWidth(g.florida.strokeWidth).lineJoin('round').fillAndStroke(color, color);
+  doc.restore();
+  doc.fillColor(BLACK).strokeColor(BLACK).lineWidth(1);
+  return g.lockup.width * scale;
+}
 
 /** Small layout helper around pdfkit that tracks the cursor and breaks pages. */
 class Writer {
@@ -396,12 +417,13 @@ class Writer {
     this.y += gapAfter;
   }
 
-  /** Company block on the left, document title and key facts on the right. */
+  /** Logo and company block on the left, document title and key facts on the right. */
   header(title: string, facts: [string, string][], stamp: string | null): void {
     const top = PAGE_MARGIN;
     const doc = this.doc;
-    doc.font('Helvetica-Bold').fontSize(16).text(COMPANY.name, this.left, top, { width: 260 });
+    drawLogo(doc, this.left, top, LOGO_HEIGHT);
     doc.font('Helvetica').fontSize(9);
+    doc.text(COMPANY.name, this.left, top + LOGO_HEIGHT + 9, { width: 260 });
     for (const line of COMPANY.addressLines) doc.text(line, { width: 260 });
     doc.text(`${COMPANY.phone} · ${COMPANY.email}`, { width: 260 });
     doc.text(COMPANY.web, { width: 260 });

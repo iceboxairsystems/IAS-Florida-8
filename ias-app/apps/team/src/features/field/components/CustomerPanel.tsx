@@ -20,7 +20,7 @@ export function CustomerPanel({ job, className }: { job: JobDetailDto; className
   const memberActive =
     membership && (membership.status === 'active' || membership.status === 'past_due');
   const tile =
-    'flex h-[4.25rem] flex-col items-center justify-center gap-1 rounded-lg border border-border-strong/60 bg-surface-1 px-1 text-[0.8125rem] font-bold text-fg transition-colors hover:border-primary/60 active:scale-[0.97] [&_svg]:size-5.5';
+    'press-tilt flex h-[4.25rem] flex-col items-center justify-center gap-1 rounded-lg border border-border-strong/60 bg-surface-1 px-1 text-[0.8125rem] font-bold text-fg transition-colors hover:border-primary/60 [&_svg]:size-5.5';
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>

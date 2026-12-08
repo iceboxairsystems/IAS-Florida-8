@@ -14,6 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
+    "db:provision": "tsx --env-file-if-exists=.env src/db/provision.ts",
     "create-owner": "tsx --env-file-if-exists=.env src/scripts/create-owner.ts",
     "backup": "tsx --env-file-if-exists=.env src/scripts/backup.ts",
     "restore": "tsx --env-file-if-exists=.env src/scripts/restore.ts",

@@ -8,6 +8,7 @@
 #   worker only  docker run --env-file .env ias-api node apps/api/dist/worker.js
 #   both         docker run --env-file .env -p 4000:4000 ias-api infra/start.sh
 #   migrations   docker run --env-file .env ias-api node apps/api/dist/db/migrate.js
+#   provision    docker run --env-file .env ias-api node apps/api/dist/db/provision.js --via pg --owner "Name <email>"
 #
 # The image includes pg_dump/pg_restore 17 (PostgreSQL's official apt repo) for
 # the daily backups; version 17 can dump a 16 or 17 server.

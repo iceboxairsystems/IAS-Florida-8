@@ -1,12 +1,13 @@
 import { Link, useParams } from 'react-router';
 import { CalendarPlus, Clock, MapPin, Phone, Radio, UserRound } from 'lucide-react';
 import type { PortalVisitDetailDto } from '@ias/shared';
-import { AddressLink, Avatar, Badge, Card, Skeleton, StatusPill, Timeline, buttonClasses, useFormatters, useT, type TimelineItem } from '@ias/ui';
+import { AddressLink, Avatar, Badge, Card, Skeleton, StatusPill, Timeline, buttonClasses, cn, useFormatters, useT, type TimelineItem } from '@ias/ui';
 import { useVisit } from '../../api/visits';
 import { FindingCard } from '../../components/Findings';
 import { Page, Section } from '../../components/Page';
 import { PhotoGrid } from '../../components/Photos';
 import { LoadError } from '../../components/QueryState';
+import { FadeUp, Rise, Stagger } from '../../components/motion/Reveal';
 import { VisitProgress, technicianLine } from '../../components/VisitCard';
 import { COMPANY, telHref } from '../../lib/config';
 import { isLiveStatus, requestKindForJob } from '../../lib/visits';
@@ -64,10 +65,11 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
       width="wide"
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-8">
+        <Stagger stagger={0.08} className="flex min-w-0 flex-col gap-8">
           {!finished ? (
-            <Card variant="glass" padding="lg" className="overflow-hidden">
-              {live ? <span aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-accent/14 blur-3xl" /> : null}
+            <Rise className={live ? 'aura-sunset' : 'aura-ice'}>
+            <Card variant="glass" padding="lg" className={cn('surface-lift overflow-hidden', live && 'shadow-[0_0_0_1px_rgb(251_146_60/0.3),0_24px_60px_-28px_rgb(251_146_60/0.5)]')}>
+              {live ? <span aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-highlight/14 blur-3xl" /> : null}
               <div className="relative flex flex-col gap-5">
                 {live ? (
                   <div className="flex items-center justify-between gap-3">
@@ -80,7 +82,7 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
                 <div className="flex items-center gap-3.5">
                   <Avatar name={visit.technicians[0]?.firstName ?? '?'} size="lg" status={live ? 'online' : undefined} decorative />
                   <div className="min-w-0 flex-1">
-                    <p className={live ? 'font-display text-[1.375rem] leading-tight text-accent' : 'font-display text-[1.375rem] leading-tight text-fg'}>
+                    <p className={live ? 'font-display text-[1.375rem] leading-tight text-highlight' : 'font-display text-[1.375rem] leading-tight text-fg'}>
                       {technicianLine(visit, t)}
                     </p>
                     <p className="mt-0.5 text-sm text-muted">
@@ -91,17 +93,21 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
                 <VisitProgress status={visit.status} />
               </div>
             </Card>
+            </Rise>
           ) : null}
 
           {visit.workSummary ? (
+            <Rise>
             <Section title={t('visit.workSummary')} id="summary">
-              <Card>
+              <Card className="surface-lift">
                 <p className="text-[0.9375rem] leading-relaxed whitespace-pre-line text-fg">{visit.workSummary}</p>
               </Card>
             </Section>
+            </Rise>
           ) : null}
 
           {visit.status === 'completed' ? (
+            <Rise>
             <Section title={t('visit.findings')} id="findings">
               {visit.findings.length ? (
                 <div className="flex flex-col gap-4">
@@ -120,27 +126,32 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
                 <p className="text-sm text-muted">{t('visit.findings.empty')}</p>
               )}
             </Section>
+            </Rise>
           ) : null}
 
           {photos.length ? (
+            <Rise>
             <Section title={t('visit.photos')} description={photos.length === 1 ? t('visit.photoOne') : t('visit.photosCount', { count: photos.length })} id="photos">
               <PhotoGrid photos={photos} />
             </Section>
+            </Rise>
           ) : null}
 
+          <Rise>
           <Section title={t('visit.timeline')} id="timeline">
             {timeline.length ? (
-              <Card>
+              <Card className="surface-lift">
                 <Timeline items={timeline} />
               </Card>
             ) : (
               <p className="text-sm text-muted">{t('visit.timeline.empty')}</p>
             )}
           </Section>
-        </div>
+          </Rise>
+        </Stagger>
 
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
-          <Card>
+        <FadeUp as="div" delay={0.15} className="flex flex-col gap-4 lg:sticky lg:top-24">
+          <Card className="surface-lift">
             <dl className="flex flex-col gap-4">
               <div className="flex gap-3">
                 <Clock aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
@@ -193,7 +204,7 @@ function VisitDetail({ visit }: { visit: PortalVisitDetailDto }) {
               {t('visit.bookAgain')}
             </Link>
           ) : null}
-        </aside>
+        </FadeUp>
       </div>
     </Page>
   );

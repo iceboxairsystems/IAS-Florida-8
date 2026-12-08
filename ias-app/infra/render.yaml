@@ -2,12 +2,15 @@
 # Copy to the repository root as render.yaml (Render reads it from there) or
 # create the services by hand with the same settings. See docs/OPERATIONS.md.
 #
-# Two small services from one Docker image, in Virginia (closest to Miami;
-# put the database in the same region, e.g. Neon us-east-1):
+# Two small services from one Docker image, in Virginia (closest to Miami; the
+# database and the files are the owner's Supabase project in us-east-1, see
+# docs/SUPABASE.md and docs/OPERATIONS.md section 3):
 #   ias-api     web service, health check /api/v1/health, migrations before each deploy
 #   ias-worker  background worker: messages, reminders, autopay, backups
 # Cheaper variant (one service, ~$7/month less): delete ias-worker and set
 # dockerCommand of ias-api to `infra/start.sh` (runs API + worker together).
+# Before the first deploy, provision the database once (idempotent):
+#   npm run db:provision -w @ias/api -- --via supabase --project nuxgncnfmuabxlgfsvvy --owner "Name <email>"
 services:
   - type: web
     name: ias-api
@@ -64,17 +67,25 @@ envVarGroups:
       - key: EMAIL_FROM
         value: IAS Florida <no-reply@iasflorida.com>
       - key: STORAGE_DRIVER
-        value: s3
-      - key: S3_REGION
-        value: auto
+        value: supabase
+      - key: SUPABASE_URL
+        value: https://nuxgncnfmuabxlgfsvvy.supabase.co
+      - key: SUPABASE_FILES_BUCKET
+        value: ias-files
+      - key: SUPABASE_BACKUPS_BUCKET
+        value: ias-backups
       - key: BACKUP_RETENTION_DAYS
         value: "35"
       - key: PUSH_PROVIDER
         value: "off"
   # Values entered in the Render dashboard (sync: false = never stored in git).
+  #   DATABASE_URL               postgresql://postgres.nuxgncnfmuabxlgfsvvy:<DB PASSWORD>@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require
+  #                              (session pooler, port 5432; see docs/OPERATIONS.md section 3)
+  #   SUPABASE_SERVICE_ROLE_KEY  Supabase dashboard -> Project Settings -> API -> service_role (server only)
   - name: ias-secrets
     envVars:
       - { key: DATABASE_URL, sync: false }
+      - { key: SUPABASE_SERVICE_ROLE_KEY, sync: false }
       - { key: APP_ENCRYPTION_KEY, sync: false }
       - { key: APP_HMAC_KEY, sync: false }
       - { key: STRIPE_SECRET_KEY, sync: false }
@@ -85,12 +96,13 @@ envVarGroups:
       - { key: TWILIO_AUTH_TOKEN, sync: false }
       - { key: TWILIO_MESSAGING_SERVICE_SID, sync: false }
       - { key: SMTP_URL, sync: false }
-      - { key: S3_ENDPOINT, sync: false }
-      - { key: S3_BUCKET, sync: false }
-      - { key: S3_ACCESS_KEY_ID, sync: false }
-      - { key: S3_SECRET_ACCESS_KEY, sync: false }
-      - { key: BACKUP_S3_BUCKET, sync: false }
-      - { key: BACKUP_S3_ACCESS_KEY_ID, sync: false }
-      - { key: BACKUP_S3_SECRET_ACCESS_KEY, sync: false }
+      # Alternative to Supabase Storage (STORAGE_DRIVER=s3 + S3_REGION=auto in ias-config): Cloudflare R2
+      # - { key: S3_ENDPOINT, sync: false }
+      # - { key: S3_BUCKET, sync: false }
+      # - { key: S3_ACCESS_KEY_ID, sync: false }
+      # - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      # - { key: BACKUP_S3_BUCKET, sync: false }
+      # - { key: BACKUP_S3_ACCESS_KEY_ID, sync: false }
+      # - { key: BACKUP_S3_SECRET_ACCESS_KEY, sync: false }
       - { key: BACKUP_ENCRYPTION_KEY, sync: false }
       - { key: BACKUP_HEARTBEAT_URL, sync: false }

@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#050b14"/>
-  <g stroke="#7dd3fc" stroke-width="4" stroke-linecap="round">
-    <line x1="32" y1="12" x2="32" y2="52"/>
-    <line x1="12" y1="32" x2="52" y2="32"/>
-    <line x1="18" y1="18" x2="46" y2="46"/>
-    <line x1="18" y1="46" x2="46" y2="18"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="0" y="0" width="64" height="64" rx="14.08" fill="#050b14"/><svg x="9.6" y="9.6" width="44.8" height="44.8" viewBox="0 0 100 100"><defs><linearGradient id="ias-mark" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="#68ddff"/><stop offset="1" stop-color="#04c7ff"/></linearGradient></defs><path d="M0 45L100 45L100 55L0 55ZM18.18 11.11L88.89 81.82L81.82 88.89L11.11 18.18ZM55 0L55 100L45 100L45 0ZM88.89 18.18L18.18 88.89L11.11 81.82L81.82 11.11Z" fill="url(#ias-mark)"/></svg></svg>

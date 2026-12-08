@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { motion } from 'motion/react';
-import { CircleCheckBig, CircleX, Hourglass } from 'lucide-react';
+import { CircleX, Hourglass } from 'lucide-react';
 import { Card, Spinner, buttonClasses, useFormatters } from '@ias/ui';
 import { useInvoice, useRefreshBilling } from '../../api/billing';
+import { DrawnCheck } from '../../components/motion/DrawnCheck';
 import { Page } from '../../components/Page';
+import { haptic } from '../../lib/haptics';
+import { SPRING } from '../../lib/motion';
 import { useAppT } from '../../i18n';
 
 /**
@@ -26,9 +29,13 @@ export function PaymentResultScreen() {
   useEffect(() => {
     refresh(id);
   }, [id, refresh]);
+  useEffect(() => {
+    if (outcome === 'success') haptic('success');
+    else if (outcome === 'failed') haptic('warning');
+  }, [outcome]);
 
   const look = {
-    success: { icon: CircleCheckBig, ring: 'bg-success/12 text-success border-success/35', title: t('result.success.title'), body: t('result.success.body', { amount: f.money(amount) }) },
+    success: { icon: null, ring: '', title: t('result.success.title'), body: t('result.success.body', { amount: f.money(amount) }) },
     processing: { icon: Hourglass, ring: 'bg-primary/12 text-primary border-primary/35', title: t('result.processing.title'), body: t('result.processing.body') },
     failed: { icon: CircleX, ring: 'bg-danger/12 text-danger border-danger/35', title: t('result.failed.title'), body: t('result.failed.body') },
   }[outcome];
@@ -36,15 +43,19 @@ export function PaymentResultScreen() {
 
   return (
     <Page title={t('pay.title')} eyebrow={invoice.data?.numberLabel} width="narrow">
-      <Card variant="glass" padding="lg" className="text-center">
-        <motion.span
-          initial={{ scale: 0.6, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-          className={`mx-auto grid size-24 place-items-center rounded-full border ${look.ring}`}
-        >
-          <Icon aria-hidden className="size-11" strokeWidth={1.5} />
-        </motion.span>
+      <Card variant="glass" padding="lg" className={outcome === 'success' ? 'surface-lift aura-mint text-center' : 'surface-lift text-center'}>
+        {Icon ? (
+          <motion.span
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={SPRING.stamp}
+            className={`mx-auto grid size-24 place-items-center rounded-full border ${look.ring}`}
+          >
+            <Icon aria-hidden className="size-11" strokeWidth={1.5} />
+          </motion.span>
+        ) : (
+          <DrawnCheck size={96} className="mx-auto text-success" />
+        )}
         <h2 role="status" className="mt-5 font-display text-title font-normal text-fg">
           {look.title}
         </h2>

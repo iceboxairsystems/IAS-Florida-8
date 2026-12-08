@@ -55,7 +55,7 @@ async function main(): Promise<void> {
   const store = createBackupStore(config);
 
   if (values.list) {
-    if (!store) throw new Error('BACKUP_S3_BUCKET is not set');
+    if (!store) throw new Error('No backup destination: set BACKUP_S3_BUCKET (S3/R2) or STORAGE_DRIVER=supabase');
     const files = (await store.list(BACKUP_PREFIX)).sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
     for (const f of files) console.log(`${f.lastModified.toISOString()}  ${String(f.size).padStart(12)}  ${f.key}`);
     console.log(`${files.length} backup(s) in ${store.description}`);
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
   try {
     let encrypted = values.file ? path.resolve(values.file) : path.join(work, `${randomUUID()}.dump.enc`);
     if (values.key) {
-      if (!store) throw new Error('BACKUP_S3_BUCKET is not set');
+      if (!store) throw new Error('No backup destination: set BACKUP_S3_BUCKET (S3/R2) or STORAGE_DRIVER=supabase');
       console.log(`Downloading ${values.key} from ${store.description}...`);
       const { sha256 } = await store.download(values.key, encrypted);
       const actual = await sha256File(encrypted);

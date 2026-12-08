@@ -7,14 +7,15 @@
  *     →  ping BACKUP_HEARTBEAT_URL (monitoring)
  *
  * The database password never appears on the pg_dump command line (it goes in
- * PGPASSWORD). Without a bucket, development machines keep backups in
- * .local/backups; production refuses to run without one. Restore: see
- * src/scripts/restore.ts and docs/OPERATIONS.md.
+ * PGPASSWORD). Destinations: BACKUP_S3_BUCKET (S3/R2), or the Supabase bucket
+ * SUPABASE_BACKUPS_BUCKET when STORAGE_DRIVER=supabase. Without either,
+ * development machines keep backups in .local/backups; production refuses to
+ * run. Restore: see src/scripts/restore.ts and docs/OPERATIONS.md.
  */
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { copyFile, mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Transform } from 'node:stream';
@@ -25,6 +26,7 @@ import { desc, eq } from 'drizzle-orm';
 import type { AppConfig } from '../config';
 import type { DbOrTx } from '../db/client';
 import { backupRuns } from '../db/schema';
+import { createSupabaseStorageClient, SupabaseStorageError, type FetchLike, type SupabaseStorageClient } from '../lib/storage';
 import type { Logger } from '../modules/notifications/providers';
 import { createDecryptStream, createEncryptStream } from './backup-crypto';
 
@@ -100,6 +102,54 @@ export function createS3BackupStore(options: {
   };
 }
 
+/** Checksum and size recorded next to each backup (Supabase objects have no custom metadata we rely on). */
+const SIDECAR_SUFFIX = '.sha256';
+
+/**
+ * Supabase Storage (private bucket, service_role key). The file is read into
+ * memory for the upload (a dump of this database is a few megabytes; Supabase's
+ * per-file limit is 50 MB on the free plan, 5 GB on Pro).
+ */
+export function createSupabaseBackupStore(options: {
+  url: string;
+  serviceRoleKey: string;
+  bucket: string;
+  fetch?: FetchLike;
+  client?: SupabaseStorageClient;
+}): BackupStore {
+  const client =
+    options.client ??
+    createSupabaseStorageClient({ url: options.url, serviceRoleKey: options.serviceRoleKey, ...(options.fetch ? { fetch: options.fetch } : {}) });
+  const bucket = options.bucket;
+  return {
+    description: `supabase://${bucket}`,
+    async put(key, filePath, info) {
+      await client.upload(bucket, key, await readFile(filePath), 'application/octet-stream');
+      const sidecar = JSON.stringify({ sha256: info.sha256, size: info.size, format: 'IASBKP01' });
+      await client.upload(bucket, `${key}${SIDECAR_SUFFIX}`, Buffer.from(sidecar), 'application/json');
+    },
+    async list(prefix) {
+      return (await client.list(bucket, prefix))
+        .filter((o) => !o.key.endsWith(SIDECAR_SUFFIX))
+        .map((o) => ({ key: o.key, size: o.size ?? 0, lastModified: o.updatedAt ?? new Date(0) }));
+    },
+    async remove(key) {
+      await client.remove(bucket, key);
+      await client.remove(bucket, `${key}${SIDECAR_SUFFIX}`);
+    },
+    async download(key, filePath) {
+      await writeFile(filePath, await client.download(bucket, key), { mode: 0o600 });
+      try {
+        const meta = JSON.parse((await client.download(bucket, `${key}${SIDECAR_SUFFIX}`)).toString('utf8')) as { sha256?: unknown };
+        return { sha256: typeof meta.sha256 === 'string' ? meta.sha256 : null };
+      } catch (err) {
+        if (err instanceof SupabaseStorageError && err.status === 404) return { sha256: null };
+        throw err;
+      }
+    },
+  };
+}
+
 /** Development only: a folder on this machine. */
 export function createLocalBackupStore(dir: string): BackupStore {
   const root = path.resolve(dir);
@@ -140,28 +190,50 @@ export function createLocalBackupStore(dir: string): BackupStore {
   };
 }
 
+/** Where backups go with this configuration: an explicit S3 bucket wins, then the Supabase bucket, then a local folder (development). */
+export function backupDestination(config: AppConfig): 's3' | 'supabase' | 'local' | null {
+  if (config.BACKUP_S3_BUCKET) return 's3';
+  if (config.STORAGE_DRIVER === 'supabase') return 'supabase';
+  return config.NODE_ENV === 'production' ? null : 'local';
+}
+
 /** The configured store, or null when backups can't run (production without a bucket). */
-export function createBackupStore(config: AppConfig): BackupStore | null {
-  if (config.BACKUP_S3_BUCKET) {
-    const accessKeyId = config.BACKUP_S3_ACCESS_KEY_ID ?? config.S3_ACCESS_KEY_ID;
-    const secretAccessKey = config.BACKUP_S3_SECRET_ACCESS_KEY ?? config.S3_SECRET_ACCESS_KEY;
-    if (!accessKeyId || !secretAccessKey) {
-      throw new Error('Backups need BACKUP_S3_ACCESS_KEY_ID / BACKUP_S3_SECRET_ACCESS_KEY (or the S3_* keys)');
+export function createBackupStore(config: AppConfig, deps: { fetch?: FetchLike } = {}): BackupStore | null {
+  switch (backupDestination(config)) {
+    case 's3': {
+      const accessKeyId = config.BACKUP_S3_ACCESS_KEY_ID ?? config.S3_ACCESS_KEY_ID;
+      const secretAccessKey = config.BACKUP_S3_SECRET_ACCESS_KEY ?? config.S3_SECRET_ACCESS_KEY;
+      if (!accessKeyId || !secretAccessKey) {
+        throw new Error('Backups need BACKUP_S3_ACCESS_KEY_ID / BACKUP_S3_SECRET_ACCESS_KEY (or the S3_* keys)');
+      }
+      return createS3BackupStore({
+        bucket: config.BACKUP_S3_BUCKET!,
+        region: config.S3_REGION,
+        endpoint: config.S3_ENDPOINT,
+        accessKeyId,
+        secretAccessKey,
+      });
     }
-    return createS3BackupStore({
-      bucket: config.BACKUP_S3_BUCKET,
-      region: config.S3_REGION,
-      endpoint: config.S3_ENDPOINT,
-      accessKeyId,
-      secretAccessKey,
-    });
+    case 'supabase': {
+      if (!config.SUPABASE_URL || !config.SUPABASE_SERVICE_ROLE_KEY) {
+        throw new Error('Backups to Supabase need SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
+      }
+      return createSupabaseBackupStore({
+        url: config.SUPABASE_URL,
+        serviceRoleKey: config.SUPABASE_SERVICE_ROLE_KEY,
+        bucket: config.SUPABASE_BACKUPS_BUCKET,
+        ...(deps.fetch ? { fetch: deps.fetch } : {}),
+      });
+    }
+    case 'local':
+      return createLocalBackupStore(path.resolve(config.STORAGE_LOCAL_DIR, '..', 'backups'));
+    case null:
+      return null;
   }
-  if (config.NODE_ENV === 'production') return null;
-  return createLocalBackupStore(path.resolve(config.STORAGE_LOCAL_DIR, '..', 'backups'));
 }
 
 export function isBackupConfigured(config: AppConfig): boolean {
-  return Boolean(config.BACKUP_ENCRYPTION_KEY && (config.BACKUP_S3_BUCKET || config.NODE_ENV !== 'production'));
+  return Boolean(config.BACKUP_ENCRYPTION_KEY && backupDestination(config) !== null);
 }
 
 /** backups/2026/12/01/ias-20261201T080000Z.dump.enc (UTC). */
@@ -276,7 +348,7 @@ export async function runBackup(deps: BackupDeps): Promise<BackupResult> {
   try {
     if (!config.BACKUP_ENCRYPTION_KEY) throw new Error('Backups are not configured: BACKUP_ENCRYPTION_KEY is missing');
     const store = deps.store !== undefined ? deps.store : createBackupStore(config);
-    if (!store) throw new Error('Backups are not configured: BACKUP_S3_BUCKET is missing');
+    if (!store) throw new Error('Backups are not configured: BACKUP_S3_BUCKET is missing (or use STORAGE_DRIVER=supabase)');
 
     const storageKey = backupKey(now);
     const { size, sha256 } = await dumpEncrypted({

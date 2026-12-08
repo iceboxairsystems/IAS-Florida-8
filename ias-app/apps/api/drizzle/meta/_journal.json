@@ -15,6 +15,13 @@
       "when": 1796222909701,
       "tag": "0001_equipment_qr_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796757192382,
+      "tag": "0002_pricebook_housecall",
+      "breakpoints": true
     }
   ]
 }

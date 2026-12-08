@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Building2, CalendarDays, CircleUser, CreditCard, History, House, Phone, Receipt, Snowflake } from 'lucide-react';
 import { AppShell, Avatar, LanguageToggle, ThemeToggle, cn, useFormatters, useIsDesktop, type NavSection } from '@ias/ui';
 import { useHome, usePortalMe } from '../api/portal';
@@ -7,6 +8,8 @@ import { useSession } from '../lib/auth';
 import { COMPANY, telHref } from '../lib/config';
 import { useAppT } from '../i18n';
 import { PushSetup } from '../push/PushSetup';
+import { PageTransition } from './motion/PageTransition';
+import { PullToRefresh } from './PullToRefresh';
 
 /** Which navigation item a path belongs to. Phones only have the four tabs. */
 export function navIdFor(pathname: string, desktop: boolean): string {
@@ -103,7 +106,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
         </Link>
       )}
       actions={
-        <>
+        <span className="ias-hit-area contents">
           <LanguageToggle />
           <span className="hidden lg:contents">
             <ThemeToggle />
@@ -118,7 +121,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
           <span className="contents lg:hidden">
             <CallIconLink label={callLabel} />
           </span>
-        </>
+        </span>
       }
       sidebarFooter={(collapsed) => (
         <Link
@@ -141,12 +144,14 @@ export function ClientShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Layout route: the shell around the active page. */
+/** Layout route: the shell around the active page, with the shared page transition and pull-to-refresh. */
 export function ClientLayoutRoute() {
+  const queryClient = useQueryClient();
   return (
     <ClientShell>
       <PushSetup />
-      <Outlet />
+      <PullToRefresh onRefresh={() => queryClient.invalidateQueries({ queryKey: ['portal'] })} />
+      <PageTransition />
     </ClientShell>
   );
 }

@@ -1,0 +1,1818 @@
+{
+  "note": "Spanish names and descriptions for the price book imported from Housecall Pro, keyed by the Housecall uuid (services.csv, materials.csv). Written by the development team in December 2026 for Miami customers; the business has not reviewed them yet. \"en\" is the English name at the time of writing, for reference only. No prices or costs here.",
+  "reviewedByBusiness": false,
+  "items": {
+    "olit_248dda07632b4eb4897e1aa995b0c0c1": {
+      "en": "Replace Blower Motor",
+      "name": "Cambio de motor del soplador",
+      "description": "Si el motor del soplador ya no tiene arreglo, lo reemplazamos por uno nuevo y lo instalamos correctamente para recuperar el flujo de aire y el rendimiento del sistema. Un equipo más eficiente y una casa más cómoda."
+    },
+    "olit_37b5d1d23f084ff090f5a66e91fce75c": {
+      "en": "Replace Blower Wheel",
+      "name": "Cambio de turbina del soplador",
+      "description": "Retiramos la turbina (rueda) del soplador desgastada, que es la que mueve el aire, e instalamos una nueva para recuperar el flujo de aire y el rendimiento del sistema durante todo el año."
+    },
+    "olit_70a4348f57494746adeafc45b7691176": {
+      "en": "Clean Blower Motor",
+      "name": "Limpieza de motor del soplador",
+      "description": "Limpiamos con cuidado el motor del soplador y sus componentes, quitando el polvo y la suciedad que afectan su rendimiento. Mejora el flujo de aire y la eficiencia energética de su sistema."
+    },
+    "olit_38c1df1c44944d13b3bbd32c98b3f9a3": {
+      "en": "Install HVAC Evaporator Motor",
+      "name": "Instalación de motor del evaporador",
+      "description": "Instalación del motor del evaporador para mejorar la eficiencia del sistema y el flujo de aire."
+    },
+    "olit_5deeb752af604319a20ba609fc2effd9": {
+      "en": "Air Quality Improvement",
+      "name": "Mejora de la calidad del aire",
+      "description": "¿Tiene alguno de estos problemas de calidad del aire?\nPolvo\nAlérgenos\nHumedad\nVentilación\nProblemas con los filtros\nNuestros técnicos le ayudan a respirar mejor atendiendo estos problemas comunes. Mejore la calidad del aire de su casa para un ambiente más sano y cómodo."
+    },
+    "olit_11799984af014f438aa6060970cf6877": {
+      "en": "Duct Cleaning",
+      "name": "Limpieza de ductos",
+      "description": "Si no ha limpiado sus ductos recientemente, es momento de hacerlo. Nuestros técnicos quitan el polvo, los alérgenos y los contaminantes de los ductos, mejorando la calidad del aire de su casa y la eficiencia del sistema. Precio variable por pie cuadrado."
+    },
+    "olit_5af2df9abbb14125b37c732fae9a6b2a": {
+      "en": "Heating Repair",
+      "name": "Reparación de calefacción",
+      "description": "¿Tiene alguno de estos problemas con la calefacción?\nNo calienta\nTemperaturas inconsistentes\nRuidos extraños en el calefactor\nFacturas de luz más altas de lo normal\nNuestros técnicos diagnostican y resuelven el problema rápido para que su casa se mantenga cálida y cómoda. Precio variable según las piezas."
+    },
+    "olit_60e2889dd6b7463ba87bc21523af963f": {
+      "en": "Cooling Repair",
+      "name": "Reparación de aire acondicionado",
+      "description": "¿Tiene alguno de estos problemas con el aire acondicionado?\nNo enfría\nTemperaturas inconsistentes\nRuidos extraños en el equipo\nFacturas de luz más altas de lo normal\nNuestros técnicos diagnostican y resuelven el problema rápido para que su casa se mantenga fresca y cómoda. Precio variable según las piezas."
+    },
+    "olit_66f050be4f5b46c9b7f238cc01e7005c": {
+      "en": "Thermostat",
+      "name": "Termostato",
+      "description": "¿Su termostato presenta alguno de estos problemas?\nLecturas de temperatura imprecisas\nNo mantiene la temperatura programada\nLa pantalla no funciona\nNo responde a los ajustes\nNuestros técnicos diagnostican y reparan la falla o instalan un termostato nuevo para un control preciso de la temperatura. Precio variable según el termostato."
+    },
+    "olit_7aa1fb436cdd4d1fb89ad1afe0572320": {
+      "en": "Inspect Coils",
+      "name": "Inspección de serpentines",
+      "description": "Inspección detallada de los serpentines en busca de daños, corrosión o fugas que puedan causar problemas en el sistema. Detectar los problemas a tiempo evita reparaciones costosas más adelante."
+    },
+    "olit_8c04deba63fa4e71bb3d60973cb75745": {
+      "en": "Clean Coils",
+      "name": "Limpieza de serpentines",
+      "description": "Con el tiempo, el polvo y la suciedad se acumulan en los serpentines del evaporador y del condensador y reducen la eficiencia. Los limpiamos con cuidado para recuperar el rendimiento y el ahorro de energía del sistema."
+    },
+    "olit_0d76c883876944778ca29a319c348047": {
+      "en": "Chemical Coil Cleaning",
+      "name": "Limpieza química de serpentines",
+      "description": "Cuando los serpentines están muy sucios, la limpieza química es la solución. Usamos productos especializados que disuelven la suciedad incrustada y dejan los serpentines como nuevos, mejorando la eficiencia del sistema y la calidad del aire en su casa."
+    },
+    "olit_aae684a7a6b44e019825044e7b844b66": {
+      "en": "Replace Coils",
+      "name": "Cambio de serpentines",
+      "description": "Si los serpentines están muy dañados o corroídos, hay que reemplazarlos. Evaluamos su estado y le recomendamos la mejor opción. Con serpentines nuevos, su sistema recupera la eficiencia y el rendimiento."
+    },
+    "olit_7553310b729441b4b42069e1747a1999": {
+      "en": "Apply Coil Protection",
+      "name": "Protección de serpentines (recubrimiento)",
+      "description": "Alargue la vida de sus serpentines con un recubrimiento protector que evita la acumulación de suciedad y la corrosión, para que el sistema funcione de forma eficiente por años."
+    },
+    "olit_ef9e285794ca41a3ba65c4af6a93d790": {
+      "en": "Repair Coils",
+      "name": "Reparación de serpentines",
+      "description": "Reparamos serpentines con fugas, daños o corrosión para que vuelvan a funcionar correctamente. Reparar evita el costo de reemplazarlos y mantiene su sistema funcionando bien todo el año."
+    },
+    "olit_711e7008545c4b54b08c1bcbfc85f78a": {
+      "en": "Evaporator Clean",
+      "name": "Limpieza del evaporador",
+      "description": "Quitamos el polvo, la suciedad y los residuos acumulados en el serpentín interior. Un evaporador limpio transfiere mejor el calor, mantiene un flujo de aire estable, enfría de forma eficiente y alarga la vida del equipo."
+    },
+    "olit_5a58b7f55ed3481fb09279ead9d4aaba": {
+      "en": "Evaporator Coil Install",
+      "name": "Instalación de serpentín evaporador",
+      "description": "Instalamos un serpentín evaporador nuevo para que su sistema transfiera el calor de forma eficiente y mantenga temperaturas estables, con menos esfuerzo para el equipo. Lo conectamos al sistema y comprobamos su funcionamiento."
+    },
+    "olit_6aed7ae87d9c48d9b4ce83c14899dc04": {
+      "en": "Check Compressor",
+      "name": "Revisión del compresor",
+      "description": "Si el compresor no está funcionando como debería, nuestros técnicos especializados lo revisan e inspeccionan para mantener su sistema funcionando bien."
+    },
+    "olit_4e8b530bcd9546f58161017dd2011166": {
+      "en": "Repair Compressor",
+      "name": "Reparación del compresor",
+      "description": "Reparamos compresores con fallas o averías: reemplazo de componentes dañados, reparación de fugas y recarga de refrigerante. Reparar evita el costo de cambiar el compresor y mantiene el sistema en marcha."
+    },
+    "olit_0eb33667c7f64fda99406e75a013ebc3": {
+      "en": "Test Acidity Levels",
+      "name": "Prueba de acidez del refrigerante",
+      "description": "Analizamos una muestra del refrigerante para medir su acidez. Un nivel alto indica ácidos que pueden dañar el compresor y otros componentes. Detectarlo a tiempo protege su sistema."
+    },
+    "olit_569b1455033d42f2946d24bec6ba187a": {
+      "en": "Compressor Replacement",
+      "name": "Cambio de compresor",
+      "description": "El cambio de compresor devuelve a su sistema la capacidad de mover calor y enfriar o calentar su casa. El técnico reemplaza el compresor averiado y comprueba el funcionamiento del sistema. Atenderlo a tiempo evita daños en otros componentes."
+    },
+    "olit_d93cae98190244bea7323ca60dc1c303": {
+      "en": "Install Hard Start Kit",
+      "name": "Instalación de kit de arranque (hard start)",
+      "description": "El kit de arranque le da al compresor un impulso extra al encender, para que el aire acondicionado o la bomba de calor arranquen con suavidad. Reduce el esfuerzo del sistema y evita fallas de arranque, sobre todo en equipos que arrancan con dificultad."
+    },
+    "olit_5f96892bff1747cfba8f578d83fd0093": {
+      "en": "Clean Drain Pan",
+      "name": "Limpieza de bandeja de drenaje",
+      "description": "Quitamos la suciedad y la acumulación de la bandeja de drenaje para evitar tapones y asegurar un buen drenaje. Previene daños por agua y mantiene el sistema funcionando bien."
+    },
+    "olit_8251b921df58408381339d5e9c9a363e": {
+      "en": "Clean Condensate Pump",
+      "name": "Limpieza de bomba de condensado",
+      "description": "Limpiamos la bomba de condensado para quitar la suciedad y los residuos y que funcione de forma eficiente. Previene fallas de la bomba y mantiene el drenaje del sistema."
+    },
+    "olit_97bba62e122b43a0ad9eafd27f98cb2e": {
+      "en": "Clear & Flush Condensate Drain Line",
+      "name": "Destape y lavado de línea de drenaje",
+      "description": "Quitamos las obstrucciones y lavamos la línea de drenaje de condensado para que el agua vuelva a drenar bien. Evita desbordes, daños por agua y que el sistema se apague."
+    },
+    "olit_df3dd96bc50c445c9400ed1506d8d499": {
+      "en": "Replace Condensate Pump",
+      "name": "Cambio de bomba de condensado",
+      "description": "Si la bomba de condensado falla o está dañada, instalamos una nueva para recuperar el drenaje y evitar daños por agua."
+    },
+    "olit_031c87777b55413083827c5268ce99c8": {
+      "en": "Replace Condensate Drain Line",
+      "name": "Cambio de línea de drenaje",
+      "description": "Instalamos una línea de drenaje nueva en lugar de la dañada o tapada, para asegurar el drenaje del sistema y evitar desbordes y daños por agua."
+    },
+    "olit_03a2806349ce45acbc634ff1f1bf82d2": {
+      "en": "Maintain Drainage Systems",
+      "name": "Mantenimiento del sistema de drenaje",
+      "description": "Mantenimiento de rutina del drenaje del equipo: quitamos los residuos y nos aseguramos de que el agua salga correctamente. Reduce el riesgo de tapones, agua estancada y daños por humedad, y detecta problemas antes de que se vuelvan reparaciones costosas."
+    },
+    "olit_33e4fe1847544e46971d1bba5c3906e2": {
+      "en": "Install Drain Float Pan Switch",
+      "name": "Instalación de interruptor de flotador en bandeja",
+      "description": "Instalamos un interruptor de flotador en la bandeja de drenaje. Si la bandeja se llena por una línea tapada, el interruptor apaga el sistema antes de que se desborde. Una protección sencilla que evita reparaciones costosas."
+    },
+    "olit_8c178c10e99a444586770f44b20c0884": {
+      "en": "Level and Adjust Condenser with Risers",
+      "name": "Nivelación del condensador con bases (risers)",
+      "description": "Nivelamos y ajustamos la unidad exterior sobre bases (risers) para que opere y drene correctamente. Evita problemas causados por una unidad mal asentada."
+    },
+    "olit_726675caf1d642389e9dd050bd901dcd": {
+      "en": "Perform Leak Check",
+      "name": "Prueba de fugas en el condensador",
+      "description": "Inspeccionamos la unidad exterior en busca de fugas de refrigerante para evitar la pérdida de gas y mantener la eficiencia del sistema. Evita reparaciones costosas."
+    },
+    "olit_7b1c4b1e71e74ca0b8ab9560713c1265": {
+      "en": "Replace Liquid/Suction Valve",
+      "name": "Cambio de válvula de líquido o succión",
+      "description": "Reemplazamos la válvula de la línea de líquido o de succión en la unidad exterior para mantener el flujo correcto de refrigerante y el buen funcionamiento del sistema."
+    },
+    "olit_10e4c35b052b411cb6ea617b38280841": {
+      "en": "Service Condenser Fan Motor and Blade",
+      "name": "Cambio de motor y aspa del ventilador del condensador",
+      "description": "Reemplazamos el motor y el aspa del ventilador de la unidad exterior para asegurar el flujo de aire y el rendimiento. Mejora el enfriamiento y la eficiencia de su sistema."
+    },
+    "olit_f47261c5157649d8a583894e8a161eaa": {
+      "en": "Replace Condenser Fan Blade",
+      "name": "Cambio de aspa del ventilador del condensador",
+      "description": "Reparamos o reemplazamos el aspa del ventilador del condensador para asegurar el flujo de aire y el enfriamiento del refrigerante. Evita problemas por un aspa dañada."
+    },
+    "olit_33bfa68ccfa64bb7b6caf07615a9b8d8": {
+      "en": "Remount/Realign Condenser Fan Blade",
+      "name": "Ajuste y alineación del aspa del condensador",
+      "description": "Ajustamos la posición del aspa del ventilador y la volvemos a montar bien alineada para un flujo de aire correcto. Evita vibraciones y problemas por un aspa desalineada."
+    },
+    "olit_fe1530123f19489896c134c0b5dc3927": {
+      "en": "Install Condensers",
+      "name": "Instalación de condensador",
+      "description": "Instalación de la unidad condensadora con montaje adecuado e integración al sistema. El precio por tonelada puede variar."
+    },
+    "olit_46a3ea109ae54944b3c846fe639ebd31": {
+      "en": "Adjust Belt and Pulley",
+      "name": "Ajuste de correa y polea",
+      "description": "Ajustamos la tensión y la alineación de la correa y la polea para un funcionamiento correcto y menos desgaste. Evita que la correa patine o se gaste antes de tiempo."
+    },
+    "olit_7fde377fd1a34db39612249a931e8618": {
+      "en": "Replace Belt",
+      "name": "Cambio de correa",
+      "description": "Instalamos una correa nueva en lugar de la gastada o dañada para que el sistema opere de forma eficiente y sin fallas."
+    },
+    "olit_b24144050622405ea0eb0f4a5429427c": {
+      "en": "Replace Blower Pulley",
+      "name": "Cambio de polea del soplador",
+      "description": "Instalamos una polea nueva en lugar de la gastada o dañada para que el motor del soplador funcione correctamente y sin problemas."
+    },
+    "olit_f27a3d10b133455eb7b61951cef628fe": {
+      "en": "Replace Air Filter",
+      "name": "Cambio de filtro de aire",
+      "description": "Reemplazamos los filtros de aire para retener polvo, polen y otras partículas. Cambiarlos con regularidad mantiene el aire limpio y el sistema funcionando de forma eficiente."
+    },
+    "olit_90a252d666c945c2b9eb90e5e24ba9b1": {
+      "en": "Clean Air Ducts",
+      "name": "Limpieza de ductos de aire",
+      "description": "Quitamos el polvo, los residuos y los contaminantes de los ductos para que solo circule aire limpio por su casa. Mejora la calidad del aire y la eficiencia del sistema. Precio según la ventilación."
+    },
+    "olit_857693c595d84ea68039613f5969acc7": {
+      "en": "Perform IAQ Testing",
+      "name": "Prueba de calidad del aire interior (IAQ)",
+      "description": "¿Quiere saber cómo está el aire de su casa? Medimos los niveles de contaminantes y partículas para identificar posibles problemas y darle opciones para mejorar la calidad del aire y tener un hogar más sano."
+    },
+    "olit_8809af7e7e1e4711bf9b936f061b2d46": {
+      "en": "Install UV Air Purification System",
+      "name": "Instalación de sistema de purificación UV",
+      "description": "Instalamos luz ultravioleta (UV) en su sistema de aire para eliminar moho, bacterias y virus del aire. Respire tranquilo sabiendo que el aire de su casa está limpio."
+    },
+    "olit_e2acca0efeaa44ff8af98cb71966d016": {
+      "en": "Seal and Insulate Ducts",
+      "name": "Sellado y aislamiento de ductos",
+      "description": "Sellamos y aislamos los ductos para evitar fugas de aire y que solo circule aire limpio y acondicionado por su casa. Ahorra en la factura de luz y mejora la comodidad. Precio después de inspeccionar los ductos."
+    },
+    "olit_0159eb8da06c44f49b28ae5035788e55": {
+      "en": "Replace HVAC UV Bulbs",
+      "name": "Cambio de bombillos UV",
+      "description": "Reemplazamos los bombillos UV del sistema de tratamiento de aire para mantener su efecto: menos crecimiento microbiano en los serpentines y superficies tratadas y un sistema más limpio. Los cambiamos con seguridad y comprobamos que funcionen."
+    },
+    "olit_0350d16a8bc34bb48cc47926b2bc9da2": {
+      "en": "Furnace Cleaning",
+      "name": "Limpieza de calefactor (furnace)",
+      "description": "Limpieza profesional del calefactor: quitamos el polvo y los residuos de los componentes clave para un buen flujo de aire y un funcionamiento confiable. El mantenimiento regular reduce el esfuerzo del equipo, detecta problemas a tiempo y alarga su vida útil."
+    },
+    "olit_1a5500150a954321b9dc61cea415e093": {
+      "en": "Maintain HVAC Capacitors",
+      "name": "Revisión y cambio de capacitores",
+      "description": "Probamos los capacitores del sistema y los reemplazamos cuando hace falta, para que el equipo arranque y funcione de forma confiable. Un capacitor débil fuerza los motores, baja el rendimiento o impide que el equipo encienda."
+    },
+    "olit_7da5585bfbad49eebe132a286e1102fe": {
+      "en": "Repair HVAC Defrost Boards",
+      "name": "Reparación de tarjeta de descongelación (defrost)",
+      "description": "Diagnosticamos y reparamos la tarjeta de descongelación que impide que la bomba de calor descongele correctamente. Reduce la acumulación de hielo, protege los componentes y mantiene su casa cómoda en los días fríos. Revisamos los controles y componentes relacionados antes de completar la reparación."
+    },
+    "olit_905a83bb5f4746b8a6d8734330642d5c": {
+      "en": "Seal Attic and Crawlspace",
+      "name": "Sellado de ático y espacios bajos (crawlspace)",
+      "description": "Sellamos todos los puntos de entrada en el ático y los espacios bajos para evitar fugas de aire y la entrada de roedores. Precio por pie cuadrado; puede variar."
+    },
+    "olit_5012156df0964a64ba68ca44dbadf473": {
+      "en": "Capacitor Replacement",
+      "name": "Cambio de capacitor",
+      "description": "El cambio de capacitor devuelve el impulso eléctrico que su sistema necesita para arrancar y funcionar. Un capacitor en mal estado causa arranques difíciles, bajo rendimiento o que el equipo no encienda. Cambiarlo protege el equipo y recupera la comodidad."
+    },
+    "olit_021c36cb854b4f37a7cd234c8f70a19b": {
+      "en": "Replace HVAC Contactors",
+      "name": "Cambio de contactores",
+      "description": "Reemplazamos los contactores eléctricos para recuperar el funcionamiento confiable del sistema."
+    },
+    "olit_a68b2d492d6642058957f520b8c2f598": {
+      "en": "Thermostat Wiring Service",
+      "name": "Servicio de cableado de termostato",
+      "description": "Revisamos o reemplazamos el cableado del termostato para un control de temperatura preciso y un sistema confiable."
+    },
+    "olit_1279db29d2c44ba0aa05a2ade7f5ae61": {
+      "en": "Install Control Board",
+      "name": "Instalación de tarjeta de control",
+      "description": "Instalamos una tarjeta de control nueva para recuperar la comunicación y el funcionamiento entre los componentes del sistema. Resuelve fallas de control y comprobamos que el sistema responda como debe. El reemplazo depende del equipo y del diagnóstico."
+    },
+    "olit_72ec9b0eb6624f46b4f3c45c64fc4151": {
+      "en": "Replace and Install Fuses",
+      "name": "Cambio de fusibles",
+      "description": "Reemplazamos e instalamos los fusibles correctos para recuperar la corriente y proteger el sistema eléctrico de sobrecargas. Verificamos el tipo y el ajuste del fusible y lo dejamos bien instalado."
+    },
+    "olit_7c677ff25b25480ab23d819ab2ae7fd9": {
+      "en": "Install HVAC Surge Protectors",
+      "name": "Instalación de protector contra sobretensiones",
+      "description": "El protector contra sobretensiones (surge protector) protege la electrónica de su sistema de aire de los picos de voltaje causados por tormentas o fallas de la red eléctrica. Reduce el riesgo de reparaciones inesperadas."
+    },
+    "olit_ca0277cd09ea4639aac043f85a2e9897": {
+      "en": "Clean and Check Burner Exchanger",
+      "name": "Limpieza y revisión de quemador e intercambiador",
+      "description": "Limpiamos el quemador del intercambiador de calor y comprobamos su funcionamiento para una calefacción eficiente. Evita problemas por un quemador sucio o con fallas."
+    },
+    "olit_598f57334d074e9abfd4488fceb3594e": {
+      "en": "Replace Heat Exchanger",
+      "name": "Cambio de intercambiador de calor",
+      "description": "Instalamos un intercambiador de calor nuevo en lugar del dañado o con fallas, para que el calefactor opere de forma segura y eficiente. Evita el riesgo de fugas de monóxido de carbono."
+    },
+    "olit_a0c4598008aa4e19b907cbd48cd1cba4": {
+      "en": "Replace or Install HVAC Flue Pipe",
+      "name": "Cambio o instalación de tubo de venteo (flue)",
+      "description": "Reemplazamos o instalamos el tubo de venteo que saca los gases de combustión al exterior. Un venteo bien dimensionado, fijado y sellado protege su casa de fugas de gases, mantiene el equipo funcionando y cumple con el código."
+    },
+    "olit_0ee99e147c30465d87ba35317baff27f": {
+      "en": "Check Refrigerant Levels",
+      "name": "Revisión de carga de refrigerante",
+      "description": "Comprobamos que la carga de refrigerante esté en el nivel correcto para un rendimiento óptimo. Evita problemas y mantiene su casa cómoda."
+    },
+    "olit_1e455c29769347008e984a490b156581": {
+      "en": "Add 410-A Refrigerant (per pound)",
+      "name": "Carga de refrigerante R-410A (por libra)",
+      "description": "Carga de refrigerante R-410A al sistema, cobrada por libra. Deja su sistema funcionando a su máximo rendimiento."
+    },
+    "olit_89a13e41b12144708596f4f6c74b9b36": {
+      "en": "Add R-22 Refrigerant (per pound)",
+      "name": "Carga de refrigerante R-22 (por libra)",
+      "description": "Carga de refrigerante R-22 al sistema, cobrada por libra. Deja su sistema funcionando a su máximo rendimiento."
+    },
+    "olit_b21a97f14ab348a3b4bc17816da1aa51": {
+      "en": "Perform Leak Search",
+      "name": "Búsqueda de fugas de refrigerante",
+      "description": "Inspeccionamos el sistema con herramientas y técnicas especializadas para localizar fugas de refrigerante. Detectarlas a tiempo evita daños mayores en el sistema."
+    },
+    "olit_f7084a27858c4d1ab05d623875832eb7": {
+      "en": "Repair Leaks",
+      "name": "Reparación de fugas de refrigerante",
+      "description": "Localizamos y reparamos las fugas de refrigerante del sistema para que vuelva a operar sin pérdidas y de forma eficiente."
+    },
+    "olit_ebfdee3807ba49439ae10fc1cac6a88d": {
+      "en": "Diagnostic Service (Residential)",
+      "name": "Servicio de diagnóstico (residencial)",
+      "description": "Con nuestro servicio de diagnóstico revisamos a fondo su sistema para encontrar la falla: termostato, filtros, conexiones eléctricas y rendimiento general del equipo. Una vez identificado el problema, le explicamos todo en palabras sencillas y le damos nuestra recomendación."
+    },
+    "olit_13050a8833094091ad8be4cb7beaad54": {
+      "en": "Diagnostic Service (Commercial)",
+      "name": "Servicio de diagnóstico (comercial)",
+      "description": "Nuestros técnicos evalúan rápidamente su sistema para identificar los problemas. Si aprueba el presupuesto de reparación o reemplazo en la misma visita, no cobramos el diagnóstico. Usted se concentra en su negocio mientras nosotros mantenemos cómodos a sus clientes y empleados."
+    },
+    "olit_0809acf5e08942128a8d3297f5ede90d": {
+      "en": "Diagnostic Service (Residential Emergency)",
+      "name": "Servicio de diagnóstico (emergencia residencial)",
+      "description": "¿Una emergencia con el aire fuera de horario? Nuestro técnico de guardia diagnostica su sistema, identifica la falla y le explica con claridad las opciones de reparación. Trabajamos rápido para devolverle la comodidad y la tranquilidad. Solo residencial."
+    },
+    "olit_2a98c11ece6048f29a5ee1c01e049d8e": {
+      "en": "Install 3.5-Ton Split HVAC System",
+      "name": "Instalación de sistema split de 3.5 toneladas",
+      "description": "Instalación de manejadora, condensador y kit de calefacción de 3.5 toneladas, con sellado de ductos y garantías."
+    },
+    "olit_f6a7c1871e564e9db3ee5ecfd318b1dd": {
+      "en": "Install 4-Ton Split AC System",
+      "name": "Instalación de sistema split de 4 toneladas",
+      "description": "Instalación completa de un sistema split de 4 toneladas, con retiro del equipo viejo y conexión al sistema existente."
+    },
+    "olit_bd8b6c67399b4e2182eb6c5a99f994f5": {
+      "en": "Install and Service HVAC Dehumidifiers",
+      "name": "Instalación y servicio de deshumidificadores",
+      "description": "Instalación de deshumidificadores con sus ductos, sellado adecuado y diagnóstico del sistema de aire."
+    },
+    "olit_1ddeda34f01b45adb4c47b15818bc7e0": {
+      "en": "Install HVAC Ductwork",
+      "name": "Instalación de ductos",
+      "description": "Instalación de ductos para una distribución correcta del aire. Precio por cotización."
+    },
+    "olit_991873562684468e8ac5a185ddba10db": {
+      "en": "Install Ductless Mini Split System",
+      "name": "Instalación de mini split (sin ductos)",
+      "description": "Instalación y configuración de un sistema mini split sin ductos, con los componentes necesarios y garantías, para un rendimiento óptimo."
+    },
+    "olit_75a1222fda0e437cbc0b6413cf588c38": {
+      "en": "Install 2-Ton HVAC System",
+      "name": "Instalación de sistema de 2 toneladas",
+      "description": "Instalación y configuración de un sistema de aire de 2 toneladas con los componentes y accesorios necesarios."
+    },
+    "olit_53b91b2deed4416085ae26de56e72008": {
+      "en": "Install 5-Ton HVAC System",
+      "name": "Instalación de sistema de 5 toneladas",
+      "description": "Instalación y configuración de un sistema de 5 toneladas con manejadora, condensador y calefactor, incluidas las modificaciones necesarias."
+    },
+    "olit_f4b3ba3e25344606b7358afffde240b0": {
+      "en": "Install Multi-Zone Mini Split System",
+      "name": "Instalación de mini split multizona",
+      "description": "Instalación y configuración de un sistema mini split multizona con todos los componentes necesarios y garantías."
+    },
+    "olit_a5bf5ac8bfe346cbb51b993221946b26": {
+      "en": "Relocate HVAC Systems",
+      "name": "Reubicación de sistema de aire",
+      "description": "Reubicamos el sistema de aire, instalamos los componentes y hacemos una puesta a punto precisa para un rendimiento óptimo. Precio variable por tonelada."
+    },
+    "olit_4a4ae09675da4b25bff258a33746888d": {
+      "en": "Run Capacitor Replacement (Single)",
+      "name": "Cambio de capacitor de marcha (sencillo)",
+      "description": "Capacitor, revisión del cableado, prueba de amperaje del compresor y del ventilador y prueba de funcionamiento."
+    },
+    "olit_d9716887151345a89a6f8bac1fd8bb9c": {
+      "en": "Run Capacitor Replacement (Dual)",
+      "name": "Cambio de capacitor de marcha (doble)",
+      "description": "Capacitor doble, revisión del cableado, prueba de amperaje y prueba de funcionamiento."
+    },
+    "olit_4e50fc759bdf4c2d8b2d4b68116c4822": {
+      "en": "Start Capacitor and Potential Relay",
+      "name": "Capacitor de arranque y relé potencial",
+      "description": "Capacitor de arranque, relé potencial, cableado y prueba de arranque del compresor."
+    },
+    "olit_f4779b8365b54bdf98a5f4d1609d4ce0": {
+      "en": "Compressor Hard-Start Kit",
+      "name": "Kit de arranque (hard start) para compresor",
+      "description": "Instalación de kit de arranque para facilitar el arranque del compresor, con prueba de arranque."
+    },
+    "olit_29f7e177fa1f496384f9c2f5a7a0e7a9": {
+      "en": "Contactor Replacement (Single Pole)",
+      "name": "Cambio de contactor (un polo)",
+      "description": "Contactor, revisión de terminales, ajuste de cables y prueba de funcionamiento."
+    },
+    "olit_25f67e2a7dc44ebaa2f08387ffca1c26": {
+      "en": "Fan Relay Replacement",
+      "name": "Cambio de relé del ventilador",
+      "description": "Relé, cableado y prueba de funcionamiento."
+    },
+    "olit_a532f9782104427db0c71b261ecd60df": {
+      "en": "Contactor Replacement (Double Pole)",
+      "name": "Cambio de contactor (dos polos)",
+      "description": "Contactor, revisión de terminales, ajuste de cables y prueba de funcionamiento."
+    },
+    "olit_aed8dc685982407189ecb49c90b4bf6e": {
+      "en": "Pressure Control Switch Replacement",
+      "name": "Cambio de interruptor de presión",
+      "description": "Interruptor, cableado y verificación de presiones."
+    },
+    "olit_490720b5ef4f4de2b24d557d5a17200e": {
+      "en": "Crankcase Heater Replacement",
+      "name": "Cambio de calentador de cárter (crankcase heater)",
+      "description": "Calentador, cableado y prueba de continuidad."
+    },
+    "olit_d4ad8d9c26a54a1e81fedfe25e7ed343": {
+      "en": "Minor High-Voltage Wire / Terminal Repair",
+      "name": "Reparación menor de cables o terminales de alto voltaje",
+      "description": "Reparación de cables, terminales y conectores, con prueba de amperaje."
+    },
+    "olit_5b450fe5b0df4ad4b8aca8ca9beb98a1": {
+      "en": "Control Board Replacement (Single-Stage)",
+      "name": "Cambio de tarjeta de control (una etapa)",
+      "description": "Tarjeta, traspaso del cableado, configuración y prueba completa de funcionamiento."
+    },
+    "olit_4ab26ffd179748e1841be6ec2a147493": {
+      "en": "Variable-Speed Control Board Replacement (quote on site)",
+      "name": "Cambio de tarjeta de control de velocidad variable (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_936ba9e4d1374096b51474d3c934ea89": {
+      "en": "Condenser Fan Blade Replacement",
+      "name": "Cambio de aspa del ventilador del condensador",
+      "description": "Aspa, verificación de balance, giro y prueba de amperaje."
+    },
+    "olit_a51b8089395e414986a8e22d3a9f6170": {
+      "en": "AC Surge Protector Install",
+      "name": "Instalación de protector contra sobretensiones para el aire",
+      "description": "Protector contra sobretensiones instalado en la unidad exterior para proteger el compresor y la electrónica de rayos y picos de voltaje."
+    },
+    "olit_3d02e10478534987b74dbe50609c8dbb": {
+      "en": "Programmable Thermostat Install",
+      "name": "Instalación de termostato programable",
+      "description": "Termostato programable, cableado, configuración de horarios y prueba."
+    },
+    "olit_6be466fec7a744ff8733e1445b0b60ad": {
+      "en": "Thermostat Replacement",
+      "name": "Cambio de termostato",
+      "description": "Termostato básico, cableado, configuración y prueba."
+    },
+    "olit_47b3317db60646d3918c1cbdf8bbc12b": {
+      "en": "Zone Control Repair",
+      "name": "Reparación de control de zonas",
+      "description": "Diagnóstico y reparación de la tarjeta de zonas y sus sensores."
+    },
+    "olit_70fdef6802af4c9381319aff1b57ea06": {
+      "en": "Smart Thermostat Upgrade",
+      "name": "Actualización a termostato inteligente",
+      "description": "Termostato Wi-Fi premium instalado, conectado a su teléfono y configurado con su horario."
+    },
+    "olit_6f0a8647b1fc4d21ac7acdab5bcead91": {
+      "en": "Leak Repair (Accessible Joint)",
+      "name": "Reparación de fuga (unión accesible)",
+      "description": "Fuga accesible soldada y reparada, con prueba de presión con nitrógeno."
+    },
+    "olit_673601a220d3414c936d0e45e67e190d": {
+      "en": "Electronic Leak Search",
+      "name": "Búsqueda electrónica de fugas de refrigerante",
+      "description": "Búsqueda de fugas de refrigerante con detector electrónico, para localizar fugas ocultas con la menor intervención. Encontrarlas a tiempo evita la pérdida de refrigerante y reparaciones mayores."
+    },
+    "olit_2588a91fae2046edb9ea2fae415ef1d4": {
+      "en": "Filter Drier Replacement",
+      "name": "Cambio de filtro secador",
+      "description": "El filtro secador retiene la humedad, los ácidos y los residuos del circuito de refrigerante. Un filtro nuevo y bien instalado protege el compresor, mantiene la eficiencia y reduce el riesgo de daños costosos. Es un paso importante al reparar o abrir un sistema sellado."
+    },
+    "olit_6a40d5232a0c4cd8bfd7e1e425cb4756": {
+      "en": "Arctic: High-Efficiency System (from, 3.5-5 ton)",
+      "name": "Arctic: sistema de alta eficiencia (desde, 3.5 a 5 toneladas)",
+      "description": "Cambie a un sistema Arctic de alta eficiencia, disponible de 2.5 a 5 toneladas. Diseñado para una comodidad confiable y un consumo consciente de energía, ayuda a bajar los costos de enfriar y calentar y a mantener temperaturas más estables. Incluye actualización a termostato inteligente. Precio inicial para una casa de 3.5 toneladas; el precio final se cotiza por escrito según el tamaño."
+    },
+    "olit_5171c2868c2648df8baf35dc1d6983ff": {
+      "en": "Return Filter Rack / Grille Replacement",
+      "name": "Cambio de rejilla o marco de filtro del retorno",
+      "description": "Marco o rejilla reemplazada y sellada, con verificación del flujo de aire."
+    },
+    "olit_9cb9a6455c034e3fa4a0982bf72dee76": {
+      "en": "Absolute Zero: top-of-the-line system (from, 3.5-5 ton)",
+      "name": "Absolute Zero: sistema de gama alta (desde, 3.5 a 5 toneladas)",
+      "description": "Todo lo del Arctic, más un sistema de velocidad variable y Pure Air UV. Precio inicial para una casa de 3.5 toneladas; el precio final se cotiza por escrito según el tamaño."
+    },
+    "olit_dc52c3d46fa2405dbfb89bb882938189": {
+      "en": "Minor Duct Sealing (Accessible)",
+      "name": "Sellado menor de ductos (accesibles)",
+      "description": "Fugas accesibles selladas con mastique, con verificación del flujo de aire."
+    },
+    "olit_fa096ad6444649a6aa350cf8b1a69d2b": {
+      "en": "Flex Duct Replacement",
+      "name": "Cambio de ducto flexible",
+      "description": "Ducto, soportes y sellado, con verificación del flujo de aire."
+    },
+    "olit_e3ac5d36190347b3bc63d414e1d7b687": {
+      "en": "Diagnostic / Estimate Visit",
+      "name": "Visita de diagnóstico / presupuesto",
+      "description": "Inspección completa del sistema: lecturas eléctricas, presiones de refrigerante, diferencia de temperatura y flujo de aire, con hallazgos por escrito. $105.93, sin cargo si aprueba el trabajo y lo completamos. Los miembros Deep Freeze no pagan este cargo."
+    },
+    "olit_9cacab861181498ba722c0e9cec6acae": {
+      "en": "Cold Snap Premium Deep Wash",
+      "name": "Cold Snap: lavado profundo premium",
+      "description": "Lavado profundo premium del aire acondicionado, una sola vez: lavado profundo del serpentín interior y la turbina del soplador, lavado del serpentín exterior, lavado de la línea de drenaje y limpieza de la bandeja, inspección completa, revisión del refrigerante y filtro nuevo."
+    },
+    "olit_803aeb7c2bc5466eaf80b86805f3048c": {
+      "en": "After-Hours Dispatch Fee",
+      "name": "Cargo por servicio fuera de horario",
+      "description": "Servicio fuera del horario regular (lunes a viernes de 8 AM a 5 PM; sábados de 8 AM a 3 PM): entre semana después de las 5 PM, sábados después de las 3 PM, domingos y feriados, con despacho de emergencia todos los días hasta las 10 PM. Se agrega a la visita y se informa por teléfono antes de enviar al técnico, nunca después. Sin cargo para los miembros Deep Freeze en emergencias (pérdida de enfriamiento, fuga de agua activa o riesgo eléctrico) a partir de 30 días desde el inicio de su membresía."
+    },
+    "olit_633804447c634efcabf3d7a545bae777": {
+      "en": "Storm Shield: Hurricane-Season Protection",
+      "name": "Storm Shield: protección para la temporada de huracanes",
+      "description": "Antes de la temporada de huracanes: instalación de protector contra sobretensiones para el aire, revisión de los anclajes (tie-downs) y del desconectador eléctrico."
+    },
+    "olit_635d86222e78408cad42466bb19dd045": {
+      "en": "Flurry: Drain Flush & Protect",
+      "name": "Flurry: lavado y protección del drenaje",
+      "description": "Línea principal de drenaje destapada y lavada, trampa limpia, tratamiento contra algas e interruptor de flotador probado."
+    },
+    "olit_bfde44e9ce0444bbad505adfe8de268c": {
+      "en": "Condensate Pump Replacement",
+      "name": "Cambio de bomba de condensado",
+      "description": "Reemplazamos la bomba de condensado averiada para que el agua del sistema llegue al drenaje de forma segura y se reduzca el riesgo de fugas, daños por agua y apagados inesperados. Instalamos una bomba compatible y comprobamos que drene bien."
+    },
+    "olit_cfd7d9df6679415fa6a7ce731f08c0d2": {
+      "en": "Condensate Float Switch Install",
+      "name": "Instalación de interruptor de flotador de condensado",
+      "description": "Instalamos un interruptor de flotador que previene daños por agua si la línea de drenaje se tapa: detecta que el agua sube y apaga el sistema antes de que se desborde, protegiendo pisos, techos y sus pertenencias."
+    },
+    "olit_3dcc9621ab2d41f0bc6ae66da81633dd": {
+      "en": "Auxiliary Drain Pan Replacement",
+      "name": "Cambio de bandeja de drenaje auxiliar",
+      "description": "Protege su casa de daños por agua causados por fugas o desbordes del equipo. Retiramos la bandeja gastada e instalamos una del tamaño correcto para recoger y dirigir el exceso de condensado."
+    },
+    "olit_ab30b67715be4de084e040d9939f798e": {
+      "en": "Minor Drain Line Repair",
+      "name": "Reparación menor de línea de drenaje",
+      "description": "Reparamos pequeñas fugas, conexiones flojas o daños puntuales en la línea de drenaje para recuperar el flujo. Evita daños por agua, malos olores y tapones mayores. Identificamos el problema y hacemos una reparación puntual."
+    },
+    "olit_2275db88ea744127886787cce5f0fffc": {
+      "en": "Pure Air UV",
+      "name": "Pure Air UV",
+      "description": "Pure Air UV mejora la calidad del aire interior usando luz ultravioleta para reducir ciertos microorganismos en el aire que pasa por su sistema. Se instala en la manejadora, mantiene más limpios los componentes y deja un aire más fresco. El mantenimiento regular lo mantiene efectivo."
+    },
+    "olit_445d5116c60b494198c7dd800ee83852": {
+      "en": "Media Filter Cabinet Install",
+      "name": "Instalación de gabinete de filtro media",
+      "description": "El gabinete de filtro media tiene más superficie para atrapar polvo y partículas, protege el equipo y mantiene un flujo de aire más limpio. La instalación profesional asegura un ajuste firme y bien sellado, y hace más fácil cambiar el filtro."
+    },
+    "olit_4ca9565621fe402e877485f23d7641a0": {
+      "en": "Condenser Fan Motor Replacement (PSC)",
+      "name": "Cambio de motor del ventilador del condensador (PSC)",
+      "description": "Reemplazamos el motor PSC averiado del ventilador de la unidad exterior para recuperar el flujo de aire y que el sistema libere el calor de forma eficiente. Incluye el retiro del motor viejo y la instalación de uno compatible; reduce el sobrecalentamiento y protege los componentes clave."
+    },
+    "olit_ac563f8d20f6427b8580474b7271bdf3": {
+      "en": "Condenser Fan Motor Replacement (ECM / variable speed) (quote on site)",
+      "name": "Cambio de motor del ventilador del condensador (ECM / velocidad variable) (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_7b7b2b77aa404dc09b93e768177d62d7": {
+      "en": "Blower Motor Replacement (PSC)",
+      "name": "Cambio de motor del soplador (PSC)",
+      "description": "Recupere un flujo de aire confiable con el cambio del motor PSC del soplador. Un motor en mal estado causa poca circulación, temperaturas desiguales o falta total de aire. Cambiarlo permite que el sistema mueva el aire por toda la casa y mantenga el rendimiento de enfriamiento y calefacción."
+    },
+    "olit_7fc56c8585314fd58c9f8ee46f0536d0": {
+      "en": "Blower Motor Replacement (ECM) (quote on site)",
+      "name": "Cambio de motor del soplador (ECM) (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_9b2cd4e55d0745dca59576c2bad45c13": {
+      "en": "Indoor (Evaporator) Coil Cleaning",
+      "name": "Limpieza del serpentín interior (evaporador)",
+      "description": "Quitamos el polvo, la suciedad y la acumulación del serpentín interior que restringen el flujo de aire y reducen el enfriamiento. Su sistema enfría mejor, mejora la calidad del aire y trabaja con menos esfuerzo, lo que alarga su vida."
+    },
+    "olit_10552b9f5f2542d8a7247359f3370e9d": {
+      "en": "Outdoor (Condenser) Coil Cleaning",
+      "name": "Limpieza del serpentín exterior (condensador)",
+      "description": "Quitamos la tierra, las hojas y los residuos del serpentín exterior que restringen el flujo de aire y bajan la eficiencia. Su aire acondicionado libera el calor correctamente y trabaja con menos esfuerzo durante la temporada de calor."
+    },
+    "olit_ceff5d4d90f5405cbf3ada80908d1d3e": {
+      "en": "A2L refrigerant (R-454B / R-32)",
+      "name": "Refrigerante A2L (R-454B / R-32)",
+      "description": "Por libra, para equipos nuevos con refrigerante A2L."
+    },
+    "olit_1ba74595075a4bd69d958e6c771704d7": {
+      "en": "Leak Repair, Evaporator Coil (quote on site)",
+      "name": "Reparación de fuga en serpentín evaporador (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_c38110a2f61e4cca98688f3203b81135": {
+      "en": "Schrader Valve / Core Replacement",
+      "name": "Cambio de válvula o núcleo Schrader",
+      "description": "Una válvula Schrader con fuga o dañada en los puertos de servicio deja escapar refrigerante poco a poco. Reemplazamos la válvula o el núcleo para recuperar un sello firme, mantener la carga correcta y evitar pérdidas de refrigerante."
+    },
+    "olit_8420fc3e1f064f47b03fa564b4632b5c": {
+      "en": "Evacuate and Recharge (Labor)",
+      "name": "Vacío y recarga de refrigerante (mano de obra)",
+      "description": "Hacer vacío al sistema elimina el aire y la humedad; después se recarga el refrigerante al nivel especificado. Esta mano de obra asegura un funcionamiento eficiente y un enfriamiento confiable. La carga correcta se verifica con las especificaciones del fabricante."
+    },
+    "olit_5e7c42daadff4656912afccc03e8a496": {
+      "en": "Compressor Replacement (quote on site)",
+      "name": "Cambio de compresor (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_0a71b5bfaf724f799a607f6c05b9e0ad": {
+      "en": "Evaporator Coil Replacement (quote on site)",
+      "name": "Cambio de serpentín evaporador (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_e0249a980c6d4305a7d3608637d09d3a": {
+      "en": "Condenser Coil Replacement (quote on site)",
+      "name": "Cambio de serpentín del condensador (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_a92c5a6b6e7c4805bd140f9e554334d9": {
+      "en": "Air Handler Replacement (quote on site)",
+      "name": "Cambio de manejadora (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_2506f02f96fc4da29b8d9ff650e3289f": {
+      "en": "Reversing Valve Replacement, Heat Pump (quote on site)",
+      "name": "Cambio de válvula reversible, bomba de calor (cotización en sitio)",
+      "description": "Requiere cotización: el precio depende del modelo del equipo. Se cotiza por escrito después de verificar el modelo y el número de serie."
+    },
+    "olit_c8bd509a06924a6190ce9b30f200a820": {
+      "en": "Lineset Replacement",
+      "name": "Cambio de tubería de refrigerante (line set)",
+      "description": "Reemplazamos las líneas de refrigerante que conectan la unidad interior con la exterior. Las líneas nuevas resuelven fugas, corrosión o daños, protegen el equipo y mantienen un enfriamiento y una calefacción eficientes por años."
+    },
+    "olit_a3fb6944d5a0412eb2187fd308c04b4d": {
+      "en": "Duct Cleaning, Full System (quote on site)",
+      "name": "Limpieza de ductos, sistema completo (cotización en sitio)",
+      "description": "Requiere cotización: el precio se define después de inspeccionar el sistema de ductos."
+    },
+    "olit_0def158892a74a97ac6d80c71c4b3c11": {
+      "en": "Blower Belt Replacement",
+      "name": "Cambio de correa del soplador",
+      "description": "Recupere un flujo de aire confiable con el cambio de la correa del soplador. Una correa gastada o rota reduce el rendimiento, fuerza el equipo o detiene el soplador. La reemplazamos y comprobamos su ajuste y funcionamiento."
+    },
+    "olit_e66f173534a34a8badd1bf3a4159f3ea": {
+      "en": "Diagnostic Service (Commercial Emergency)",
+      "name": "Servicio de diagnóstico (emergencia comercial)",
+      "description": "Nuestro diagnóstico comercial de emergencia identifica rápidamente el origen del problema y define la reparación adecuada. Una evaluación rápida y profesional limita el tiempo sin servicio, reduce el riesgo de daños mayores y le da pasos claros para recuperar la operación de su negocio con seguridad."
+    },
+    "olit_94f4dce7bc5340309f37206b1650ee43": {
+      "en": "Install 2.5-Ton Mini Split HVAC System",
+      "name": "Instalación de mini split de 2.5 toneladas",
+      "description": "Instalación de un sistema mini split de 2.5 toneladas para enfriar y calentar de forma eficiente y focalizada. La instalación profesional asegura un rendimiento confiable, temperaturas cómodas y mayor eficiencia energética. Incluye la ubicación del equipo, las conexiones y la puesta en marcha."
+    },
+    "pbmat_bdf0cfbf229b43e190e7f8e2f52ac87e": {
+      "en": "HDX 20x25x1 MERV 12 Pleated Filter (Pack 12)",
+      "name": "Filtro plisado HDX 20x25x1 MERV 12 (paquete de 12)"
+    },
+    "pbmat_4848aa1723774673801ee71dad0db056": {
+      "en": "Dual Run Capacitor 40/5 MFD 440V",
+      "name": "Capacitor doble 40/5 MFD 440V"
+    },
+    "pbmat_9831f417d51b4743a5996a29ef0b45e4": {
+      "en": "Dual Run Capacitor 45/5 MFD 440V",
+      "name": "Capacitor doble 45/5 MFD 440V"
+    },
+    "pbmat_9aac47c8714d4375b7f8dd6c514f058a": {
+      "en": "Dual Run Capacitor 55/5 MFD 440V",
+      "name": "Capacitor doble 55/5 MFD 440V"
+    },
+    "pbmat_9ebd70882864457bbe7d39cb88281653": {
+      "en": "Contactor 2-Pole 30A 24V",
+      "name": "Contactor de 2 polos 30A 24V"
+    },
+    "pbmat_38bd427fd62d4ff39ea1ce41bb074b82": {
+      "en": "Hard Start Relay and Start Capacitor Kit",
+      "name": "Kit de arranque (relé y capacitor de arranque)"
+    },
+    "pbmat_c3669cb67989448a80f96597a9b6008b": {
+      "en": "Thermostat Wire 18/5 (50 ft)",
+      "name": "Cable de termostato 18/5 (50 ft)"
+    },
+    "pbmat_bfa83538896940a8aa82080204b6e191": {
+      "en": "Honeywell Home 5-2 Day Programmable Thermostat",
+      "name": "Termostato programable Honeywell Home 5-2 días"
+    },
+    "pbmat_3f6d79e2b64f46db80b4dcf168cd73bd": {
+      "en": "Honeywell Home 7-Day Programmable Thermostat",
+      "name": "Termostato programable Honeywell Home 7 días"
+    },
+    "pbmat_096f72b07b8e484e9aa77a0c0f7ba075": {
+      "en": "Universal Hot Surface Igniter Kit 120V",
+      "name": "Kit de encendedor de superficie caliente universal 120V"
+    },
+    "pbmat_1074d640695c40e880db990474e72afd": {
+      "en": "Universal Flame Sensor",
+      "name": "Sensor de flama universal"
+    },
+    "pbmat_77cbf30615e94449a654d437412eb96b": {
+      "en": "Condensate Pump 115V 1/30 HP",
+      "name": "Bomba de condensado 115V 1/30 HP"
+    },
+    "pbmat_0d59f8212e9145f59e5e2d36d4575bbd": {
+      "en": "Condensate Overflow Float Switch",
+      "name": "Interruptor de flotador por desborde de condensado"
+    },
+    "pbmat_0be8b699c17841499ded9dee1971d694": {
+      "en": "Condensate Pan Treatment Tablets (30 ct)",
+      "name": "Tabletas para bandeja de condensado (30 unidades)"
+    },
+    "pbmat_1b5f7ecd1f594c2eb0d68bacc66ef263": {
+      "en": "PVC Schedule 40 Pipe 3/4 in x 10 ft",
+      "name": "Tubo PVC cédula 40 de 3/4 in x 10 ft"
+    },
+    "pbmat_25edd9a495384a3f98b25432f8dc03cb": {
+      "en": "Insulated Flex Duct 6 in x 25 ft R6",
+      "name": "Ducto flexible aislado 6 in x 25 ft R6"
+    },
+    "pbmat_3e880c3ed5dc43e894394490e398cbb6": {
+      "en": "Foil HVAC Tape 2.5 in x 60 yd",
+      "name": "Cinta de aluminio para HVAC 2.5 in x 60 yd"
+    },
+    "pbmat_d41e0d4bdb564647b5d1ed3d9a4e466b": {
+      "en": "Water Based Duct Mastic (Gallon)",
+      "name": "Mastique para ductos base agua (galón)"
+    },
+    "pbmat_7e54c16e582b43cea86a432c71054d10": {
+      "en": "Foam Pipe Insulation 3/4 in x 6 ft",
+      "name": "Aislamiento de espuma para tubería 3/4 in x 6 ft"
+    },
+    "pbmat_6be0e150b92141d2a715405c853fd6cf": {
+      "en": "Starting Collar 6 in",
+      "name": "Collarín de arranque 6 in"
+    },
+    "pbmat_d80f1281109143eeaf9f8da8a650bb99": {
+      "en": "HDX 20x25x1 MERV 13 Pleated Filter",
+      "name": "Filtro plisado HDX 20x25x1 MERV 13"
+    },
+    "pbmat_66b46f9da456432384d39abaeeaf8eff": {
+      "en": "HDX 16x25x1 MERV 12 Pleated Filter (12-Pack)",
+      "name": "Filtro plisado HDX 16x25x1 MERV 12 (paquete de 12)"
+    },
+    "pbmat_17b9287c2b74442f8d69891f41e33c93": {
+      "en": "HDX 16x25x1 MERV 13 Pleated Filter",
+      "name": "Filtro plisado HDX 16x25x1 MERV 13"
+    },
+    "pbmat_05bf58baa46245e799ff7ae8008652a2": {
+      "en": "Thermostat Wire (10 ft)",
+      "name": "Cable de termostato (10 ft)"
+    },
+    "pbmat_1c2ec38b5dae451bbb75c636aebafb34": {
+      "en": "Google Nest Thermostat",
+      "name": "Termostato Google Nest"
+    },
+    "pbmat_ca844a02abac4546ac79c28456604a05": {
+      "en": "1 Gal. Foaming Coil and Condenser Cleaner",
+      "name": "Limpiador espumoso para serpentines y condensador, 1 galón"
+    },
+    "pbmat_13013c1e28fa4fb9ae431e39f37d2c4e": {
+      "en": "SANI-CND Disinfectant is an EPA-registered disinfectant coils and drain pans of HVAC/R equipment.",
+      "name": "Desinfectante SANI-CND para serpentines y bandejas (registrado EPA), 1 galón"
+    },
+    "pbmat_3086045c715f460e94618de26aa3f6d5": {
+      "en": "32 oz. Foaming Coil Cleaner Spray",
+      "name": "Limpiador espumoso para serpentines en spray, 32 oz"
+    },
+    "pbmat_9c3a0f0c8e5f4fce965cbc62f4dd4c76": {
+      "en": "Contactor 1-Pole 30A 24V",
+      "name": "Contactor de 1 polo 30A 24V"
+    },
+    "pbmat_5649925a9cc54a1f8340d2e814f53d2e": {
+      "en": "Dual Run Capacitor 30/5 MFD 440V",
+      "name": "Capacitor doble 30/5 MFD 440V"
+    },
+    "pbmat_1231f97eb29c4be1aa83e08a95ab4ce3": {
+      "en": "Dual Run Capacitor 50/5 MFD 440V",
+      "name": "Capacitor doble 50/5 MFD 440V"
+    },
+    "pbmat_65c185fe1bbb477d957b9bbcdc482cb0": {
+      "en": "Dual Run Capacitor 70/7.5 MFD 440V",
+      "name": "Capacitor doble 70/7.5 MFD 440V"
+    },
+    "pbmat_2497db08e5614482abc9cd077828858b": {
+      "en": "Liquid Line Filter Drier 3/8 in Sweat",
+      "name": "Filtro secador de línea de líquido 3/8 in soldable"
+    },
+    "pbmat_449583339db3435090647c789848c4cc": {
+      "en": "MAPP Gas Cylinder 14.1 oz",
+      "name": "Cilindro de gas MAPP 14.1 oz"
+    },
+    "pbmat_68abd544d11c4233b0d85a74b89e0ada": {
+      "en": "Leak Detector Solution 8 oz",
+      "name": "Solución detectora de fugas 8 oz"
+    },
+    "pbmat_f0014265b4714e22a5ed2238f9b70cb6": {
+      "en": "Sil-Phos Brazing Rods 1/8 in x 18 in (10 Rods)",
+      "name": "Varillas de soldadura Sil-Phos 1/8 in x 18 in (10 varillas)"
+    },
+    "pbmat_44c4d9b214374deaa25ec295ba997921": {
+      "en": "UV Leak Detection Dye Capsule 0.5 oz",
+      "name": "Cápsula de tinte UV para detección de fugas 0.5 oz"
+    },
+    "pbmat_1131858c621944aab6f9116c1702160b": {
+      "en": "Vacuum Pump Oil 11 oz",
+      "name": "Aceite para bomba de vacío 11 oz"
+    },
+    "pbmat_6518999f3e4d48b5ad0e21b70f81277c": {
+      "en": "Locking Refrigerant Caps 1/4 in (12-Pack)",
+      "name": "Tapas de seguridad para puertos de refrigerante 1/4 in (paquete de 12)"
+    },
+    "pbmat_649f32fa867145c49b9148770921cec3": {
+      "en": "Dual Run Capacitor 35/5 MFD 440V",
+      "name": "Capacitor doble 35/5 MFD 440V"
+    },
+    "pbmat_3f4fee35777242a38bce05234b9ea72f": {
+      "en": "Bi-Flow Filter Drier 3/8 in ODF (Heat Pump)",
+      "name": "Filtro secador bidireccional 3/8 in ODF (bomba de calor)"
+    },
+    "pbmat_34eb994ecfc042f198c4469344c70f92": {
+      "en": "Dual Run Capacitor 60/5 MFD 440V",
+      "name": "Capacitor doble 60/5 MFD 440V"
+    },
+    "pbmat_545af5571a7f47efa6c5da7277932150": {
+      "en": "Run Capacitor 5 MFD 440V (Oval)",
+      "name": "Capacitor de marcha 5 MFD 440V (ovalado)"
+    },
+    "pbmat_77bb7d7856f844458a9379bf0b176db5": {
+      "en": "Run Capacitor 7.5 MFD 440V (Oval)",
+      "name": "Capacitor de marcha 7.5 MFD 440V (ovalado)"
+    },
+    "pbmat_eb0d81c590024aa9b21467b6dffd16c0": {
+      "en": "Run Capacitor 10 MFD 440V (Oval)",
+      "name": "Capacitor de marcha 10 MFD 440V (ovalado)"
+    },
+    "pbmat_dcf60b0c0e934f3694c02dd3f2d830f1": {
+      "en": "Contactor 2-Pole 40A 24V",
+      "name": "Contactor de 2 polos 40A 24V"
+    },
+    "pbmat_676ed67da0f44e1c8b960771c8872052": {
+      "en": "Fan Relay 24V SPDT",
+      "name": "Relé de ventilador 24V SPDT"
+    },
+    "pbmat_31b3a038072448cba36069d763a6fe50": {
+      "en": "Transformer 24V 40VA",
+      "name": "Transformador 24V 40VA"
+    },
+    "pbmat_ace4960f758245a3acbda8bfaeaf1dc1": {
+      "en": "Blade Fuse 3 Amp ATC",
+      "name": "Fusible de cuchilla 3 A ATC"
+    },
+    "pbmat_c4dabaf50bbb4c1193a49730b3d2adad": {
+      "en": "Blade Fuse 5 Amp ATC",
+      "name": "Fusible de cuchilla 5 A ATC"
+    },
+    "pbmat_7eefdd340032418093ecb28d5ca5c0e9": {
+      "en": "HVAC Surge Protector 120/240V",
+      "name": "Protector contra sobretensiones HVAC 120/240V"
+    },
+    "pbmat_2275a276d82d4fac96e86fc3d37b9f8c": {
+      "en": "Condenser Fan Motor 1/4-1/6 HP 1075 RPM 208-230V",
+      "name": "Motor de ventilador de condensador 1/4-1/6 HP 1075 RPM 208-230V"
+    },
+    "pbmat_eb24b94e0f5041a7875eb504310f66cd": {
+      "en": "Condenser Fan Motor 1/3 HP 1075 RPM 208-230V",
+      "name": "Motor de ventilador de condensador 1/3 HP 1075 RPM 208-230V"
+    },
+    "pbmat_edf920b249b943d094596ff176c59978": {
+      "en": "Blower Motor 1/6-1/2 HP 1075 RPM 115V",
+      "name": "Motor del soplador 1/6-1/2 HP 1075 RPM 115V"
+    },
+    "pbmat_734454c55bf24dc5819d9b9202356352": {
+      "en": "AC Disconnect 60A Non-Fused",
+      "name": "Desconectador de AC 60A sin fusibles"
+    },
+    "pbmat_ba7008cc8aea413c88ef888e4f1a7a02": {
+      "en": "AC Whip 3/4 in x 6 ft 8/2",
+      "name": "Látigo eléctrico (whip) para AC 3/4 in x 6 ft 8/2"
+    },
+    "pbmat_fc23c92d8a864221b22794e8bb61fb57": {
+      "en": "Wire Connector Assortment (150)",
+      "name": "Surtido de conectores de cable (150)"
+    },
+    "pbmat_c2daf0adf0934342b4403bb3330a274e": {
+      "en": "Electrical Tape 3/4 in x 66 ft",
+      "name": "Cinta eléctrica 3/4 in x 66 ft"
+    },
+    "pbmat_8010cc3485c84e339136ae3d16496957": {
+      "en": "Cable Zip Ties 11 in UV Black (100)",
+      "name": "Amarres plásticos 11 in UV negros (100)"
+    },
+    "pbmat_dfedcae47293454984ede02b7d0dad4d": {
+      "en": "PVC 90 Elbow 3/4 in",
+      "name": "Codo PVC 90° de 3/4 in"
+    },
+    "pbmat_484452d7c45545e5ab627e21e410a5a6": {
+      "en": "PVC Tee 3/4 in",
+      "name": "Tee PVC de 3/4 in"
+    },
+    "pbmat_72be37b1745043918a096742d3fa1f3c": {
+      "en": "PVC Coupling 3/4 in",
+      "name": "Cople PVC de 3/4 in"
+    },
+    "pbmat_ff97f2bff7e24ac598236dae57938de9": {
+      "en": "PVC Male Adapter 3/4 in",
+      "name": "Adaptador macho PVC de 3/4 in"
+    },
+    "pbmat_7c362c9b6f9247019d44ff70d51ab9bd": {
+      "en": "PVC Cap 3/4 in",
+      "name": "Tapón PVC de 3/4 in"
+    },
+    "pbmat_d2db20324b1144d087e4acf9e45ba0ea": {
+      "en": "PVC Primer and Cement Combo 8 oz",
+      "name": "Combo de primer y cemento PVC 8 oz"
+    },
+    "pbmat_fba9d0e61f0a4b58878889be9f758402": {
+      "en": "Inline Condensate Safety Switch (SS1)",
+      "name": "Interruptor de seguridad de condensado en línea (SS1)"
+    },
+    "pbmat_f15dff53f8e04aa99c6fd215f7786bf0": {
+      "en": "Clear Vinyl Tubing 3/8 in ID x 20 ft",
+      "name": "Manguera de vinilo transparente 3/8 in ID x 20 ft"
+    },
+    "pbmat_06a0ef03ace34106bd622ffa2156256a": {
+      "en": "Insulated Flex Duct 4 in x 25 ft R6",
+      "name": "Ducto flexible aislado 4 in x 25 ft R6"
+    },
+    "pbmat_2bac38e4b5f2490d9d96ca0ceeb1f93d": {
+      "en": "Insulated Flex Duct 8 in x 25 ft R6",
+      "name": "Ducto flexible aislado 8 in x 25 ft R6"
+    },
+    "pbmat_0c4226934afc477f8fe6d3d5544956c1": {
+      "en": "Insulated Flex Duct 10 in x 25 ft R6",
+      "name": "Ducto flexible aislado 10 in x 25 ft R6"
+    },
+    "pbmat_5674afa140444c7cb59dd860a662367c": {
+      "en": "Insulated Flex Duct 12 in x 25 ft R6",
+      "name": "Ducto flexible aislado 12 in x 25 ft R6"
+    },
+    "pbmat_0f95b936c1e3463ebf34a508512590b8": {
+      "en": "Insulated Flex Duct 14 in x 25 ft R6",
+      "name": "Ducto flexible aislado 14 in x 25 ft R6"
+    },
+    "pbmat_8b64f5f0732c4daba3237435fe27bb71": {
+      "en": "Starting Collar 4 in",
+      "name": "Collarín de arranque 4 in"
+    },
+    "pbmat_a97d6d7c0b484fe5a2abf9d90179c5d9": {
+      "en": "Starting Collar 8 in",
+      "name": "Collarín de arranque 8 in"
+    },
+    "pbmat_3465d06c214d49f096cd18cd276a581a": {
+      "en": "Starting Collar 12 in",
+      "name": "Collarín de arranque 12 in"
+    },
+    "pbmat_695fcfaae0b3418b8dcbceab3dc2ae70": {
+      "en": "Starting Collar 14 in",
+      "name": "Collarín de arranque 14 in"
+    },
+    "pbmat_cb6ff0a9691c4e2db7b8e52bdaee1d77": {
+      "en": "Blower Wheel",
+      "name": "Turbina del soplador"
+    },
+    "pbmat_81ad3e99e8154dc68506682335e5350e": {
+      "en": "Evaporator Motor",
+      "name": "Motor del evaporador"
+    },
+    "pbmat_91fed56af2524c8fb52c171653cf5ead": {
+      "en": "Blower motor, PSC - 1/4 HP 208-230V",
+      "name": "Motor del soplador PSC, 1/4 HP 208-230V"
+    },
+    "pbmat_3730279901db4c26b93c0e64a1b38b4b": {
+      "en": "Blower motor, PSC - 1/3 HP 208-230V",
+      "name": "Motor del soplador PSC, 1/3 HP 208-230V"
+    },
+    "pbmat_843a185582ef4480a87d06b6b55f7012": {
+      "en": "Blower motor, PSC - 1/2 HP 208-230V",
+      "name": "Motor del soplador PSC, 1/2 HP 208-230V"
+    },
+    "pbmat_bf6ef6097bfb4c4ea91e508f4c4df14b": {
+      "en": "Blower motor, PSC - 3/4 HP 208-230V",
+      "name": "Motor del soplador PSC, 3/4 HP 208-230V"
+    },
+    "pbmat_84bbc91bff464d41b7926d56adf72279": {
+      "en": "Blower motor, ECM universal replacement - 1/2 HP",
+      "name": "Motor del soplador ECM universal de reemplazo, 1/2 HP"
+    },
+    "pbmat_3a8b61bb0d9740ea9972bc7222509e81": {
+      "en": "Blower motor, ECM universal replacement - 3/4 HP",
+      "name": "Motor del soplador ECM universal de reemplazo, 3/4 HP"
+    },
+    "pbmat_511c725174c24dcf863710665be620cf": {
+      "en": "Blower motor, ECM universal replacement - 1 HP",
+      "name": "Motor del soplador ECM universal de reemplazo, 1 HP"
+    },
+    "pbmat_2b510e4358b64fbc9423049f1489e9b4": {
+      "en": "Condenser fan blade - Match diameter and pitch",
+      "name": "Aspa de ventilador de condensador, según diámetro y paso"
+    },
+    "pbmat_bae887e997384329afa844afdd686ffc": {
+      "en": "Motor mounting kit (belly band)",
+      "name": "Kit de montaje de motor (belly band)"
+    },
+    "pbmat_1835cbb4d9fa4178b69257c5d0652cd4": {
+      "en": "Dual run capacitor - 80/7.5 MFD 440V",
+      "name": "Capacitor doble 80/7.5 MFD 440V"
+    },
+    "pbmat_cf33f447d7714f2b87c3289f20bbca28": {
+      "en": "Potential relay",
+      "name": "Relé potencial"
+    },
+    "pbmat_f78fe2f8247b4d398e3f05d9f3b6d154": {
+      "en": "Time delay relay",
+      "name": "Relé de retardo de tiempo"
+    },
+    "pbmat_f9bdb931456c407083a909eca08d2830": {
+      "en": "Pressure switch - High pressure",
+      "name": "Interruptor de alta presión"
+    },
+    "pbmat_b71b581f680a49248007bc5dc126cbdc": {
+      "en": "Pressure switch - Low pressure",
+      "name": "Interruptor de baja presión"
+    },
+    "pbmat_6f7b2eea40d14d548ec4b1a9e8b0a1f4": {
+      "en": "Crankcase heater",
+      "name": "Calentador de cárter (crankcase heater)"
+    },
+    "pbmat_2713c2ccc9b04b09a796506327e50d13": {
+      "en": "Air handler fan control board (universal)",
+      "name": "Tarjeta de control de ventilador de manejadora (universal)"
+    },
+    "pbmat_80d6ee58620640dd86f05ba70a339786": {
+      "en": "Defrost control board (heat pump)",
+      "name": "Tarjeta de control de descongelación (bomba de calor)"
+    },
+    "pbmat_a2b27f15636744ee9cc13a8a7316f9a9": {
+      "en": "Defrost sensor",
+      "name": "Sensor de descongelación"
+    },
+    "pbmat_3ada4dd23c074ed09bd91e042f3bf0e6": {
+      "en": "Disconnect box 60A - Fused",
+      "name": "Caja de desconexión 60A con fusibles"
+    },
+    "pbmat_321cb9c8739041cf9ffc379a08659e2a": {
+      "en": "Cartridge fuse (pair) - 30A",
+      "name": "Fusibles de cartucho (par) 30A"
+    },
+    "pbmat_812ad8f38f3340dca0258d96dd5a8ec4": {
+      "en": "Cartridge fuse (pair) - 40A",
+      "name": "Fusibles de cartucho (par) 40A"
+    },
+    "pbmat_f96dc6fa13344a85a3c62fda8765d762": {
+      "en": "Cartridge fuse (pair) - 60A",
+      "name": "Fusibles de cartucho (par) 60A"
+    },
+    "pbmat_a71897330e354777972148f07549077a": {
+      "en": "Thermostat wire (250 ft roll) - 18/5",
+      "name": "Cable de termostato 18/5 (rollo de 250 ft)"
+    },
+    "pbmat_737c6a49e1df4e1f8a63562ed9cd9386": {
+      "en": "Thermostat wire (250 ft roll) - 18/8",
+      "name": "Cable de termostato 18/8 (rollo de 250 ft)"
+    },
+    "pbmat_ac734d460a6d48759cf801814894c165": {
+      "en": "Heat strip kit - 20 kW",
+      "name": "Kit de resistencias de calefacción 20 kW"
+    },
+    "pbmat_1140a35ee3f8409eb9d35508cf83d208": {
+      "en": "Heat strip kit - 10 kW",
+      "name": "Kit de resistencias de calefacción 10 kW"
+    },
+    "pbmat_abb0b7fe1ab3464f949d5b6483699887": {
+      "en": "Heat strip kit - 8 kW",
+      "name": "Kit de resistencias de calefacción 8 kW"
+    },
+    "pbmat_ebc6f366c3354425ba34749f54a5571c": {
+      "en": "Heat sequencer",
+      "name": "Secuenciador de calefacción"
+    },
+    "pbmat_ca785f75a5204791a0cda1844bc26747": {
+      "en": "Heat strip limit switch",
+      "name": "Interruptor límite de resistencias de calefacción"
+    },
+    "pbmat_58352812ef46424e941586cc735881fd": {
+      "en": "Fusible link",
+      "name": "Enlace fusible (fusible térmico)"
+    },
+    "pbmat_957d0d23c9804513a90b1e5617155d7b": {
+      "en": "Refrigerant - R-410A",
+      "name": "Refrigerante R-410A"
+    },
+    "pbmat_7f9ca0a84050473d8210e5145f3e7024": {
+      "en": "Refrigerant - R-454B",
+      "name": "Refrigerante R-454B"
+    },
+    "pbmat_e651b106a1184627a4a2772685daeb8e": {
+      "en": "Refrigerant - R-32",
+      "name": "Refrigerante R-32"
+    },
+    "pbmat_cf4edbd15edc45168e64a3427d4ad33a": {
+      "en": "Refrigerant - R-22",
+      "name": "Refrigerante R-22"
+    },
+    "pbmat_978f73afe7d44b9a9db78a81875a03fd": {
+      "en": "Refrigerant - R-407C (R-22 replacement)",
+      "name": "Refrigerante R-407C (sustituto del R-22)"
+    },
+    "pbmat_3ed6b363241a4c8b8298292d58e57906": {
+      "en": "Liquid line filter drier - 3/8 in sweat, 8 cu in",
+      "name": "Filtro secador de línea de líquido 3/8 in soldable, 8 cu in"
+    },
+    "pbmat_289a2a0866bc44879d79ff66b5b327ac": {
+      "en": "Liquid line filter drier - 3/8 in sweat, 16 cu in",
+      "name": "Filtro secador de línea de líquido 3/8 in soldable, 16 cu in"
+    },
+    "pbmat_94dc74a9d5fe46c18a5e5451b95fd76d": {
+      "en": "Liquid line filter drier - 1/2 in sweat, 16 cu in",
+      "name": "Filtro secador de línea de líquido 1/2 in soldable, 16 cu in"
+    },
+    "pbmat_71ac386286314506bb5834ed88348e9c": {
+      "en": "Liquid line filter drier - 3/8 in flare",
+      "name": "Filtro secador de línea de líquido 3/8 in flare"
+    },
+    "pbmat_f325b2b36dbe451daaaf18ecc7afebf7": {
+      "en": "Bi-flow filter drier (heat pump) - 1/2 in sweat",
+      "name": "Filtro secador bidireccional (bomba de calor) 1/2 in soldable"
+    },
+    "pbmat_44c617ec92e4487e9c34bb55c9e035bb": {
+      "en": "Suction line filter drier (burnout clean-up) - 5/8 in",
+      "name": "Filtro secador de succión (limpieza por quemadura) 5/8 in"
+    },
+    "pbmat_53dbe461f22b4e1e8f725d999e50ecd6": {
+      "en": "Suction line filter drier (burnout clean-up) - 3/4 in",
+      "name": "Filtro secador de succión (limpieza por quemadura) 3/4 in"
+    },
+    "pbmat_e6dd44256a144f8bb1c0aae0417e05d0": {
+      "en": "Suction line filter drier (burnout clean-up) - 7/8 in",
+      "name": "Filtro secador de succión (limpieza por quemadura) 7/8 in"
+    },
+    "pbmat_0d61e402bde84857b3e81c8473a111ba": {
+      "en": "Service valve - Liquid line 3/8 in",
+      "name": "Válvula de servicio de línea de líquido 3/8 in"
+    },
+    "pbmat_5fc33e539fe041d79ab25907fc9e0cfb": {
+      "en": "Service valve - Suction line 3/4 in",
+      "name": "Válvula de servicio de línea de succión 3/4 in"
+    },
+    "pbmat_c1127934662945aa895042a0bf1aed4e": {
+      "en": "Service valve - Suction line 7/8 in",
+      "name": "Válvula de servicio de línea de succión 7/8 in"
+    },
+    "pbmat_1420e5ebd83b482082f1cebdf51aeb0f": {
+      "en": "Schrader valve cores (6 pack)",
+      "name": "Núcleos de válvula Schrader (paquete de 6)"
+    },
+    "pbmat_2ca600a0e78945b493a743adca34a4c8": {
+      "en": "Brass service caps 1/4 in (pack)",
+      "name": "Tapas de servicio de latón 1/4 in (paquete)"
+    },
+    "pbmat_dc734cd2654d427b8913bf22b8134951": {
+      "en": "TXV, R-410A - 1.5-3 ton",
+      "name": "Válvula de expansión TXV R-410A, 1.5-3 toneladas"
+    },
+    "pbmat_ca2dec605fee4109b11c928d11689c30": {
+      "en": "TXV, R-410A - 3.5-5 ton",
+      "name": "Válvula de expansión TXV R-410A, 3.5-5 toneladas"
+    },
+    "pbmat_98b8a4c8c80940deba0b220b05448b33": {
+      "en": "Reversing valve (heat pump)",
+      "name": "Válvula reversible (bomba de calor)"
+    },
+    "pbmat_17713f4ce5f24f10bed8c76749c93ad0": {
+      "en": "Sight glass with moisture indicator 3/8 in",
+      "name": "Visor con indicador de humedad 3/8 in"
+    },
+    "pbmat_8779978ab5c542dab8178a00371d11ac": {
+      "en": "Copper coupling - 3/8 in",
+      "name": "Cople de cobre 3/8 in"
+    },
+    "pbmat_4e6d20e26a704fec8aa153915badc406": {
+      "en": "Copper coupling - 3/4 in",
+      "name": "Cople de cobre 3/4 in"
+    },
+    "pbmat_3aec4f5c04a64bdb8759673b14ae155b": {
+      "en": "Copper coupling - 7/8 in",
+      "name": "Cople de cobre 7/8 in"
+    },
+    "pbmat_0cb59211d46d4c63b288d510cd57fdbd": {
+      "en": "Copper elbow 90 degree - 3/4 in",
+      "name": "Codo de cobre 90° de 3/4 in"
+    },
+    "pbmat_816e312ea0664a5098f3cff7d10b2ff4": {
+      "en": "Copper elbow 90 degree - 7/8 in",
+      "name": "Codo de cobre 90° de 7/8 in"
+    },
+    "pbmat_7fde0dc52b9a4a7d9571781bc3c3cda7": {
+      "en": "ACR copper tubing (20 ft coil) - 3/8 in",
+      "name": "Tubería de cobre ACR 3/8 in (rollo de 20 ft)"
+    },
+    "pbmat_b59efae3da0340d5b91be654bd74f443": {
+      "en": "ACR copper tubing (50 ft coil) - 3/4 in",
+      "name": "Tubería de cobre ACR 3/4 in (rollo de 50 ft)"
+    },
+    "pbmat_edaa2056954e474a8514481a464da68a": {
+      "en": "ACR copper tubing (50 ft coil) - 7/8 in",
+      "name": "Tubería de cobre ACR 7/8 in (rollo de 50 ft)"
+    },
+    "pbmat_d6b8411f9dca4c4f83d0e7244a68a616": {
+      "en": "Nitrogen cylinder exchange (125 cf)",
+      "name": "Intercambio de cilindro de nitrógeno (125 cf)"
+    },
+    "pbmat_91ca750a6d83416d91c2cabf8bb812c5": {
+      "en": "Brazing rod 15% silver (pack)",
+      "name": "Varilla de soldadura 15% plata (paquete)"
+    },
+    "pbmat_c4c80583052d487abab175969b0484a8": {
+      "en": "Torch gas cylinder exchange - Oxygen",
+      "name": "Intercambio de cilindro de gas para soplete: oxígeno"
+    },
+    "pbmat_f4ee85c1e2ca40408472e09e54b2f598": {
+      "en": "Torch gas cylinder exchange - Acetylene",
+      "name": "Intercambio de cilindro de gas para soplete: acetileno"
+    },
+    "pbmat_5924e8878df948b98917446f7e35859a": {
+      "en": "Refrigerant leak sealant",
+      "name": "Sellador de fugas de refrigerante"
+    },
+    "pbmat_b87251183efd400fa7c2f4f180e58f21": {
+      "en": "Acid test kit",
+      "name": "Kit de prueba de acidez"
+    },
+    "pbmat_6cdd9e8f0e7a4d1cad2f9bf17b525106": {
+      "en": "Acid neutralizer",
+      "name": "Neutralizador de condensado ácido"
+    },
+    "pbmat_42f87e7c9744474ea4500ffa1a628a93": {
+      "en": "Refrigerant thread sealant",
+      "name": "Sellador de roscas para refrigerante"
+    },
+    "pbmat_7bc28e97013043cba37494651412603b": {
+      "en": "Premium Pleated filter 1 in, MERV 13 - 12x24x1",
+      "name": "Filtro plisado premium 1 in MERV 13, 12x24x1"
+    },
+    "pbmat_6f5a9e190d3b4060abdc99e35213faf4": {
+      "en": "Premium Pleated filter 1 in, MERV 13 - 14x20x1",
+      "name": "Filtro plisado premium 1 in MERV 13, 14x20x1"
+    },
+    "pbmat_615cbfc028034bddbb396c4b6c5d6d14": {
+      "en": "Premium Pleated filter 1 in, MERV 13 - 14x25x1",
+      "name": "Filtro plisado premium 1 in MERV 13, 14x25x1"
+    },
+    "pbmat_8de8fcd6987b480ab11bbd088f5a1d34": {
+      "en": "Premium Pleated filter 1 in, MERV 13 - 16x20x1",
+      "name": "Filtro plisado premium 1 in MERV 13, 16x20x1"
+    },
+    "pbmat_a83b92e06cbb48cdae23384abdaad088": {
+      "en": "Premium Pleated filter 1 in, MERV 13 - 18x18x1",
+      "name": "Filtro plisado premium 1 in MERV 13, 18x18x1"
+    },
+    "pbmat_cf96ac8d423347fe9816933acf87ad60": {
+      "en": "Premium Pleated filter 1 in, MERV 14 - 20x20x1",
+      "name": "Filtro plisado premium 1 in MERV 14, 20x20x1"
+    },
+    "pbmat_7676ff9079df4d578bfb902b4d35b211": {
+      "en": "Premium Pleated filter 1 in, MERV 13 - 20x30x1",
+      "name": "Filtro plisado premium 1 in MERV 13, 20x30x1"
+    },
+    "pbmat_1744fa539ffb44f5a39757c59d8da8be": {
+      "en": "Premium Pleated filter 1 in, MERV 10 - 24x24x1",
+      "name": "Filtro plisado premium 1 in MERV 10, 24x24x1"
+    },
+    "pbmat_5c8448a7507743dd8c300c7613d74487": {
+      "en": "Media filter, MERV 11 - 16x25x4",
+      "name": "Filtro media MERV 11, 16x25x4"
+    },
+    "pbmat_9238a1f1fd7649478cc52d56dccef4c6": {
+      "en": "Media filter, MERV 11 - 20x20x4",
+      "name": "Filtro media MERV 11, 20x20x4"
+    },
+    "pbmat_97eae1d1e96d479aa3075764de8aa4d5": {
+      "en": "Media filter, MERV 11 - 20x25x4",
+      "name": "Filtro media MERV 11, 20x25x4"
+    },
+    "pbmat_54d47c89968a4aaaa5479f69347f75c4": {
+      "en": "Media filter, MERV 11 - 16x25x5",
+      "name": "Filtro media MERV 11, 16x25x5"
+    },
+    "pbmat_9327ea47558d49828d4e07be3474db2e": {
+      "en": "Media filter, MERV 13 - 20x25x5",
+      "name": "Filtro media MERV 13, 20x25x5"
+    },
+    "pbmat_1ec3433f396147c880416f72a2a89e7a": {
+      "en": "Washable electrostatic filter - 20x25x1",
+      "name": "Filtro electrostático lavable 20x25x1"
+    },
+    "pbmat_8e5d953c67934fcb9a47306c53b21021": {
+      "en": "Condensate trap with cleanout 3/4 in",
+      "name": "Trampa de condensado con registro de limpieza 3/4 in"
+    },
+    "pbmat_859801782e7841dc978a5337da2b7474": {
+      "en": "Secondary drain pan 30x60 in",
+      "name": "Bandeja de drenaje secundaria 30x60 in"
+    },
+    "pbmat_73a732d031d74d1b9600b9f1b391e30f": {
+      "en": "Drain line insulation 7/8 in x 6 ft",
+      "name": "Aislamiento para línea de drenaje 7/8 in x 6 ft"
+    },
+    "pbmat_ec504457d8524355abe0caa943de7798": {
+      "en": "Starting collar - 10 in",
+      "name": "Collarín de arranque 10 in"
+    },
+    "pbmat_9480548f632446feb8acc8b8c563d468": {
+      "en": "Duct straps 36 in",
+      "name": "Correas para ducto 36 in"
+    },
+    "pbmat_fd019061c4a241bd82fc8457c907a939": {
+      "en": "Sheet metal screws (box)",
+      "name": "Tornillos para lámina (caja)"
+    },
+    "pbmat_570641fa545644e896bea345a63d8ec2": {
+      "en": "Duct board R-6 4x10 ft sheet",
+      "name": "Plancha de duct board R-6 de 4x10 ft"
+    },
+    "pbmat_56e4beae1d6d4685b951e409880036c8": {
+      "en": "Duct wrap insulation R-6 (roll)",
+      "name": "Aislamiento envolvente para ductos R-6 (rollo)"
+    },
+    "pbmat_eb748ade215646048a257a810cccf04d": {
+      "en": "Supply register - 10x6 in",
+      "name": "Rejilla de suministro 10x6 in"
+    },
+    "pbmat_f2f36901a23b492285d6e715cfaacd56": {
+      "en": "Supply register - 12x6 in",
+      "name": "Rejilla de suministro 12x6 in"
+    },
+    "pbmat_6d2bf52981274366956aa54234d90314": {
+      "en": "Ceiling diffuser 10x10 in",
+      "name": "Difusor de techo 10x10 in"
+    },
+    "pbmat_7dc8910a43604127a7da2e282aaa2748": {
+      "en": "Return Air grille w/filter - 20x20 in",
+      "name": "Rejilla de retorno con filtro 20x20 in"
+    },
+    "pbmat_846b56c96cc340fd9ec8af508d71389e": {
+      "en": "Return Air grille w/filter - 20x25 in",
+      "name": "Rejilla de retorno con filtro 20x25 in"
+    },
+    "pbmat_868e9b2c779c4022adb72cbfcc0cdcee": {
+      "en": "Condenser pad 36x36x3 in",
+      "name": "Base para condensador 36x36x3 in"
+    },
+    "pbmat_4692d9f873e84b91a7e991b3e6daf8cc": {
+      "en": "Hurricane tie-down kit",
+      "name": "Kit de anclaje para huracanes (tie-down)"
+    },
+    "pbmat_23a245e175594dd6889075ba15a56599": {
+      "en": "Condenser risers (set)",
+      "name": "Bases elevadoras para condensador (juego)"
+    },
+    "pbmat_1cafd263e3964efa9d73b1406d91480d": {
+      "en": "Line set, 25 ft - 3/8 x 3/4 in",
+      "name": "Tubería de refrigerante (line set) 25 ft, 3/8 x 3/4 in"
+    },
+    "pbmat_ec5cbdf67fea4d1791528b3837a40255": {
+      "en": "Line set, 25 ft - 3/8 x 7/8 in",
+      "name": "Tubería de refrigerante (line set) 25 ft, 3/8 x 7/8 in"
+    },
+    "pbmat_d5aff107e63c4dd687ef40c3d6939499": {
+      "en": "Line set cover 4 in x 8 ft",
+      "name": "Cubierta para line set 4 in x 8 ft"
+    },
+    "pbmat_863881e11fa444bea64090a09aec66e9": {
+      "en": "Suction line insulation, 6 ft - 7/8 in",
+      "name": "Aislamiento de línea de succión 7/8 in, 6 ft"
+    },
+    "pbmat_f05b5f37c86a479289a41f330a6a660a": {
+      "en": "Insulation tape (roll)",
+      "name": "Cinta para aislamiento (rollo)"
+    },
+    "pbmat_decad31cd51a4656a00ec8965e966470": {
+      "en": "Vibration pads (set of 4)",
+      "name": "Almohadillas antivibración (juego de 4)"
+    },
+    "pbmat_0523d17c66b84c7f8d9298ad6b38239c": {
+      "en": "Air handler hanging kit",
+      "name": "Kit de soporte (colgado) para manejadora"
+    },
+    "pbmat_159dc9a619bb4ce7b72134ed31ec60c5": {
+      "en": "Mini split line set, 25 ft - 1/4 x 3/8 in",
+      "name": "Line set para mini split 25 ft, 1/4 x 3/8 in"
+    },
+    "pbmat_b9c687380a5b4de8a7ffdb420a6eec81": {
+      "en": "Mini split line set, 25 ft - 1/4 x 1/2 in",
+      "name": "Line set para mini split 25 ft, 1/4 x 1/2 in"
+    },
+    "pbmat_e8e1732b99bf4e9daf221fad2fbbf33a": {
+      "en": "Mini split communication wire 14/4",
+      "name": "Cable de comunicación para mini split 14/4"
+    },
+    "pbmat_f30306d497ba48789b94f037c73a7107": {
+      "en": "Mini split wall bracket",
+      "name": "Soporte de pared para mini split"
+    },
+    "pbmat_4308051602324956b39526311e07cfb0": {
+      "en": "Mini split drain hose",
+      "name": "Manguera de drenaje para mini split"
+    },
+    "pbmat_a1373ad7492c4a12b3d7d1c761d32137": {
+      "en": "UV light unit (in-duct)",
+      "name": "Unidad de luz UV (en ducto)"
+    },
+    "pbmat_c802f431b5d04a838b98d63953f6d860": {
+      "en": "UV replacement bulb",
+      "name": "Bombillo UV de repuesto"
+    },
+    "pbmat_29cac2692dcf4c359fbd9070cc3e577f": {
+      "en": "In-duct air purifier",
+      "name": "Purificador de aire en ducto"
+    },
+    "pbmat_1fdb6ad627bd4186ac948667c3bc50e0": {
+      "en": "No-rinse evaporator coil cleaner (aerosol)",
+      "name": "Limpiador de serpentín evaporador sin enjuague (aerosol)"
+    },
+    "pbmat_29bdab231a314e3e8a42b8061fdc8b76": {
+      "en": "Condensate drain line cleaner",
+      "name": "Limpiador de línea de drenaje de condensado"
+    },
+    "pbmat_29584077ce264940b06d8c39837c9e04": {
+      "en": "Electrical contact cleaner",
+      "name": "Limpiador de contactos eléctricos"
+    },
+    "pbmat_959e9609676942e39cdb29687bcd6d10": {
+      "en": "Wire terminals, assorted (box)",
+      "name": "Terminales de cable surtidos (caja)"
+    },
+    "pbmat_8456e5070dbc480f9a89abb0fca19547": {
+      "en": "Silicone sealant (tube)",
+      "name": "Sellador de silicona (tubo)"
+    },
+    "pbmat_d16673ede84d475d91411894d785a3fc": {
+      "en": "Duct seal putty 1 lb",
+      "name": "Masilla selladora para ductos 1 lb"
+    },
+    "pbmat_f9cdc8c75eb54beb88f2c00da3d7ec69": {
+      "en": "Shop supplies flat charge",
+      "name": "Cargo fijo por insumos de taller"
+    },
+    "pbmat_861aeb2323dd40feb24ffaff1a12aca2": {
+      "en": "Start capacitor - 88-108 MFD 250V",
+      "name": "Capacitor de arranque 88-108 MFD 250V"
+    },
+    "pbmat_7c13383f0e9b4870b97ec79b23d57a72": {
+      "en": "Start capacitor - 105-126 MFD 250V",
+      "name": "Capacitor de arranque 105-126 MFD 250V"
+    },
+    "pbmat_1389bea8a905477bb886662ae12e9c69": {
+      "en": "Start capacitor - 145-174 MFD 250V",
+      "name": "Capacitor de arranque 145-174 MFD 250V"
+    },
+    "pbmat_2889297a0b5845fdafe2a5a18d17913c": {
+      "en": "Start capacitor - 216-259 MFD 250V",
+      "name": "Capacitor de arranque 216-259 MFD 250V"
+    },
+    "pbmat_aab88c2b15344b7a8c14a2b7ef570e4c": {
+      "en": "Start capacitor - 88-108 MFD 330V",
+      "name": "Capacitor de arranque 88-108 MFD 330V"
+    },
+    "pbmat_4b182aad6bd34a38a5162fa4df5a6841": {
+      "en": "Start capacitor - 189-227 MFD 330V",
+      "name": "Capacitor de arranque 189-227 MFD 330V"
+    },
+    "pbmat_8ce37df3fdba4d8f88c79edd80981a82": {
+      "en": "Start capacitor - 243-292 MFD 330V",
+      "name": "Capacitor de arranque 243-292 MFD 330V"
+    },
+    "pbmat_521f1c6a6f964afa847aff5bba1457a3": {
+      "en": "Nitrogeno",
+      "name": "Nitrógeno"
+    },
+    "pbmat_7909c6fc56b24cd3ba4d8a0f6c6fa0cc": {
+      "en": "Pleated filter 2\" MERV 8",
+      "name": "Filtro plisado 2 in MERV 8"
+    },
+    "pbmat_b431fe59c9bc4c43bb17a891b8c7e5ae": {
+      "en": "Pleated filter 2\" MERV 13",
+      "name": "Filtro plisado 2 in MERV 13"
+    },
+    "pbmat_f2d35593e59b4759949a3d4df403d677": {
+      "en": "Pleated filter 4\" MERV 8",
+      "name": "Filtro plisado 4 in MERV 8"
+    },
+    "pbmat_0342bbbf06564235858b525573408fae": {
+      "en": "Pleated filter 4\" MERV 13",
+      "name": "Filtro plisado 4 in MERV 13"
+    },
+    "pbmat_2bba9c2c6de14fb893ee1531da729dce": {
+      "en": "Bag filter MERV 14, 24x24, 6-pocket",
+      "name": "Filtro de bolsas MERV 14, 24x24, 6 bolsas"
+    },
+    "pbmat_f9a14d58cd4b4d859d30171a873b9230": {
+      "en": "Rigid box filter MERV 14, 24x24x12",
+      "name": "Filtro rígido tipo caja MERV 14, 24x24x12"
+    },
+    "pbmat_1b6b67f812c04a3ea96c3adacebe06c5": {
+      "en": "V-belt, A / 4L section",
+      "name": "Correa en V, sección A / 4L"
+    },
+    "pbmat_ca407d928a474309939d0b3f3b7750c8": {
+      "en": "V-belt, B / 5L section",
+      "name": "Correa en V, sección B / 5L"
+    },
+    "pbmat_29d45379b8d74573956d052633a801cd": {
+      "en": "Cogged belt, BX section",
+      "name": "Correa dentada, sección BX"
+    },
+    "pbmat_3a39a0776b7c425bafc7def51d0c55a6": {
+      "en": "Adjustable motor sheave (1VP/2VP)",
+      "name": "Polea ajustable de motor (1VP/2VP)"
+    },
+    "pbmat_09a56394e2f7474b97be8581fd6c26c4": {
+      "en": "Fixed blower sheave (AK/BK)",
+      "name": "Polea fija de soplador (AK/BK)"
+    },
+    "pbmat_1d9f91e0b04c44d9b0718f5a7cf043ea": {
+      "en": "Pillow block bearing, 1\"–1-3/16\"",
+      "name": "Chumacera (pillow block) 1 in a 1-3/16 in"
+    },
+    "pbmat_4f02704423134ff4aafc70de360193bc": {
+      "en": "Pump coupling insert",
+      "name": "Inserto de acoplamiento de bomba"
+    },
+    "pbmat_8591efd49b534f3db59b2ac6b804b8cb": {
+      "en": "Pump mechanical seal kit",
+      "name": "Kit de sello mecánico de bomba"
+    },
+    "pbmat_0559f344f83f4d14a373d899feed9541": {
+      "en": "Contactor 3-pole 40A 24V",
+      "name": "Contactor de 3 polos 40A 24V"
+    },
+    "pbmat_ce4cade3755340788b93f5efaed81286": {
+      "en": "Contactor 3-pole 60A 24V",
+      "name": "Contactor de 3 polos 60A 24V"
+    },
+    "pbmat_d0806332687b4c1c862a335d7e1ca825": {
+      "en": "Motor overload relay",
+      "name": "Relé de sobrecarga de motor"
+    },
+    "pbmat_2161ebf5743745dfb9a536e82643b636": {
+      "en": "Run capacitor, single, 5–15 MFD 440V",
+      "name": "Capacitor de marcha sencillo 5-15 MFD 440V"
+    },
+    "pbmat_5c7ffd1a6a88406bbf9a2c21a71b0d85": {
+      "en": "Run capacitor, dual, 35/5–60/5 MFD 440V",
+      "name": "Capacitor doble 35/5 a 60/5 MFD 440V"
+    },
+    "pbmat_40a974ae25874530ba2d5764319dbecb": {
+      "en": "Run capacitor, dual, 70/7.5–80/7.5 MFD 440V",
+      "name": "Capacitor doble 70/7.5 a 80/7.5 MFD 440V"
+    },
+    "pbmat_93e93713bcb74bc2b048f392d96a4600": {
+      "en": "Start capacitor",
+      "name": "Capacitor de arranque"
+    },
+    "pbmat_85ba42cd0be845daaca2cbee0f54c7b9": {
+      "en": "Hard start kit, commercial",
+      "name": "Kit de arranque (hard start) comercial"
+    },
+    "pbmat_f0093206a1d24eb1b2593e55a95b5352": {
+      "en": "Control transformer 40VA",
+      "name": "Transformador de control 40VA"
+    },
+    "pbmat_4c99a53c394f4160889f8907ef23c0b1": {
+      "en": "Control transformer 75VA",
+      "name": "Transformador de control 75VA"
+    },
+    "pbmat_d720dc5c1e294ef18dad82f448c500f7": {
+      "en": "Time delay relay",
+      "name": "Relé de retardo de tiempo (comercial)"
+    },
+    "pbmat_274100a8dadd409ea43df5f1d03dab34": {
+      "en": "Phase monitor, 3-phase",
+      "name": "Monitor de fases, trifásico"
+    },
+    "pbmat_3a24a1dc1a924bd1b0a1c624977c849c": {
+      "en": "Surge protector, 3-phase",
+      "name": "Protector contra sobretensiones trifásico"
+    },
+    "pbmat_be39f4b08928458298d0975d432777b7": {
+      "en": "Disconnect 60A, non-fused",
+      "name": "Desconectador 60A sin fusibles"
+    },
+    "pbmat_9c136285ea164ba2afa78dc50df066e7": {
+      "en": "Disconnect 60A, fused",
+      "name": "Desconectador 60A con fusibles"
+    },
+    "pbmat_2ef1fff6211e4bce8006eacf8be5394b": {
+      "en": "Condenser fan motor 1/3 HP, 208-230V 1-ph",
+      "name": "Motor de ventilador de condensador 1/3 HP, 208-230V monofásico"
+    },
+    "pbmat_4ba8e1d58ba44a329028499737d5e58d": {
+      "en": "Blower motor 2 HP, 3-ph",
+      "name": "Motor de soplador 2 HP, trifásico"
+    },
+    "pbmat_993c98df4ef54f4ca06950d012a05a06": {
+      "en": "Remote temperature sensor",
+      "name": "Sensor de temperatura remoto"
+    },
+    "pbmat_99f5232f30f743218a5f2e34e961adc0": {
+      "en": "Secondary pan float switch",
+      "name": "Interruptor de flotador para bandeja secundaria"
+    },
+    "pbmat_4952dbb1dde84cf1aad9e02f497fbba0": {
+      "en": "R-134a refrigerant",
+      "name": "Refrigerante R-134a"
+    },
+    "pbmat_e47393d37c8c4cdb991f8e47de0fa6b6": {
+      "en": "Filter drier 3/8\" liquid line",
+      "name": "Filtro secador 3/8 in de línea de líquido"
+    },
+    "pbmat_a9cc895902514f7798a7d34258e34c39": {
+      "en": "TXV 7.5–10 ton",
+      "name": "Válvula de expansión TXV 7.5-10 toneladas"
+    },
+    "pbmat_bcfa0037df4247a082e93a3d850a9066": {
+      "en": "ACR copper 3/8\"",
+      "name": "Cobre ACR 3/8 in"
+    },
+    "pbmat_dc396519b2424b0da02606add7dfd84f": {
+      "en": "Secondary drain pan, large",
+      "name": "Bandeja de drenaje secundaria, grande"
+    },
+    "pbmat_4cf9b48af9cf4ed9ab1d78dd0c036a4f": {
+      "en": "Chiller oil, manufacturer spec",
+      "name": "Aceite para chiller, según fabricante"
+    },
+    "pbmat_29838ead012c4353a72041fc9ab49ab4": {
+      "en": "Chiller temperature sensor",
+      "name": "Sensor de temperatura de chiller"
+    },
+    "pbmat_662cc83e42fe4da38f349072c3ae710e": {
+      "en": "Time-delay fuses, 30–60A (pair)",
+      "name": "Fusibles de retardo 30-60A (par)"
+    },
+    "pbmat_793f88f2cce946f3bad11fbe9c48886f": {
+      "en": "Condenser fan motor 1/2–3/4 HP, 3-ph",
+      "name": "Motor de ventilador de condensador 1/2-3/4 HP, trifásico"
+    },
+    "pbmat_fa6a078c448642df871b44ab0cf86806": {
+      "en": "Condenser fan blade 22\"–26\"",
+      "name": "Aspa de ventilador de condensador 22-26 in"
+    },
+    "pbmat_29ba0c8cdb8748c0ba3a5808fc906e00": {
+      "en": "Blower motor 1/2 HP, 208-230V",
+      "name": "Motor de soplador 1/2 HP, 208-230V"
+    },
+    "pbmat_35082ec2d6e64562bc64228c4cf0ad6e": {
+      "en": "Blower motor 1 HP, 3-ph",
+      "name": "Motor de soplador 1 HP, trifásico"
+    },
+    "pbmat_7cb75ba256dd405bb4222fd10886876b": {
+      "en": "Blower motor 5 HP, 3-ph",
+      "name": "Motor de soplador 5 HP, trifásico"
+    },
+    "pbmat_95e7688348934acabc20feac00da08aa": {
+      "en": "ECM blower motor module",
+      "name": "Módulo de motor de soplador ECM"
+    },
+    "pbmat_246fa28f27d344e7b3e3307ef0cc0b44": {
+      "en": "Commercial programmable thermostat",
+      "name": "Termostato programable comercial"
+    },
+    "pbmat_93a7147d058e46d2ab5cbf34364a06bf": {
+      "en": "Commercial Wi-Fi thermostat",
+      "name": "Termostato Wi-Fi comercial"
+    },
+    "pbmat_61871894a93447c39bd2529079ca87fc": {
+      "en": "Duct / supply air temperature sensor",
+      "name": "Sensor de temperatura de ducto / aire de suministro"
+    },
+    "pbmat_2a75f981d042498b9b43ad9e74016722": {
+      "en": "High or low pressure switch",
+      "name": "Interruptor de alta o baja presión"
+    },
+    "pbmat_aa1c055608d041768d18c3048c32c0bf": {
+      "en": "Freeze stat",
+      "name": "Termostato anticongelación (freeze stat)"
+    },
+    "pbmat_08c7a3d59c424c2c88d8042206641fc7": {
+      "en": "Condensate float switch, in-line",
+      "name": "Interruptor de flotador de condensado, en línea"
+    },
+    "pbmat_0a611a7e6c0e4fcd88813b33765ab38f": {
+      "en": "Chilled water flow switch",
+      "name": "Interruptor de flujo de agua helada"
+    },
+    "pbmat_89d00ce4b67c43b3860ef094270b8080": {
+      "en": "R-410A refrigerant",
+      "name": "Refrigerante R-410A (comercial)"
+    },
+    "pbmat_6a3559374d634fc4a705b8b4ec57a1fd": {
+      "en": "R-454B refrigerant",
+      "name": "Refrigerante R-454B (comercial)"
+    },
+    "pbmat_e464ecb85a124305a70b96d73e4657d6": {
+      "en": "R-32 refrigerant",
+      "name": "Refrigerante R-32 (comercial)"
+    },
+    "pbmat_daafb95e31af4d36827c6012ed4ca780": {
+      "en": "R-407C refrigerant",
+      "name": "Refrigerante R-407C (comercial)"
+    },
+    "pbmat_9813300b9d2d4766a4bef5b88a441adf": {
+      "en": "R-404A refrigerant",
+      "name": "Refrigerante R-404A"
+    },
+    "pbmat_2fb5b17f5bf94ae59901c1662367d1ac": {
+      "en": "R-22 refrigerant (reclaimed)",
+      "name": "Refrigerante R-22 (recuperado)"
+    },
+    "pbmat_535d0315d2204df28ace4e3fc20628da": {
+      "en": "Filter drier 5/8\" liquid line",
+      "name": "Filtro secador 5/8 in de línea de líquido"
+    },
+    "pbmat_13044173d4fc41cda37993938aedb7a5": {
+      "en": "Suction line filter drier 7/8\"",
+      "name": "Filtro secador de succión 7/8 in"
+    },
+    "pbmat_c2ce13ea77284a5b91940e21e6da95b3": {
+      "en": "Replaceable drier core",
+      "name": "Núcleo de filtro secador reemplazable"
+    },
+    "pbmat_443e142d4ce7439fbb3fa13840d9b777": {
+      "en": "TXV 1.5–5 ton",
+      "name": "Válvula de expansión TXV 1.5-5 toneladas"
+    },
+    "pbmat_efb9365a31034a1ea1392a8caf9c2dfd": {
+      "en": "Sight glass / moisture indicator",
+      "name": "Visor / indicador de humedad"
+    },
+    "pbmat_5c1cfec1b9a74288a69cfb74151c7293": {
+      "en": "Service valve 3/8\"",
+      "name": "Válvula de servicio 3/8 in"
+    },
+    "pbmat_32d2929f63c242588a265180a56a4178": {
+      "en": "Service valve 7/8\"",
+      "name": "Válvula de servicio 7/8 in"
+    },
+    "pbmat_105f0ccc29cc4d7eac29ffbbee51f2a9": {
+      "en": "Locking refrigerant caps (pair)",
+      "name": "Tapas de seguridad para refrigerante (par)"
+    },
+    "pbmat_2003a1ee59b54ecfb7fcfa986f264b94": {
+      "en": "ACR copper 7/8\"",
+      "name": "Cobre ACR 7/8 in"
+    },
+    "pbmat_d0a0fc8391b041e09c5adb38c9ef7b11": {
+      "en": "ACR copper 1-1/8\"",
+      "name": "Cobre ACR 1-1/8 in"
+    },
+    "pbmat_ce4ae951ed6640a69d5f60f61c296e7f": {
+      "en": "Brazing rod 15% silver",
+      "name": "Varilla de soldadura 15% plata"
+    },
+    "pbmat_efa43f1fbe3e47269ef636544aa6b24c": {
+      "en": "Condensate pump, commercial",
+      "name": "Bomba de condensado comercial"
+    },
+    "pbmat_fb6a7160279d4f57b099f08c9ea94204": {
+      "en": "P-trap / drain fittings kit",
+      "name": "Kit de trampa P y accesorios de drenaje"
+    },
+    "pbmat_d792a9a74d2a4276b85d97a395413366": {
+      "en": "Coil cleaner",
+      "name": "Limpiador de serpentines"
+    },
+    "pbmat_40a0a7022bb04aebb4cf562fa39e5eff": {
+      "en": "Drain pan treatment tablets",
+      "name": "Tabletas de tratamiento para bandeja de drenaje"
+    },
+    "pbmat_82feb21428984e8fb676d163383c28cc": {
+      "en": "Compressor oil, POE",
+      "name": "Aceite de compresor POE"
+    },
+    "pbmat_d424ddd1b42548859d2b560691a11d1a": {
+      "en": "Chiller oil filter element",
+      "name": "Elemento de filtro de aceite de chiller"
+    },
+    "pbmat_6f2bcc6b0be74db7be6f27a9a8b2c963": {
+      "en": "Oil analysis lab kit",
+      "name": "Kit de análisis de aceite (laboratorio)"
+    },
+    "pbmat_be5a7c8c801d47d8bb809f20266c7447": {
+      "en": "Refrigerant analysis lab kit",
+      "name": "Kit de análisis de refrigerante (laboratorio)"
+    },
+    "pbmat_a8b715c3c816479aae4cc3d848447c74": {
+      "en": "Condenser tube brush",
+      "name": "Cepillo para tubos de condensador"
+    },
+    "pbmat_605a230183454bc898367db0849656a3": {
+      "en": "Cooling tower gearbox oil",
+      "name": "Aceite para caja reductora de torre de enfriamiento"
+    },
+    "pbmat_bf299deaa7c74c4db3ecfb910b1d516a": {
+      "en": "Cooling tower float valve",
+      "name": "Válvula de flotador para torre de enfriamiento"
+    }
+  }
+}

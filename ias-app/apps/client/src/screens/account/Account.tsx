@@ -22,6 +22,7 @@ import { Avatar, Badge, Button, Card, Dialog, Input, SegmentedControl, Skeleton,
 import { usePortalMe, useUpdateMe } from '../../api/portal';
 import { IconTile } from '../../components/IconTile';
 import { LinkRow, RowList } from '../../components/LinkRow';
+import { Rise, Stagger } from '../../components/motion/Reveal';
 import { Page, Section } from '../../components/Page';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { api } from '../../lib/api';
@@ -84,9 +85,10 @@ export function AccountScreen() {
 
   return (
     <Page title={t('account.title')} width="narrow">
-      <div className="flex flex-col gap-8">
+      <Stagger stagger={0.08} className="flex flex-col gap-8">
         {/* Profile */}
-        <Card variant="glass" padding="lg">
+        <Rise className="aura-ice">
+        <Card variant="glass" padding="lg" className="surface-lift">
           {!user || !customer ? (
             <div className="flex items-center gap-4">
               <Skeleton variant="circle" className="size-16" />
@@ -100,7 +102,7 @@ export function AccountScreen() {
               <div className="flex items-center gap-4">
                 <Avatar name={user.name} size="xl" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-display text-[1.5rem] leading-tight font-normal break-words text-fg">{user.name}</p>
+                  <p className="font-display text-[1.375rem] leading-tight font-normal break-words text-fg sm:text-[1.5rem]">{user.name}</p>
                   <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-muted">
                     {customer.type === 'commercial' ? <Building2 aria-hidden className="size-4" /> : <House aria-hidden className="size-4" />}
                     {customer.displayName !== user.name ? customer.displayName : t(`account.customer.${customer.type}`)}
@@ -129,10 +131,12 @@ export function AccountScreen() {
             </div>
           )}
         </Card>
+        </Rise>
 
         {/* Preferences */}
+        <Rise>
         <Section title={t('account.preferences')} id="prefs">
-          <Card className="flex flex-col divide-y divide-border p-0" padding="none">
+          <Card className="surface-lift flex flex-col divide-y divide-border p-0" padding="none">
             <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-semibold text-fg">{t('account.language')}</p>
@@ -156,7 +160,7 @@ export function AccountScreen() {
                 <p className="font-semibold text-fg">{t('account.theme')}</p>
                 <p className="text-caption text-muted">{t('account.themeHint')}</p>
               </div>
-              <div className="w-full sm:w-64 [&>div]:flex [&>div]:w-full [&_button]:flex-1">
+              <div className="w-full sm:w-64 [&>div]:flex [&>div]:w-full [&_button]:h-10 [&_button]:flex-1">
                 <ThemeToggle variant="segmented" />
               </div>
             </div>
@@ -190,8 +194,10 @@ export function AccountScreen() {
             <PushToggle />
           </Card>
         </Section>
+        </Rise>
 
         {/* Shortcuts */}
+        <Rise>
         <Section title={t('account.shortcuts')} id="shortcuts">
           <RowList>
             <LinkRow to="/my-home" title={customer?.type === 'commercial' ? t('nav.myBuildings') : t('nav.myHome')} leading={<IconTile tone="mint" size="sm"><House aria-hidden /></IconTile>} />
@@ -200,18 +206,21 @@ export function AccountScreen() {
             <LinkRow to="/payments" title={t('nav.payments')} leading={<IconTile tone="slate" size="sm"><History aria-hidden /></IconTile>} />
           </RowList>
         </Section>
+        </Rise>
 
         {/* Help & legal */}
+        <Rise>
         <Section title={t('account.help')} id="help">
-          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-1 shadow-card">
+          <ul className="surface-lift flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-1">
             <ExternalRow href={telHref()} icon={<Phone aria-hidden />} title={t('account.callUs')} meta={f.phone(COMPANY.phone)} />
             <ExternalRow href={`mailto:${COMPANY.email}`} icon={<Mail aria-hidden />} title={t('account.emailUs')} meta={COMPANY.email} />
             <ExternalRow href={LINKS.terms} icon={<FileText aria-hidden />} title={t('account.terms')} external />
             <ExternalRow href={LINKS.privacy} icon={<Shield aria-hidden />} title={t('account.privacy')} external />
           </ul>
         </Section>
+        </Rise>
 
-        <div className="flex flex-col gap-3">
+        <Rise className="flex flex-col gap-3">
           <Button variant="outline" size="lg" fullWidth onClick={signOut} loading={signingOut} iconLeft={<LogOut aria-hidden />}>
             {t('account.signOut')}
           </Button>
@@ -222,8 +231,8 @@ export function AccountScreen() {
             <Trash2 aria-hidden className="size-4" />
             {t('account.delete')}
           </Link>
-        </div>
-      </div>
+        </Rise>
+      </Stagger>
       {user ? <EditNameDialog open={editing} onClose={() => setEditing(false)} current={user.name} /> : null}
     </Page>
   );
@@ -236,7 +245,7 @@ function ExternalRow({ href, icon, title, meta, external }: { href: string; icon
         href={href}
         target={external ? '_blank' : undefined}
         rel={external ? 'noreferrer' : undefined}
-        className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-fg/4"
+        className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-fg/4 active:bg-fg/7"
       >
         <span className="text-subtle [&_svg]:size-5">{icon}</span>
         <span className="flex-1 font-semibold text-fg">{title}</span>

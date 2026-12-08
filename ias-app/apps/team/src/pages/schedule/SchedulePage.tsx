@@ -19,6 +19,7 @@ import {
   Skeleton,
   StatusPill,
   addDays,
+  cn,
   useFormatters,
   useIsDesktop,
   type ScheduleJob,
@@ -31,6 +32,7 @@ import { LinkButton } from '../../components/LinkButton';
 import { ScheduleDialog } from '../../components/ScheduleDialog';
 import { JobRow } from '../../components/JobRow';
 import { techColor } from '../../lib/colors';
+import { useRememberedParams } from '../../lib/prefs';
 import { dayRange, todayLocal, weekRange, zonedToUtc } from '../../lib/time';
 import { usePageTitle } from '../../lib/title';
 import { useAppT, usePlural } from '../../i18n';
@@ -44,6 +46,7 @@ export function SchedulePage() {
   const navigate = useNavigate();
   const desktop = useIsDesktop();
   usePageTitle(t('schedule.title'));
+  useRememberedParams('schedule', ['view', 'tech']);
   const [params, setParams] = useSearchParams();
   const view: View = params.get('view') === 'week' ? 'week' : 'day';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date')! : todayLocal();
@@ -149,7 +152,7 @@ export function SchedulePage() {
               {t('date.today')}
             </Button>
           </div>
-          <h2 className="font-display text-lg leading-tight font-normal sm:text-xl" aria-live="polite">
+          <h2 className="order-last min-w-0 basis-full font-display text-lg leading-tight font-normal sm:order-none sm:basis-auto sm:text-xl" aria-live="polite">
             {label}
           </h2>
           <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -159,7 +162,7 @@ export function SchedulePage() {
               size="sm"
               value={date}
               onChange={(v) => v && update({ date: v === todayLocal() ? null : v })}
-              wrapperClassName="w-[11.5rem]"
+              wrapperClassName="min-w-[11rem] flex-1 sm:w-[11.5rem] sm:flex-none"
             />
             <Select
               label={t('schedule.technicianFilter')}
@@ -204,7 +207,7 @@ export function SchedulePage() {
           </div>
         </Card>
       ) : (
-        <div className={calendar.isFetching && calendar.isPlaceholderData ? 'opacity-70 transition-opacity' : 'transition-opacity'}>
+        <div className={cn('ias-schedule-motion transition-opacity', calendar.isFetching && calendar.isPlaceholderData && 'opacity-70')}>
           <ScheduleGrid
             view={view}
             date={zonedToUtc(date, '12:00')}

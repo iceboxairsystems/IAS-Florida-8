@@ -36,6 +36,13 @@ export interface BusinessSettings {
   /** Added to visits outside `regularHours`. */
   afterHoursFeeCents: number;
   afterHoursFeeTaxable: boolean;
+  /**
+   * Commercial diagnostic visit, before tax (Housecall Pro price list: $450).
+   * Not applied automatically yet: commercial work is priced by the written agreement.
+   */
+  commercialDiagnosticFeeCents: number;
+  /** Commercial emergency (after-hours) diagnostic visit, before tax (Housecall Pro price list: $600). */
+  commercialEmergencyDiagnosticFeeCents: number;
   /** Deep Freeze repair discount in basis points (1000 = 10%). */
   memberRepairDiscountBps: number;
   /** Deep Freeze members skip the after-hours fee on emergencies once the membership is this many days old. */
@@ -70,6 +77,8 @@ export const DEFAULT_SETTINGS: BusinessSettings = {
   diagnosticFeeTaxable: true,
   afterHoursFeeCents: 17500,
   afterHoursFeeTaxable: false,
+  commercialDiagnosticFeeCents: 45000,
+  commercialEmergencyDiagnosticFeeCents: 60000,
   memberRepairDiscountBps: 1000,
   memberAfterHoursWaiverAfterDays: 30,
   regularHours: [

@@ -12,3 +12,98 @@
     display: none !important;
   }
 }
+
+/* ───────── Touch targets ─────────
+   Pill tabs, segmented controls and small chips grow to 44 px on touch screens
+   (the design system's "sm" sizes stop at 40 px). */
+@media (pointer: coarse) {
+  [role='tablist'] > [role='tab'],
+  [role='radiogroup'].rounded-pill > [role='radio'],
+  [role='group'].rounded-pill > button[lang] {
+    min-height: 2.75rem;
+  }
+}
+
+/* ───────── Office tables ─────────
+   Sticky column headers under the desktop top bar. The wrappers lose their scroll
+   boxes so `position: sticky` can follow the page scroll (tables fit from xl up). */
+@media (min-width: 1280px) {
+  .ias-table-sticky > div:first-child {
+    overflow: clip;
+  }
+  .ias-table-sticky > div:first-child > div {
+    overflow-x: clip;
+  }
+  .ias-table-sticky thead th {
+    position: sticky;
+    top: 4rem;
+    z-index: 2;
+    background: var(--ias-surface-2);
+    box-shadow: inset 0 -1px 0 var(--ias-border);
+  }
+}
+
+/* ───────── Schedule ─────────
+   Blocks glide to their new time when a job is rescheduled; the "now" line
+   drifts instead of jumping once a minute; today's column in the week view has depth. */
+.ias-schedule-motion [role='list'] > [role='listitem'] {
+  transition:
+    top 0.5s var(--ias-ease-out),
+    height 0.5s var(--ias-ease-out),
+    left 0.5s var(--ias-ease-out),
+    width 0.5s var(--ias-ease-out);
+}
+.ias-schedule-motion [role='list'] > div[aria-hidden] {
+  transition: top 1s linear;
+}
+.ias-schedule-motion section > div:has(> button[aria-current='date']) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--ias-primary) 28%, transparent),
+    inset 0 14px 28px -24px color-mix(in oklab, var(--ias-primary) 60%, transparent);
+}
+
+/* ───────── Technician flow ───────── */
+/* The job stepper advances with a spring instead of a plain ease. */
+.ias-stepper-spring nav ol > span:nth-child(2) {
+  transition-timing-function: var(--ias-ease-spring);
+  transition-duration: 650ms;
+}
+.ias-stepper-spring nav li > span:first-child,
+.ias-stepper-spring nav li > button > span:first-child {
+  transition-timing-function: var(--ias-ease-spring);
+  transition-duration: 450ms;
+}
+/* Light 3D press on the big one-thumb buttons (CSS only). */
+.press-tilt {
+  transform-origin: 50% 100%;
+  transition: transform 160ms var(--ias-ease-out);
+}
+.press-tilt:active {
+  transform: perspective(600px) rotateX(5deg) scale(0.985);
+}
+
+/* ───────── Toasts: a tone-colored edge and glow ───────── */
+[data-ias-toast-region] > div {
+  border-left-width: 3px;
+}
+[data-ias-toast-region] > div:has(> svg.text-success) {
+  border-left-color: var(--ias-success);
+  box-shadow:
+    var(--ias-shadow-pop),
+    0 0 36px -14px color-mix(in oklab, var(--ias-success) 70%, transparent);
+}
+[data-ias-toast-region] > div:has(> svg.text-danger) {
+  border-left-color: var(--ias-danger);
+}
+[data-ias-toast-region] > div:has(> svg.text-warning) {
+  border-left-color: var(--ias-warning);
+}
+[data-ias-toast-region] > div:has(> svg.text-primary) {
+  border-left-color: var(--ias-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press-tilt:active {
+    transform: none;
+  }
+}

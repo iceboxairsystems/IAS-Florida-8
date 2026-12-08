@@ -13,8 +13,9 @@ One codebase (`apps/api`), two processes, one PostgreSQL database:
 | API | `node apps/api/dist/server.js` | `npm run dev:api` | HTTP API for both apps, Stripe and Twilio webhooks |
 | Worker | `node apps/api/dist/worker.js` | `npm run worker -w @ias/api` | Sends messages, reminders, autopay, estimate expiry, cleanup, daily backups |
 | Migrations | `node apps/api/dist/db/migrate.js` | `npm run db:migrate -w @ias/api` | Applies schema migrations, then the integrity guards (`src/db/sql/guards.sql`) |
+| Provision | `node apps/api/dist/db/provision.js --via pg --owner "Name <email>"` | `npm run db:provision -w @ias/api -- ...` | Everything a production database needs in one idempotent command: migrations (recorded like `db:migrate`), guards, Supabase hardening (RLS, no Data API privileges, buckets), settings + price book, owner accounts with invite links, verification. `--via supabase --project <ref>` runs it over HTTPS through the Supabase Management API (no TCP needed). See section 3. |
 | Seed | `node apps/api/dist/seed.js` | `npm run db:seed -w @ias/api` | Default settings + price book; `SEED_DEMO=true` adds demo data (never in production) |
-| First owner | `node apps/api/dist/create-owner.js --email ... --name ...` | `npm run create-owner -w @ias/api -- ...` | Prints a one-time invite link for the first owner |
+| First owner | `node apps/api/dist/create-owner.js --email ... --name ...` | `npm run create-owner -w @ias/api -- ...` | Prints a one-time invite link for the first owner (`db:provision --owner` does the same for several owners) |
 
 Both processes can run together in one container (`infra/start.sh`), or as two
 services. Running several workers is safe: each scheduled task takes a
@@ -49,13 +50,15 @@ real values. `apps/api/.env.example` is the development template. Empty values
 | Variable | Required | Notes |
 |---|---|---|
 | `NODE_ENV` | yes | `production` on servers. Production refuses to start with console SMS/email, local file storage or missing Stripe keys. |
-| `DATABASE_URL` | yes | `postgres://user:pass@host/db?sslmode=require` |
+| `DATABASE_URL` | yes | Supabase session pooler: `postgresql://postgres.<ref>:<DB PASSWORD>@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require` (see "Database connection" in section 3). `sslmode` is honored by the app: `require` = TLS without certificate verification (a warning is logged once), `verify-full` = verified with `DATABASE_SSL_CA`. |
+| `DATABASE_SSL_CA` | no | The provider's CA certificate (PEM text, or base64 of it) for `sslmode=verify-full`. Supabase: Project Settings → Database → SSL configuration → Download certificate. |
 | `DATABASE_POOL_MAX` | no | Default 10 (the worker uses 10 of its own) |
 | `APP_ENCRYPTION_KEY`, `APP_HMAC_KEY` | yes | `openssl rand -base64 32` each, different. **Back them up with the backup key**: a restored database needs the same keys (two-step secrets, codes). |
 | `PORT`, `HOST`, `LOG_LEVEL`, `TRUST_PROXY` | no | `TRUST_PROXY=1` behind Render's load balancer |
 | `CORS_ORIGINS`, `PUBLIC_CLIENT_APP_URL`, `PUBLIC_TEAM_APP_URL` | yes | App URLs; Capacitor apps add `capacitor://localhost,https://localhost` |
 | `STRIPE_*` | yes | See the payments module |
-| `STORAGE_DRIVER=s3`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION=auto` | yes | Cloudflare R2 bucket for photos, signatures and PDFs |
+| `STORAGE_DRIVER=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | yes | Supabase Storage for photos, signatures and PDFs (private bucket `SUPABASE_FILES_BUCKET`, default `ias-files`, created by `db:provision`). `SUPABASE_URL` = `https://<ref>.supabase.co`; the service_role key is in Project Settings → API (server only, never in the apps). Backups go to `SUPABASE_BACKUPS_BUCKET` (default `ias-backups`). |
+| `STORAGE_DRIVER=s3`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION=auto` | alternative | Any S3-compatible bucket (Cloudflare R2) instead of Supabase Storage. Production refuses `STORAGE_DRIVER=local`. |
 
 ### Messages
 
@@ -84,24 +87,48 @@ real values. `apps/api/.env.example` is the development template. Empty values
 | Variable | Required | Notes |
 |---|---|---|
 | `BACKUP_ENCRYPTION_KEY` | yes | `openssl rand -base64 32`. **Without it no backup can ever be read.** Keep a copy in the owner's password manager and one offline. |
-| `BACKUP_S3_BUCKET` | yes | A separate R2 bucket, e.g. `ias-backups` (same `S3_ENDPOINT`) |
-| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | recommended | An R2 token limited to the backup bucket (falls back to the `S3_*` keys) |
+| `BACKUP_S3_BUCKET` | S3 only | With `STORAGE_DRIVER=supabase` nothing else is needed: backups go to the private Supabase bucket `SUPABASE_BACKUPS_BUCKET`. With R2, a separate bucket, e.g. `ias-backups` (same `S3_ENDPOINT`); if both are set, the S3 bucket wins. |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | S3 only | An R2 token limited to the backup bucket (falls back to the `S3_*` keys) |
 | `BACKUP_RETENTION_DAYS` | no | Default 35. The newest 7 files are always kept. |
 | `BACKUP_HEARTBEAT_URL` | recommended | Healthchecks.io (or similar) URL pinged after each good backup; `/fail` is called on failure |
 | `PG_BIN_DIR` | no | Folder with `pg_dump`/`pg_restore` (the Docker image sets `/usr/lib/postgresql/17/bin`) |
 
-## 3. Deploying (Render + managed Postgres + Cloudflare R2)
+## 3. Deploying (Render + Supabase)
 
-1. **Database**: create **PostgreSQL 17** in US East (the backups are made with `pg_dump` 17, and a version-17 dump does not restore into a 16 server) — Render Postgres in Virginia, or Neon `us-east-1`. Copy the connection string (with `sslmode=require`).
-2. **R2**: two private buckets (`ias-files`, `ias-backups`) and two API tokens (Object Read & Write), one per bucket. Endpoint: `https://<account-id>.r2.cloudflarestorage.com`.
-3. **Secrets**: generate `APP_ENCRYPTION_KEY`, `APP_HMAC_KEY`, `BACKUP_ENCRYPTION_KEY` (`openssl rand -base64 32`), store all three in the owner's password manager.
-4. **Migrations**: generate them once from the schema (`npm run db:generate -w @ias/api`, committed under `apps/api/drizzle`).
-5. **Services**: `infra/render.yaml` describes the API and the worker (Docker image `infra/Dockerfile`, which includes `pg_dump` 17). Copy it to the repository root or create the services by hand. Migrations run before each deploy (`preDeployCommand`).
-6. **First data**: `node apps/api/dist/seed.js` (settings + price book), then `node apps/api/dist/create-owner.js --email ... --name ...` and send the printed link to the owner privately.
+The production database and the files live in the owner's **Supabase** project
+(`IAS APP`, ref `nuxgncnfmuabxlgfsvvy`, region `us-east-1`, PostgreSQL 17); the
+API and the worker run on **Render** (Virginia). The owner-facing version of
+this section, in Spanish, is `docs/SUPABASE.md`. Cloudflare R2 + another
+Postgres provider remain possible (`STORAGE_DRIVER=s3`, any `DATABASE_URL`).
+
+1. **Secrets**: generate `APP_ENCRYPTION_KEY`, `APP_HMAC_KEY`, `BACKUP_ENCRYPTION_KEY` (`openssl rand -base64 32`), store all three in the owner's password manager.
+2. **Provision the database** (idempotent; run it again after every schema change, or let `db:migrate` run before each deploy):
+   ```bash
+   # From any machine with the repository, through the Supabase Management API (HTTPS only).
+   # SUPABASE_ACCESS_TOKEN: a personal access token (supabase.com/dashboard/account/tokens), or unset behind a proxy that injects it.
+   npm run db:provision -w @ias/api -- --via supabase --project nuxgncnfmuabxlgfsvvy \
+     --owner "Anthony Acosta <anthonyacosta678@gmail.com>" --owner "Oscar Carmona <oscarcarmona@iasflorida.com>" \
+     --invites-file owner-invites.txt     # links go to this file (mode 600) instead of the terminal
+   # Or with a direct connection (DATABASE_URL or --database-url): node apps/api/dist/db/provision.js --via pg --owner ...
+   ```
+   It applies the migrations (recorded exactly like `db:migrate`, which is then a no-op), the guards, the Supabase hardening (row level security on every table, no privileges for the Data API roles `anon`/`authenticated`/`service_role`, the private buckets `ias-files` and `ias-backups`), the settings and price book seeds, the owner accounts (active, role owner, no password; each gets a single-use 72 h invite link, re-issued only with `--reissue-invites`) and prints a verification report; exit code 1 when anything is missing. Behind a corporate proxy, Node's `fetch` needs `NODE_USE_ENV_PROXY=1`.
+3. **Data API** (owner, Supabase dashboard → Project Settings → Data API): turn it **off**, or remove `public` from the exposed schemas. The app never uses it; `db:provision` reports its state (RLS and the revoked privileges already make it return nothing).
+4. **Database connection for Render** (`DATABASE_URL`):
+   ```
+   postgresql://postgres.nuxgncnfmuabxlgfsvvy:<DB PASSWORD>@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require
+   ```
+   - **Session pooler, port 5432**, not the transaction pooler (6543): the worker takes session-level advisory locks (`pg_try_advisory_lock`) so only one worker runs each task, and the app sets `statement_timeout` per connection; both need a dedicated server connection for the life of the client connection, which only session mode gives. Prepared statements and `SET` also work there. Keep `DATABASE_POOL_MAX` (10) + the worker's 10 under the pooler's client limit.
+   - **Not the direct host** `db.nuxgncnfmuabxlgfsvvy.supabase.co`: it resolves to IPv6 only (the IPv4 add-on costs extra) and Render's outbound traffic is IPv4. The pooler host is IPv4.
+   - `sslmode=require` encrypts without verifying the certificate (the app logs one warning). For `verify-full`, download Supabase's CA (Project Settings → Database → SSL configuration) and set `DATABASE_SSL_CA` to its text.
+   - The password is the project's database password (Project Settings → Database → Reset database password if lost). URL-encode special characters (`@` → `%40`, `#` → `%23`, `/` → `%2F`).
+5. **Services**: `infra/render.yaml` describes the API and the worker (Docker image `infra/Dockerfile`, which includes `pg_dump` 17). Copy it to the repository root or create the services by hand. Migrations run before each deploy (`preDeployCommand`). Fill the `ias-secrets` group: `DATABASE_URL` (above), `SUPABASE_URL=https://nuxgncnfmuabxlgfsvvy.supabase.co`, `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API → service_role; server only), the three keys from step 1, Stripe, Twilio, SMTP.
+6. **Invite links**: send each owner their link from step 2 privately (single use, 72 h). They choose a password and set up two-step verification. Re-run step 2 with `--reissue-invites` if a link expired.
 7. **Twilio webhook**: Messaging Service → Integration → "Send a webhook", incoming messages to `https://api.iasflorida.com/api/v1/webhooks/twilio/sms` (HTTP POST).
-8. **Checks**: `GET https://api.iasflorida.com/api/v1/health` returns `{"status":"ok"}`; in the team app send a test message to yourself (Settings → Messages → Test); press "Back up now" and see the backup listed.
+8. **Checks**: `GET https://api.iasflorida.com/api/v1/health` returns `{"status":"ok"}`; in the team app send a test message to yourself (Settings → Messages → Test); press "Back up now" and see the backup listed in Supabase Storage → `ias-backups`.
 
 Image build: `docker build -f infra/Dockerfile -t ias-api .` from `ias-app/`.
+
+**Supabase plan**: the project starts on the Free plan (500 MB database, 1 GB storage, 50 MB per file, paused after a week without traffic, no point-in-time recovery). Upgrade to **Pro ($25/month)** before go-live: 8 GB database, 100 GB storage, daily Supabase backups (7 days) in addition to ours, no pausing. Our encrypted backups work on both plans.
 
 ## 4. Messages (SMS, email, push)
 
@@ -122,10 +149,15 @@ Image build: `docker build -f infra/Dockerfile -t ias-api .` from `ias-app/`.
 local time (and on demand: team app "Back up now", or `npx tsx src/scripts/backup.ts`).
 
 **How**: the dump is streamed through AES-256-GCM with `BACKUP_ENCRYPTION_KEY`
-into a temporary file, uploaded to `BACKUP_S3_BUCKET` as
+into a temporary file, uploaded to the backup bucket as
 `backups/YYYY/MM/DD/ias-<UTC timestamp>.dump.enc` with its sha256, recorded in
 `backup_runs`, and files older than `BACKUP_RETENTION_DAYS` are deleted (the
 newest 7 always stay). The database password never appears on the command line.
+The bucket is Supabase Storage `SUPABASE_BACKUPS_BUCKET` (`ias-backups`, private)
+when `STORAGE_DRIVER=supabase`, where the sha256 and size travel in a small
+`<file>.sha256` JSON next to each backup; or `BACKUP_S3_BUCKET` on S3/R2, where
+they are object metadata. A Supabase backup must stay under the plan's per-file
+limit (50 MB free, 5 GB Pro); a dump of this database is a few megabytes.
 
 **File format** (`IASBKP01`):
 
@@ -137,9 +169,9 @@ newest 7 always stay). The database password never appears on the command line.
 | 20+n | 16 | GCM authentication tag |
 
 Any changed byte, a truncated file or the wrong key makes decryption fail.
-Photos and PDFs live in the R2 files bucket, which is already durable; turn on
-R2 object versioning or a second bucket copy if the owner wants them in the
-backup plan too.
+Photos and PDFs live in the files bucket (`ias-files`), which is already
+durable; on Supabase Pro, turn on the project's own daily backups too, or copy
+the bucket elsewhere if the owner wants the files in the backup plan.
 
 ### Restore
 
@@ -149,7 +181,9 @@ repository, Node 22 and `pg_restore` ≥ the dump's version:
 
 ```bash
 cd ias-app/apps/api
-# .env with DATABASE_URL (current), BACKUP_ENCRYPTION_KEY, S3_ENDPOINT, BACKUP_S3_BUCKET and its keys
+# .env with DATABASE_URL (current), BACKUP_ENCRYPTION_KEY and the bucket:
+#   STORAGE_DRIVER=supabase + SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY   (Supabase Storage, bucket ias-backups)
+#   or S3_ENDPOINT + BACKUP_S3_BUCKET + its keys                          (S3/R2)
 npx tsx --env-file=.env src/scripts/restore.ts --list
 createdb ...   # or create a new database/branch in the provider's dashboard
 npx tsx --env-file=.env src/scripts/restore.ts \
@@ -191,8 +225,8 @@ decrypt with any AES-256-GCM tool using the IV at offset 8 and the header as AAD
 |---|---|---|
 | API server | Render Starter (512 MB) | $7 |
 | Worker | Render Starter background worker (or $0 running both in one service with `infra/start.sh`) | $7 |
-| Database | Render Postgres Basic 256 MB–1 GB (~$7–20) or Neon Launch (usage; the worker keeps it awake, ~$15–25) or Supabase Pro ($25) | $7–25 |
-| Files + backups | Cloudflare R2 (10 GB free, then $0.015/GB; no egress fees) | $0–2 |
+| Database + files + backups | Supabase: Free while testing ($0: 500 MB database, 1 GB files, pauses after a week idle), **Pro $25** for production (8 GB database, 100 GB files, daily platform backups, no pausing) | $0–25 |
+| Alternative | Render Postgres Basic (~$7–20) or Neon Launch (~$15–25) + Cloudflare R2 for files and backups (10 GB free, no egress fees) | $7–27 |
 | SMS | Twilio: number $1.15, A2P 10DLC campaign ~$2–10 (+ one-time brand/vetting ~$20), ~800 message parts × ~$0.011 incl. carrier fees | $12–20 |
 | Email | Amazon SES ($0.10 per 1,000), SMTP2GO / Brevo free tiers, or Postmark $15 | $0–15 |
 | Apple Developer | $99/year (needed for iPhone apps and push) | ~$8 |
@@ -215,7 +249,7 @@ Costs grow mainly with SMS volume and stored photos.
 3. Twilio Console → Monitor → Logs for carrier errors (30007 = filtered, 30034 = unregistered 10DLC).
 
 **Backup failed** (Healthchecks email or red in the app)
-1. Read the error in Team app → Backups. Typical: wrong R2 keys, bucket missing, `pg_dump` version older than the server.
+1. Read the error in Team app → Backups. Typical: wrong `SUPABASE_SERVICE_ROLE_KEY` or R2 keys, bucket missing (`db:provision` recreates `ias-backups`), file over the Supabase plan's per-file limit, `pg_dump` version older than the server.
 2. Fix, then "Back up now". Never leave more than 24 h without a good backup.
 
 **Data loss or corruption**
@@ -224,7 +258,7 @@ Costs grow mainly with SMS volume and stored photos.
 3. Anything after the backup time must be re-entered: check Stripe (payments) and Twilio logs (messages) for that window.
 
 **Suspected security incident** (leaked keys, unknown sign-ins)
-1. Rotate the exposed secret (Stripe, Twilio, SMTP, R2 tokens) in its console and in Render.
+1. Rotate the exposed secret (Stripe, Twilio, SMTP, the Supabase service_role key or database password, R2 tokens) in its console and in Render.
 2. Revoke all sessions: `update sessions set revoked_at = now() where revoked_at is null;`
 3. Review `audit_log` for the period. Rotating `APP_ENCRYPTION_KEY`/`APP_HMAC_KEY` invalidates two-step setups and codes: staff re-enrol. Never rotate `BACKUP_ENCRYPTION_KEY` without keeping the old one for older backups.
 4. Notify affected customers if personal data was exposed (Florida's breach law, FIPA, requires notice within 30 days).

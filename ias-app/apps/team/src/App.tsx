@@ -8,6 +8,8 @@ import { TwoStepPage } from './pages/auth/TwoStepPage';
 import { AcceptInvitePage, ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordPages';
 import { HomeRedirect, NotFoundPage, PublicOnly, RequireAuth, RequirePermission, RouteError } from './shell/guards';
 import { Shell } from './shell/Shell';
+import { Splash } from './components/AuthLayout';
+import { useAppT } from './i18n';
 
 function Root() {
   return (
@@ -16,6 +18,12 @@ function Root() {
       <Outlet />
     </AuthProvider>
   );
+}
+
+/** Shown while the first code-split screen loads (keeps React Router from warning about a missing fallback). */
+function RootFallback() {
+  const t = useAppT();
+  return <Splash label={t('auth.loadingSession')} />;
 }
 
 type Loader = () => Promise<Record<string, unknown>>;
@@ -31,6 +39,7 @@ export const routes: RouteObject[] = [
   {
     element: <Root />,
     errorElement: <RouteError />,
+    HydrateFallback: RootFallback,
     children: [
       { path: '/sign-in', element: <PublicOnly><SignInPage /></PublicOnly> },
       { path: '/forgot-password', element: <PublicOnly><ForgotPasswordPage /></PublicOnly> },

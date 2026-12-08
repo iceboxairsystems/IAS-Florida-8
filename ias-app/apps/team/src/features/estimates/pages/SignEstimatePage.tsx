@@ -39,6 +39,8 @@ import {
   type SignaturePadHandle,
 } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
+import { haptic } from '../../../lib/haptics';
+import { EASE_OUT } from '../../../lib/motion';
 import { mergeDictionaries } from '../../../i18n';
 import { paymentsDictionaries } from '../../payments/i18n';
 import { useEstimate, useSendEstimate, useSignEstimate } from '../api';
@@ -148,10 +150,17 @@ function TopBar({
           <ArrowLeft aria-hidden className="size-6" />
         </button>
       ) : (
-        <Logo size="sm" />
+        <>
+          <span className="sm:hidden">
+            <Logo variant="mark" size="sm" />
+          </span>
+          <span className="hidden sm:block">
+            <Logo size="sm" />
+          </span>
+        </>
       )}
       <div className="min-w-0 flex-1 text-center">
-        <span className="text-caption font-semibold tracking-wide text-subtle uppercase">
+        <span className="text-caption font-semibold tracking-wide whitespace-nowrap text-subtle uppercase">
           {estimate.numberLabel}
         </span>
         {step !== 'done' ? (
@@ -485,11 +494,18 @@ function SignStep({
     const png = pad.current?.toDataURL() ?? signature;
     if (!png || !nameOk) return;
     setError(null);
+    haptic('tap');
     sign.mutate(
       { optionId: option.id, signerName: name.trim(), signaturePng: png },
       {
-        onSuccess: onSigned,
-        onError: (e) => setError(errorMessage(e, t('estimates.error.generic'))),
+        onSuccess: () => {
+          haptic('success');
+          onSigned();
+        },
+        onError: (e) => {
+          haptic('warning');
+          setError(errorMessage(e, t('estimates.error.generic')));
+        },
       },
     );
   };
@@ -583,35 +599,52 @@ function DoneStep({
       </div>
     );
   }
+  const item = {
+    hidden: { opacity: 0, y: 14 },
+    show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE_OUT } },
+  };
   return (
-    <div className="flex flex-1 flex-col items-center gap-6 pt-10 text-center">
+    <motion.div
+      className="flex flex-1 flex-col items-center gap-6 pt-10 text-center"
+      initial="hidden"
+      animate="show"
+      variants={{ show: { transition: { staggerChildren: 0.14, delayChildren: 0.1 } } }}
+    >
       <motion.div
-        initial={{ scale: 0.5, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 16 }}
+        variants={{
+          hidden: { scale: 0.5, opacity: 0 },
+          show: { scale: 1, opacity: 1, transition: { type: 'spring', stiffness: 300, damping: 16 } },
+        }}
         className="relative grid size-28 place-items-center"
       >
         <motion.span
           aria-hidden
           className="absolute inset-0 rounded-full bg-success/20"
           initial={{ scale: 0.6, opacity: 0.9 }}
-          animate={{ scale: 1.35, opacity: 0 }}
-          transition={{ duration: 1.2, ease: 'easeOut' }}
+          animate={{ scale: 1.45, opacity: 0 }}
+          transition={{ duration: 1.3, ease: 'easeOut', delay: 0.15 }}
+        />
+        <motion.span
+          aria-hidden
+          className="absolute inset-0 rounded-full border-2 border-success/50"
+          initial={{ scale: 0.8, opacity: 0.8 }}
+          animate={{ scale: 1.7, opacity: 0 }}
+          transition={{ duration: 1.1, ease: 'easeOut', delay: 0.35 }}
         />
         <span className="grid size-28 place-items-center rounded-full bg-[linear-gradient(135deg,#6ee7b7,#10b981)] text-[#022c22] shadow-[0_18px_48px_-12px_rgb(16_185_129/0.6)]">
           <CircleCheckBig aria-hidden className="size-14" strokeWidth={2} />
         </span>
       </motion.div>
-      <div>
+      <motion.div variants={item}>
         <h1 id="sign-title" className="font-display text-[2.25rem] leading-tight font-normal">
           {t('estimates.sign.doneTitle')}
         </h1>
         <p className="mt-2 text-lg text-muted">
           {t('estimates.sign.doneThanks', { name: signature.signerName })}
         </p>
-      </div>
+      </motion.div>
       {option ? (
-        <div className="w-full rounded-xl border border-border bg-surface-1/85 p-4 text-left">
+        <motion.div variants={item} className="w-full rounded-xl border border-border bg-surface-1/85 p-4 text-left">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-caption font-semibold text-subtle">
@@ -621,14 +654,25 @@ function DoneStep({
             </div>
             <MoneyText cents={option.pricing.totalCents} size="xl" strong />
           </div>
-        </div>
+        </motion.div>
       ) : null}
-      <div className="w-full rounded-xl border border-success/35 bg-success/8 p-4 text-left">
-        <div className="flex items-center gap-2 font-bold text-success">
+      {/* The seal lands like a stamp: slightly large and tilted, then settles. */}
+      <motion.div
+        variants={{
+          hidden: { opacity: 0, scale: 1.25, rotate: -5 },
+          show: { opacity: 1, scale: 1, rotate: 0, transition: { type: 'spring', stiffness: 380, damping: 22 } },
+        }}
+        className="relative w-full rounded-xl border border-success/35 bg-success/8 p-4 text-left shadow-[0_0_0_1px_rgb(52_211_153/0.12),0_20px_50px_-24px_rgb(16_185_129/0.6)]"
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-success/15 blur-2xl"
+        />
+        <div className="relative flex items-center gap-2 font-bold text-success">
           <ShieldCheck aria-hidden className="size-5" />
           {t('estimates.sealed.title')}
         </div>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        <dl className="relative mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-subtle">{t('estimates.sign.signedBy')}</dt>
           <dd className="font-semibold">{signature.signerName}</dd>
           <dt className="text-subtle">{t('estimates.sign.signedAt')}</dt>
@@ -638,20 +682,20 @@ function DoneStep({
             {shortHash(signature.snapshotSha256)}
           </dd>
         </dl>
-        <p className="mt-3 text-caption text-muted">{t('estimates.sign.sealExplain')}</p>
-      </div>
-      <div className="mt-auto w-full pt-2">
+        <p className="relative mt-3 text-caption text-muted">{t('estimates.sign.sealExplain')}</p>
+      </motion.div>
+      <motion.div variants={item} className="mt-auto w-full pt-2">
         <Button
           size="lg"
           fullWidth
-          className="h-16 text-lg"
+          className="press-tilt h-16 text-lg"
           onClick={onExit}
           iconLeft={<ArrowLeft aria-hidden />}
         >
           {backToJob ? t('estimates.sign.backToJob') : t('estimates.sign.backToEstimate')}
         </Button>
         <p className="mt-2 text-caption text-subtle">{t('estimates.sign.handBack')}</p>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

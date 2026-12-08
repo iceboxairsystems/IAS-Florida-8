@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CalendarCheck, CalendarPlus, History, Inbox, X } from 'lucide-react';
 import type { PortalServiceRequestDto } from '@ias/shared';
-import { Button, ConfirmDialog, EmptyState, LoadMore, StatusPill, Tab, TabList, TabPanel, Tabs, addressToString, buttonClasses, useFormatters, useT, useToast } from '@ias/ui';
+import { Button, ConfirmDialog, EmptyState, LoadMore, StatusPill, Tab, TabList, TabPanel, Tabs, addressToString, buttonClasses, cn, useFormatters, useT, useToast } from '@ias/ui';
 import { useCancelRequest, useRequests, useVisits } from '../../api/visits';
+import { Rise, Stagger } from '../../components/motion/Reveal';
 import { Page } from '../../components/Page';
 import { CardSkeletons, LoadError, useErrorMessage } from '../../components/QueryState';
 import { VisitCard } from '../../components/VisitCard';
@@ -83,11 +84,13 @@ function VisitList({ scope, query }: { scope: 'upcoming' | 'past'; query: Return
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <Stagger stagger={0.08} className="grid gap-4 md:grid-cols-2">
         {query.items.map((visit, index) => (
-          <VisitCard key={visit.id} visit={visit} emphasis={scope === 'upcoming' && index === 0} />
+          <Rise key={visit.id} className={cn('flex min-w-0', scope === 'upcoming' && index === 0 && 'aura-ice')}>
+            <VisitCard visit={visit} emphasis={scope === 'upcoming' && index === 0} className="w-full" />
+          </Rise>
         ))}
-      </div>
+      </Stagger>
       {query.hasNextPage ? (
         <LoadMore onLoadMore={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} hasMore />
       ) : null}
@@ -115,11 +118,11 @@ function RequestList({ query }: { query: ReturnType<typeof useRequests> }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <ul className="grid gap-4 md:grid-cols-2">
+      <Stagger as="ul" stagger={0.08} className="grid gap-4 md:grid-cols-2">
         {query.items.map((request) => (
           <RequestCard key={request.id} request={request} />
         ))}
-      </ul>
+      </Stagger>
       {query.hasNextPage ? (
         <LoadMore onLoadMore={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} hasMore />
       ) : null}
@@ -137,7 +140,7 @@ function RequestCard({ request }: { request: PortalServiceRequestDto }) {
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-border bg-surface-1 p-4 shadow-card sm:p-5">
+    <Rise as="li" className="surface-lift flex flex-col gap-3 rounded-xl border border-border bg-surface-1 p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <StatusPill kind="serviceRequest" status={request.status} />
         <span className="text-sm font-semibold text-fg">{t(`request.kind.${request.kind}`)}</span>
@@ -202,6 +205,6 @@ function RequestCard({ request }: { request: PortalServiceRequestDto }) {
           }
         }}
       />
-    </li>
+    </Rise>
   );
 }

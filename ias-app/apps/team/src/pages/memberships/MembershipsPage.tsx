@@ -131,14 +131,14 @@ export function MembershipsPage() {
         subtitle={t('memberships.subtitle')}
         actions={
           canManage ? (
-            <>
+            <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto">
               <Button variant="outline" iconLeft={<Building2 aria-hidden />} onClick={() => set({ new: 'glacier' })}>
                 {t('memberships.newGlacier')}
               </Button>
               <Button iconLeft={<Snowflake aria-hidden />} onClick={() => set({ new: 'deep_freeze' })}>
                 {t('memberships.newDeepFreeze')}
               </Button>
-            </>
+            </div>
           ) : null
         }
       />

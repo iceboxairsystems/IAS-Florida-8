@@ -128,7 +128,7 @@ export const visits = defineDictionaries({
     'visits.tech.pending': 'Pronto te asignamos un técnico',
     'visits.stage.scheduled': 'Agendada',
     'visits.stage.en_route': 'En camino',
-    'visits.stage.in_progress': 'Trabajando',
+    'visits.stage.in_progress': 'En curso',
     'visits.stage.completed': 'Lista',
     'visits.progress': 'Progreso de la visita',
     'visits.completedOn': 'Terminada el {date}',

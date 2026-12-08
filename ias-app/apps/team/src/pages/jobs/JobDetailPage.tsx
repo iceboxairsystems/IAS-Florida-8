@@ -59,6 +59,8 @@ import { useCancelJob, useJob, useJobTimeline, useUpdateJob } from '../../api/jo
 import { useCreateEstimate, useInvoiceFromJob, useJobInvoice } from '../../api/invoices';
 import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';
+import { AnimatedStatusPill } from '../../components/AnimatedStatusPill';
+import { equipmentGlyphUrl } from '../../components/EquipmentGlyph';
 import { LinkListItem } from '../../components/LinkListItem';
 import { PhotoGrid } from '../../components/PhotoGrid';
 import { ScheduleDialog } from '../../components/ScheduleDialog';
@@ -116,7 +118,7 @@ function JobView({ job, back }: { job: JobDetailDto; back: ReturnType<typeof use
         title={job.summary}
         meta={
           <>
-            <StatusPill kind="job" status={job.status} />
+            <AnimatedStatusPill kind="job" status={job.status} />
             {job.emergency ? (
               <Badge tone="danger" icon={Zap}>
                 {t('jobs.emergency')}
@@ -310,7 +312,7 @@ function Overview({ job }: { job: JobDetailDto }) {
           <h2 id="job-equipment" className="mb-3 font-display text-heading font-normal">
             {t('job.equipment')}
           </h2>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1 min-[1600px]:grid-cols-2">
             {job.equipment.map((e) => (
               <EquipmentCard
                 key={e.id}
@@ -325,6 +327,7 @@ function Overview({ job }: { job: JobDetailDto }) {
                 installedOn={e.installDate}
                 location={e.location}
                 status={e.status}
+                photoUrl={equipmentGlyphUrl(e.type, e.status === 'retired' ? 'slate' : 'ice')}
               />
             ))}
           </div>
@@ -570,9 +573,9 @@ function CustomerCard({ job }: { job: JobDetailDto }) {
           </a>
         ) : null}
       </div>
-      <div className="mt-5 grid gap-3 text-sm">
-        {c.phone ? <PhoneLink phone={c.phone} /> : null}
-        <AddressLink address={job.property} multiline directions />
+      <div className="mt-5 grid gap-2 text-sm">
+        {c.phone ? <PhoneLink phone={c.phone} className="min-h-11 self-start" /> : null}
+        <AddressLink address={job.property} multiline directions className="min-h-11" />
         {job.property.accessNotes ? (
           <div className="flex items-start gap-2 rounded-md border border-warning/25 bg-warning/8 px-3 py-2.5 text-warning">
             <KeyRound aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -600,7 +603,7 @@ function LinkListItemTitle({ to, name }: { to: string; name: string }) {
         e.preventDefault();
         navigate(to);
       }}
-      className="block truncate font-display text-lg text-fg hover:text-primary hover:underline"
+      className="-my-1.5 flex min-h-11 items-center truncate font-display text-lg text-fg hover:text-primary hover:underline"
     >
       {name}
     </a>

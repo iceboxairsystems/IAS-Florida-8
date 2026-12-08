@@ -32,6 +32,9 @@ const capacitor = {
   name: 'Dual run capacitor 45/5',
   nameEs: 'Capacitor doble 45/5',
   category: 'repair',
+  subcategory: 'Dual run capacitor',
+  partNumber: 'PRCFD455A',
+  internalNotes: 'https://www.homedepot.com/p/336140760',
   unitPriceCents: 28500,
   unitCostCents: 3500,
   taxable: true,
@@ -49,26 +52,35 @@ async function importCsv(csv: string, dryRun = false): Promise<PriceBookImportRe
 }
 
 describe('price book CRUD', () => {
-  it('lets the owner create an item and shows costs only to the owner', async () => {
+  it('lets the owner create an item and shows costs and internal notes only to the owner', async () => {
     const created = await createItem(capacitor);
     expect(created.statusCode).toBe(201);
-    expect(created.json().unitCostCents).toBe(3500);
+    expect(created.json()).toMatchObject({
+      unitCostCents: 3500,
+      subcategory: 'Dual run capacitor',
+      partNumber: 'PRCFD455A',
+      internalNotes: 'https://www.homedepot.com/p/336140760',
+    });
 
     const asOwner = await t.app.inject({ method: 'GET', url, headers: owner.headers });
-    expect(asOwner.json().items[0].unitCostCents).toBe(3500);
+    expect(asOwner.json().items[0]).toMatchObject({ unitCostCents: 3500, internalNotes: 'https://www.homedepot.com/p/336140760' });
 
     for (const actor of [dispatcher, technician]) {
       const res = await t.app.inject({ method: 'GET', url, headers: actor.headers });
       expect(res.statusCode).toBe(200);
       const item: PriceBookItemDto = res.json().items[0];
       expect(item.code).toBe('CAP-45');
+      expect(item.subcategory).toBe('Dual run capacitor');
+      expect(item.partNumber).toBe('PRCFD455A');
       expect('unitCostCents' in item).toBe(false);
+      expect('internalNotes' in item).toBe(false);
       const one = await t.app.inject({
         method: 'GET',
         url: `${url}/${item.id}`,
         headers: actor.headers,
       });
       expect('unitCostCents' in one.json()).toBe(false);
+      expect('internalNotes' in one.json()).toBe(false);
     }
   });
 
@@ -120,6 +132,18 @@ describe('price book CRUD', () => {
       headers: owner.headers,
     });
     expect(spanish.json().items).toHaveLength(1);
+    const byPart = await t.app.inject({
+      method: 'GET',
+      url: `${url}?q=prcfd455`,
+      headers: technician.headers,
+    });
+    expect(byPart.json().items.map((i: PriceBookItemDto) => i.code)).toEqual(['CAP-45']);
+    const bySubcategory = await t.app.inject({
+      method: 'GET',
+      url: `${url}?q=dual%20run%20cap`,
+      headers: owner.headers,
+    });
+    expect(bySubcategory.json().items).toHaveLength(1);
     const wildcard = await t.app.inject({
       method: 'GET',
       url: `${url}?q=%25`,
@@ -319,6 +343,24 @@ describe('price book import', () => {
     expect(forbidden.statusCode).toBe(403);
   });
 
+  it('reads subcategory, part number and internal notes', async () => {
+    const result = await importCsv(
+      'code,name,category,price,subcategory,part_number,internal_notes\n' +
+        'CAP-45,Dual run capacitor 45/5,repair,285,Dual run capacitor,PRCFD455A,https://supplier.example/p/1',
+    );
+    expect(result).toMatchObject({ applied: true, created: 1 });
+    const [row] = await t.db.select().from(priceBookItems);
+    expect(row).toMatchObject({
+      subcategory: 'Dual run capacitor',
+      partNumber: 'PRCFD455A',
+      internalNotes: 'https://supplier.example/p/1',
+    });
+    const update = await importCsv('code,name,category,price,subcategory,part_number\nCAP-45,Dual run capacitor 45/5,repair,285,Capacitors,');
+    expect(update.rows[0]!.changes).toEqual(['subcategory', 'part_number']);
+    const [after] = await t.db.select().from(priceBookItems);
+    expect(after).toMatchObject({ subcategory: 'Capacitors', partNumber: null, internalNotes: 'https://supplier.example/p/1' });
+  });
+
   it('keeps existing values for columns the file does not have', async () => {
     await createItem(capacitor);
     const result = await importCsv(
@@ -356,9 +398,11 @@ describe('price book export', () => {
     );
     const body = res.body;
     expect(body.charCodeAt(0)).toBe(0xfeff);
-    expect(body).toContain('code,name,name_es,category,unit,price,cost,taxable');
     expect(body).toContain(
-      'CAP-45,Dual run capacitor 45/5,Capacitor doble 45/5,repair,each,285.00,35.00,true',
+      'code,name,name_es,category,unit,price,cost,taxable,member_discount_eligible,active,subcategory,part_number,description,description_es,internal_notes',
+    );
+    expect(body).toContain(
+      'CAP-45,Dual run capacitor 45/5,Capacitor doble 45/5,repair,each,285.00,35.00,true,true,true,Dual run capacitor,PRCFD455A,,,https://www.homedepot.com/p/336140760',
     );
     expect(body).toContain(`"'=HYPERLINK(""http://x"",""click"")",'+cmd`);
 

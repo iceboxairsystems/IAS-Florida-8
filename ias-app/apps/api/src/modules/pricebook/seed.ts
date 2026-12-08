@@ -1,18 +1,40 @@
 /**
  * Price book seed. Owner: money agent.
- * Cross-module contract: called by src/db/seed.ts. Idempotent by code.
+ * Cross-module contract: called by src/db/seed.ts and by the provisioning
+ * script. Two steps:
  *
- * Seeds the plans and services the business already defined, plus a small
- * starter set of common HVAC repairs and materials so estimates can be built
- * on day one. Costs are left empty: the real list (about 288 items, with
- * costs) is imported from the owner's spreadsheet (Price book > Import).
- *
- * Items that already exist are left exactly as they are, so running the seed
- * again never overwrites prices or names the owner changed in the app.
+ * 1. seedPriceBook: the plans and services the business defined (Deep Freeze,
+ *    Glacier, Cold Snap, the residential diagnostic) plus a small starter set,
+ *    inserted once by code. Items that already exist are left exactly as they
+ *    are, so running it again never overwrites prices the owner changed.
+ * 2. seedPriceBookFromHousecall: the company's real list exported from
+ *    Housecall Pro (132 services + 288 materials, with costs). The CSV files
+ *    hold costs and are not in the repository: they are read from
+ *    src/db/seed-data/housecall (or PRICEBOOK_DIR); the Spanish names live in
+ *    translations.json next to them and are committed. Upserts by Housecall
+ *    uuid (external_ref): a re-run only adds missing items unless `force` is
+ *    set, which refreshes everything from the files. It also retires the
+ *    starter placeholders the real list supersedes and, while the fee settings
+ *    are still at their defaults, saves the fees the list implies.
  */
-import { DEFAULT_SETTINGS, type PriceBookCategory } from '@ias/shared';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { and, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { DEFAULT_SETTINGS, type BusinessSettings, type PriceBookCategory } from '@ias/shared';
 import type { DbOrTx } from '../../db/client';
-import { priceBookItems } from '../../db/schema';
+import { businessSettings, estimateLines, invoiceLines, priceBookItems } from '../../db/schema';
+import {
+  convertHousecall,
+  housecallDerivedSettings,
+  parseHousecallMaterials,
+  parseHousecallServices,
+  type HousecallDerivedSettings,
+  type HousecallItem,
+  type HousecallTranslations,
+} from './housecall';
 
 interface SeedItem {
   code: string;
@@ -104,7 +126,11 @@ export const BUSINESS_ITEMS: SeedItem[] = [
   },
 ];
 
-/** Common repairs and materials, to be replaced by the owner's full list. */
+/**
+ * Common repairs and materials for a database without the Housecall Pro
+ * export. seedPriceBookFromHousecall retires them (active = false) once the
+ * real list is in, unless an estimate or invoice line already points at them.
+ */
 export const STARTER_ITEMS: SeedItem[] = [
   {
     code: 'CAP-DUAL',
@@ -235,4 +261,265 @@ export async function seedPriceBook(db: DbOrTx): Promise<void> {
     sortOrder: item.sortOrder,
   }));
   await db.insert(priceBookItems).values(rows).onConflictDoNothing({ target: priceBookItems.code });
+}
+
+// ---------------------------------------------------------------------------
+// Housecall Pro import
+// ---------------------------------------------------------------------------
+
+export interface HousecallSeedOptions {
+  /** Refresh every imported item from the files (price, cost, active, texts). Without it only missing items are added. */
+  force?: boolean;
+  /** Folder with services.csv, materials.csv and translations.json. Default: PRICEBOOK_DIR or src/db/seed-data/housecall. */
+  dir?: string;
+  log?: (line: string) => void;
+}
+
+export interface HousecallSeedResult {
+  inserted: number;
+  updated: number;
+  skipped: number;
+  /** True when the CSV exports are not on this machine: nothing was changed. */
+  missingFiles: boolean;
+  /** Starter placeholders deactivated because the real list replaces them. */
+  retired: number;
+  /** True when the fee settings were taken from the list (they were still at their defaults). */
+  settingsApplied: boolean;
+  /** Units not in the converter's known list (kept as written). */
+  unknownUnits: string[];
+  warnings: string[];
+}
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+/** Where the Housecall exports live: an explicit folder, PRICEBOOK_DIR, or src/db/seed-data/housecall (source or bundle). */
+export function housecallDataDir(override?: string): string {
+  if (override) return override;
+  if (process.env.PRICEBOOK_DIR) return process.env.PRICEBOOK_DIR;
+  const candidates = [
+    path.resolve(here, '..', '..', 'db', 'seed-data', 'housecall'),
+    path.resolve(here, '..', '..', 'src', 'db', 'seed-data', 'housecall'),
+    path.resolve(process.cwd(), 'src', 'db', 'seed-data', 'housecall'),
+    path.resolve(process.cwd(), 'apps', 'api', 'src', 'db', 'seed-data', 'housecall'),
+  ];
+  return candidates.find((dir) => existsSync(dir)) ?? candidates[0]!;
+}
+
+const translationsFileSchema = z.object({
+  items: z.record(
+    z.string(),
+    z.object({ name: z.string().optional(), description: z.string().optional() }).passthrough(),
+  ),
+});
+
+/** translations.json → { uuid: { name, description } }. A broken file is reported, not fatal. */
+export function parseHousecallTranslations(json: string): { translations: HousecallTranslations; error: string | null } {
+  try {
+    const parsed = translationsFileSchema.safeParse(JSON.parse(json));
+    if (!parsed.success) return { translations: {}, error: 'translations.json: unexpected shape (expected { items: { uuid: { name, description } } })' };
+    const translations: HousecallTranslations = {};
+    for (const [uuid, value] of Object.entries(parsed.data.items)) {
+      translations[uuid] = { ...(value.name ? { name: value.name } : {}), ...(value.description ? { description: value.description } : {}) };
+    }
+    return { translations, error: null };
+  } catch (err) {
+    return { translations: {}, error: `translations.json: ${(err as Error).message}` };
+  }
+}
+
+async function readHousecallFiles(dir: string) {
+  const servicesPath = path.join(dir, 'services.csv');
+  const materialsPath = path.join(dir, 'materials.csv');
+  if (!existsSync(servicesPath) || !existsSync(materialsPath)) return null;
+  const [servicesCsv, materialsCsv] = await Promise.all([readFile(servicesPath, 'utf8'), readFile(materialsPath, 'utf8')]);
+  const translationsPath = path.join(dir, 'translations.json');
+  const translated = existsSync(translationsPath)
+    ? parseHousecallTranslations(await readFile(translationsPath, 'utf8'))
+    : { translations: {}, error: `translations.json not found in ${dir}: items are imported without Spanish names` };
+  return {
+    services: parseHousecallServices(servicesCsv),
+    materials: parseHousecallMaterials(materialsCsv),
+    translations: translated.translations,
+    translationsError: translated.error,
+  };
+}
+
+type PriceBookInsert = typeof priceBookItems.$inferInsert;
+type HousecallFields = Pick<
+  PriceBookInsert,
+  | 'name'
+  | 'nameEs'
+  | 'description'
+  | 'descriptionEs'
+  | 'internalNotes'
+  | 'category'
+  | 'subcategory'
+  | 'unit'
+  | 'unitPriceCents'
+  | 'unitCostCents'
+  | 'taxable'
+  | 'memberDiscountEligible'
+  | 'partNumber'
+  | 'sortOrder'
+  | 'active'
+>;
+
+/** Every field the files decide. The code is set only when a row is created. */
+function housecallPatch(item: HousecallItem): HousecallFields {
+  return {
+    name: item.name,
+    nameEs: item.nameEs,
+    description: item.description,
+    descriptionEs: item.descriptionEs,
+    internalNotes: item.internalNotes,
+    category: item.category,
+    subcategory: item.subcategory,
+    unit: item.unit,
+    unitPriceCents: item.unitPriceCents,
+    unitCostCents: item.unitCostCents,
+    taxable: item.taxable,
+    memberDiscountEligible: item.memberDiscountEligible,
+    partNumber: item.partNumber,
+    sortOrder: item.sortOrder,
+    active: true,
+  };
+}
+
+/**
+ * Deactivates the STARTER_ITEMS placeholders (never the imported rows: they
+ * have an external_ref) unless an estimate or invoice line points at them.
+ */
+export async function retireStarterPlaceholders(db: DbOrTx): Promise<number> {
+  const codes = STARTER_ITEMS.map((item) => item.code);
+  const rows = await db
+    .update(priceBookItems)
+    .set({ active: false })
+    .where(
+      and(
+        inArray(priceBookItems.code, codes),
+        isNull(priceBookItems.externalRef),
+        eq(priceBookItems.active, true),
+        notExists(
+          db.select({ one: sql`1` }).from(estimateLines).where(eq(estimateLines.priceBookItemId, priceBookItems.id)),
+        ),
+        notExists(
+          db.select({ one: sql`1` }).from(invoiceLines).where(eq(invoiceLines.priceBookItemId, priceBookItems.id)),
+        ),
+      ),
+    )
+    .returning({ id: priceBookItems.id });
+  return rows.length;
+}
+
+/**
+ * Saves the fees the price list implies while those settings are still at
+ * their defaults. Once the owner (or an earlier run) changed any of them,
+ * nothing is touched.
+ */
+export async function applyHousecallSettings(db: DbOrTx, derived: HousecallDerivedSettings): Promise<boolean> {
+  const [row] = await db.select().from(businessSettings).where(eq(businessSettings.id, 1));
+  const current: BusinessSettings = { ...DEFAULT_SETTINGS, ...(row?.values ?? {}) };
+  const keys = Object.keys(derived) as (keyof HousecallDerivedSettings)[];
+  const atDefaults = keys.every((key) => current[key] === DEFAULT_SETTINGS[key]);
+  const alreadyApplied = keys.every((key) => current[key] === derived[key]);
+  if (!atDefaults || alreadyApplied) return false;
+  const values: BusinessSettings = { ...current, ...derived };
+  if (row) {
+    await db.update(businessSettings).set({ values, updatedAt: new Date() }).where(eq(businessSettings.id, 1));
+  } else {
+    await db.insert(businessSettings).values({ id: 1, values });
+  }
+  return true;
+}
+
+/**
+ * Loads the Housecall Pro exports into the price book. Idempotent: rows are
+ * matched by Housecall uuid; without `force` existing rows are left alone
+ * (the owner's prices, costs and active flags win), with it they are refreshed.
+ * Returns { inserted: 0, updated: 0, skipped: 0, missingFiles: true } when the
+ * files are not on this machine (Render has none: the data is already in the
+ * database).
+ */
+export async function seedPriceBookFromHousecall(
+  db: DbOrTx,
+  options: HousecallSeedOptions = {},
+): Promise<HousecallSeedResult> {
+  const log = options.log ?? ((line: string) => console.warn(line));
+  const result: HousecallSeedResult = {
+    inserted: 0,
+    updated: 0,
+    skipped: 0,
+    missingFiles: false,
+    retired: 0,
+    settingsApplied: false,
+    unknownUnits: [],
+    warnings: [],
+  };
+  const dir = housecallDataDir(options.dir);
+  const files = await readHousecallFiles(dir);
+  if (!files) {
+    result.missingFiles = true;
+    log(
+      `Price book: Housecall Pro exports not found in ${dir} (services.csv, materials.csv). Nothing imported. ` +
+        'They are not in the repository (they hold costs): copy them there or point PRICEBOOK_DIR at them.',
+    );
+    return result;
+  }
+  const conversion = convertHousecall(files);
+  result.unknownUnits = conversion.unknownUnits;
+  result.warnings = [...(files.translationsError ? [files.translationsError] : []), ...conversion.warnings];
+
+  await db.transaction(async (tx) => {
+    const existing = await tx.select().from(priceBookItems);
+    const byRef = new Map(existing.flatMap((row) => (row.externalRef ? [[row.externalRef, row] as const] : [])));
+    const byCode = new Map(existing.map((row) => [row.code.toLowerCase(), row] as const));
+    // Placeholders are retired on the first import (and on force), never on a routine re-run the owner may have undone.
+    const firstImport = byRef.size === 0;
+
+    for (const item of conversion.items) {
+      const current = byRef.get(item.externalRef);
+      if (current) {
+        if (!options.force) {
+          result.skipped += 1;
+          continue;
+        }
+        await tx.update(priceBookItems).set(housecallPatch(item)).where(eq(priceBookItems.id, current.id));
+        result.updated += 1;
+        continue;
+      }
+      const placeholder = item.replacesCode ? byCode.get(item.replacesCode.toLowerCase()) : undefined;
+      if (placeholder && !placeholder.externalRef) {
+        await tx
+          .update(priceBookItems)
+          .set({ ...housecallPatch(item), externalRef: item.externalRef })
+          .where(eq(priceBookItems.id, placeholder.id));
+        byRef.set(item.externalRef, { ...placeholder, externalRef: item.externalRef });
+        result.updated += 1;
+        continue;
+      }
+      // An item the owner created by hand with the same code keeps it.
+      let code = item.code;
+      for (let n = 2; byCode.has(code.toLowerCase()); n += 1) code = `${item.code}-${n}`;
+      if (code !== item.code) result.warnings.push(`${item.name}: code ${item.code} was taken, saved as ${code}`);
+      const [row] = await tx
+        .insert(priceBookItems)
+        .values({ ...housecallPatch(item), code, externalRef: item.externalRef })
+        .returning();
+      byCode.set(code.toLowerCase(), row!);
+      byRef.set(item.externalRef, row!);
+      result.inserted += 1;
+    }
+
+    if (firstImport || options.force) result.retired = await retireStarterPlaceholders(tx);
+    result.settingsApplied = await applyHousecallSettings(tx, housecallDerivedSettings(files.services));
+  });
+
+  log(
+    `Price book (Housecall Pro): ${result.inserted} added, ${result.updated} refreshed, ${result.skipped} kept` +
+      `${result.retired ? `, ${result.retired} placeholder(s) retired` : ''}` +
+      `${result.settingsApplied ? ', fee settings applied' : ''}` +
+      `${result.unknownUnits.length ? `, unknown units: ${result.unknownUnits.join(', ')}` : ''}`,
+  );
+  for (const warning of result.warnings) log(`  ! ${warning}`);
+  return result;
 }

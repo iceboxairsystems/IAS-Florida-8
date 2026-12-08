@@ -82,6 +82,7 @@ export { AppShell, type AppShellProps, type NavItem, type NavSection, type NavLi
 export { PageHeader, type PageHeaderProps } from './components/PageHeader';
 export { AuroraBackground, Divider, Kbd, Portal, Spinner, VisuallyHidden, type SpinnerProps } from './components/primitives';
 export { Logo, LogoMark, type LogoProps, type LogoMarkProps } from './components/Logo';
+export * from './brand';
 export { LanguageToggle, ThemeToggle, type LanguageToggleProps, type ThemeToggleProps } from './components/Toggles';
 
 /* Actions */

@@ -8,8 +8,10 @@ import { Button, Card, Checkbox, MembershipCard, RadioCards, Skeleton, addressTo
 import { usePaymentMethods } from '../../api/billing';
 import { useJoinDeepFreeze, useMemberships } from '../../api/memberships';
 import { usePortalMe, useProperties } from '../../api/portal';
+import { Rise, Stagger } from '../../components/motion/Reveal';
 import { Page } from '../../components/Page';
 import { PaymentsUnavailable } from '../../components/PaymentsUnavailable';
+import { haptic } from '../../lib/haptics';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { ApiError } from '../../lib/api';
 import { expiryState, paymentMethodLabel } from '../../lib/billing';
@@ -51,8 +53,8 @@ export function JoinMembershipScreen() {
   if (joined) {
     return (
       <Page title={t('mem.title')} width="narrow">
-        <Card variant="glass" padding="lg" className="flex flex-col items-center text-center">
-          <motion.div initial={{ y: 20, opacity: 0, rotate: -3 }} animate={{ y: 0, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 18 }} className="w-full max-w-[360px]">
+        <Card variant="glass" padding="lg" className="surface-lift aura-ice flex flex-col items-center text-center">
+          <motion.div initial={{ y: 24, opacity: 0, rotate: -4, scale: 0.94 }} animate={{ y: 0, opacity: 1, rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 18 }} className="w-full max-w-[360px]">
             <MembershipCard
               plan="deep_freeze"
               status={joined.status}
@@ -85,6 +87,7 @@ export function JoinMembershipScreen() {
     }
     try {
       setJoined(await join.mutateAsync({ propertyId, paymentMethodId: methodId, acceptTerms: true }));
+      haptic('success');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
       if (e instanceof ApiError && e.status === 503) setUnavailable(true);
@@ -97,10 +100,12 @@ export function JoinMembershipScreen() {
       {unavailable ? (
         <PaymentsUnavailable />
       ) : (
-        <div className="flex flex-col gap-8">
-          <Card variant="glass" padding="lg">
+        <Stagger stagger={0.08} className="flex flex-col gap-8">
+          <Rise>
+          <Card variant="glass" padding="lg" className="surface-lift">
             <DeepFreezeBenefits compact />
           </Card>
+          </Rise>
 
           {/* 1. Property */}
           <Step n={1} title={t('mem.join.step.property')}>
@@ -154,7 +159,7 @@ export function JoinMembershipScreen() {
 
           {/* 3. Review */}
           <Step n={3} title={t('mem.join.step.review')}>
-            <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface-1 p-4 sm:p-5">
+            <div className="surface-lift flex flex-col gap-4 rounded-xl border border-border bg-surface-1 p-4 sm:p-5">
               <p className="text-[1.0625rem] font-semibold text-fg">
                 {t('mem.join.summary', { price, address: property ? property.label || property.line1 : '—' })}
               </p>
@@ -184,7 +189,7 @@ export function JoinMembershipScreen() {
               <p className="text-caption text-subtle">{t('mem.fine')}</p>
             </div>
           </Step>
-        </div>
+        </Stagger>
       )}
     </Page>
   );
@@ -192,13 +197,13 @@ export function JoinMembershipScreen() {
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={`join-step-${n}`} className="flex flex-col gap-3">
+    <Rise as="section" aria-labelledby={`join-step-${n}`} className="flex flex-col gap-3">
       <h2 id={`join-step-${n}`} className="flex items-center gap-3 font-display text-heading font-normal text-fg">
         <span className="grid size-8 place-items-center rounded-full bg-primary/15 font-sans text-sm font-bold text-primary">{n}</span>
         {title}
       </h2>
       {children}
-    </section>
+    </Rise>
   );
 }
 

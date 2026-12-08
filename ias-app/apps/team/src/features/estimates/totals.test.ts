@@ -151,6 +151,8 @@ describe('estimate builder inputs', () => {
       sortOrder: 0,
       createdAt: '',
       updatedAt: '',
+      subcategory: null,
+      partNumber: null,
     };
     const items = [
       {

@@ -27,7 +27,7 @@ import type { DbOrTx } from '../../db/client';
 import { priceBookItems } from '../../db/schema';
 import { conflict, notFound } from '../../lib/errors';
 import { CsvParseError, centsToDollars, parseCsv, toCsv, type CsvCell } from '../reports/csv';
-import { toPriceBookItemDto, type PriceBookItemRow } from './dto';
+import { toPriceBookItemDto, type PriceBookDtoOptions, type PriceBookItemRow } from './dto';
 
 type ListQuery = z.output<typeof priceBookListQuerySchema>;
 type CreateInput = z.output<typeof createPriceBookItemSchema>;
@@ -58,7 +58,7 @@ export function lineKindForItem(item: Pick<PriceBookItemRow, 'category' | 'unit'
 export async function listPriceBook(
   db: DbOrTx,
   query: ListQuery,
-  options: { includeCosts: boolean },
+  options: PriceBookDtoOptions,
 ): Promise<Page<PriceBookItemDto>> {
   const conditions: SQL[] = [];
   if (query.active !== 'all') conditions.push(eq(priceBookItems.active, query.active === 'true'));
@@ -70,6 +70,8 @@ export async function listPriceBook(
         ilike(priceBookItems.code, pattern),
         ilike(priceBookItems.name, pattern),
         ilike(priceBookItems.nameEs, pattern),
+        ilike(priceBookItems.partNumber, pattern),
+        ilike(priceBookItems.subcategory, pattern),
       )!,
     );
   }
@@ -122,6 +124,7 @@ export async function createPriceBookItem(
       description: input.description ?? null,
       descriptionEs: input.descriptionEs ?? null,
       category: input.category,
+      subcategory: input.subcategory ?? null,
       unit: input.unit,
       unitPriceCents: input.unitPriceCents,
       unitCostCents: input.unitCostCents ?? null,
@@ -129,6 +132,8 @@ export async function createPriceBookItem(
       memberDiscountEligible: input.memberDiscountEligible,
       active: input.active,
       sortOrder: input.sortOrder,
+      partNumber: input.partNumber ?? null,
+      internalNotes: input.internalNotes ?? null,
     })
     .returning();
   return row!;
@@ -168,7 +173,11 @@ export async function deactivatePriceBookItem(db: DbOrTx, id: string): Promise<P
 // Spreadsheet import / export
 // ---------------------------------------------------------------------------
 
-type ImportColumn = (typeof PRICE_BOOK_CSV_COLUMNS)[number] | 'description' | 'description_es';
+type ImportColumn =
+  | (typeof PRICE_BOOK_CSV_COLUMNS)[number]
+  | 'description'
+  | 'description_es'
+  | 'internal_notes';
 
 /** Header names accepted for each column (English and Spanish spreadsheets). */
 const COLUMN_ALIASES: Record<ImportColumn, string[]> = {
@@ -187,8 +196,11 @@ const COLUMN_ALIASES: Record<ImportColumn, string[]> = {
     'descuento_de_miembro',
   ],
   active: ['active', 'activo'],
+  subcategory: ['subcategory', 'subcategoria', 'sub_category', 'subcategory_1'],
+  part_number: ['part_number', 'part_no', 'part', 'numero_de_parte', 'num_parte', 'parte'],
   description: ['description', 'descripcion'],
   description_es: ['description_es', 'descripcion_es'],
+  internal_notes: ['internal_notes', 'notas_internas', 'notes', 'notas'],
 };
 
 const CATEGORY_ALIASES: Record<string, PriceBookCategory> = {
@@ -257,12 +269,15 @@ interface ImportFields {
   description?: string | null;
   descriptionEs?: string | null;
   category: PriceBookCategory;
+  subcategory?: string | null;
   unit?: string;
   unitPriceCents: number;
   unitCostCents?: number | null;
   taxable?: boolean;
   memberDiscountEligible?: boolean;
   active?: boolean;
+  partNumber?: string | null;
+  internalNotes?: string | null;
 }
 
 const MAX_IMPORT_ROWS = 5000;
@@ -281,6 +296,9 @@ const FIELD_LABELS: Record<string, string> = {
   taxable: 'taxable',
   memberDiscountEligible: 'member_discount_eligible',
   active: 'active',
+  subcategory: 'subcategory',
+  partNumber: 'part_number',
+  internalNotes: 'internal_notes',
 };
 
 /**
@@ -410,6 +428,21 @@ export async function importPriceBook(
     if (description !== undefined) fields.description = description || null;
     const descriptionEs = cell('description_es');
     if (descriptionEs !== undefined) fields.descriptionEs = descriptionEs || null;
+    const subcategory = cell('subcategory');
+    if (subcategory !== undefined) {
+      if (subcategory.length > 80) errors.push('subcategory: at most 80 characters');
+      fields.subcategory = subcategory || null;
+    }
+    const partNumber = cell('part_number');
+    if (partNumber !== undefined) {
+      if (partNumber.length > 80) errors.push('part_number: at most 80 characters');
+      fields.partNumber = partNumber || null;
+    }
+    const internalNotes = cell('internal_notes');
+    if (internalNotes !== undefined) {
+      if (internalNotes.length > 2000) errors.push('internal_notes: at most 2000 characters');
+      fields.internalNotes = internalNotes || null;
+    }
     const unit = cell('unit');
     if (unit !== undefined) {
       if (unit.length > 20) errors.push('unit: at most 20 characters');
@@ -476,12 +509,15 @@ export async function importPriceBook(
           description: fields.description ?? null,
           descriptionEs: fields.descriptionEs ?? null,
           category: fields.category,
+          subcategory: fields.subcategory ?? null,
           unit: fields.unit ?? 'each',
           unitPriceCents: fields.unitPriceCents,
           unitCostCents: fields.unitCostCents ?? null,
           taxable: fields.taxable ?? false,
           memberDiscountEligible: fields.memberDiscountEligible ?? true,
           active: fields.active ?? true,
+          partNumber: fields.partNumber ?? null,
+          internalNotes: fields.internalNotes ?? null,
         });
       } else if (row.action === 'update' && current) {
         await tx
@@ -513,10 +549,13 @@ function diffFields(current: PriceBookItemRow, fields: ImportFields): string[] {
   return changes;
 }
 
-/** The whole price book as a spreadsheet, in the same layout the import reads. */
+/**
+ * The whole price book as a spreadsheet, in the same layout the import reads.
+ * Costs and internal notes are columns only for staff allowed to see them.
+ */
 export async function exportPriceBookCsv(
   db: DbOrTx,
-  options: { includeCosts: boolean; active: 'true' | 'false' | 'all'; timeZone: string },
+  options: PriceBookDtoOptions & { active: 'true' | 'false' | 'all'; timeZone: string },
 ): Promise<string> {
   const rows = await db
     .select()
@@ -529,6 +568,7 @@ export async function exportPriceBookCsv(
     ...PRICE_BOOK_CSV_COLUMNS.filter((c) => options.includeCosts || c !== 'cost'),
     'description',
     'description_es',
+    ...(options.includeInternalNotes ? ['internal_notes'] : []),
   ];
   const data: CsvCell[][] = rows.map((r) => {
     const values: Record<string, CsvCell> = {
@@ -542,8 +582,11 @@ export async function exportPriceBookCsv(
       taxable: r.taxable,
       member_discount_eligible: r.memberDiscountEligible,
       active: r.active,
+      subcategory: r.subcategory,
+      part_number: r.partNumber,
       description: r.description,
       description_es: r.descriptionEs,
+      internal_notes: r.internalNotes,
     };
     return columns.map((c) => values[c]);
   });

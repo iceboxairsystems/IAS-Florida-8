@@ -57,13 +57,22 @@ const schema = z.object({
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().default('IAS Florida <no-reply@iasflorida.com>'),
 
-  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  /** Files: "local" (development), "s3" (any S3-compatible bucket, e.g. Cloudflare R2) or "supabase" (Supabase Storage). */
+  STORAGE_DRIVER: z.enum(['local', 's3', 'supabase']).default('local'),
   STORAGE_LOCAL_DIR: z.string().default('./.local/uploads'),
   S3_ENDPOINT: z.string().optional(),
   S3_REGION: z.string().default('auto'),
   S3_BUCKET: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** Supabase project URL (https://<ref>.supabase.co) and service_role key (Project Settings → API). Storage driver "supabase". */
+  SUPABASE_URL: optionalEnv(z.string().url()),
+  SUPABASE_SERVICE_ROLE_KEY: optionalEnv(z.string()),
+  /** Private buckets created by `npm run db:provision`: photos/signatures/PDFs, and encrypted backups. */
+  SUPABASE_FILES_BUCKET: z.string().default('ias-files'),
+  SUPABASE_BACKUPS_BUCKET: z.string().default('ias-backups'),
+  /** CA certificate (PEM, or base64 of it) that signed the database server's certificate: DATABASE_URL with sslmode=verify-full. */
+  DATABASE_SSL_CA: optionalEnv(z.string()),
 
   /** Backups: separate bucket/prefix and a separate encryption key. */
   BACKUP_S3_BUCKET: z.string().optional(),
@@ -122,7 +131,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (!config.STRIPE_WEBHOOK_SECRET) missing.push('STRIPE_WEBHOOK_SECRET');
     if (config.SMS_PROVIDER === 'console') missing.push('SMS_PROVIDER=twilio');
     if (config.EMAIL_PROVIDER === 'console') missing.push('EMAIL_PROVIDER=smtp');
-    if (config.STORAGE_DRIVER === 'local') missing.push('STORAGE_DRIVER=s3');
+    if (config.STORAGE_DRIVER === 'local') missing.push('STORAGE_DRIVER=s3 or supabase');
+    if (config.STORAGE_DRIVER === 'supabase') {
+      if (!config.SUPABASE_URL) missing.push('SUPABASE_URL');
+      else if (!config.SUPABASE_URL.startsWith('https://')) missing.push('SUPABASE_URL (must be an https:// URL)');
+      if (!config.SUPABASE_SERVICE_ROLE_KEY) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+    }
     if (config.APP_ENCRYPTION_KEY === config.APP_HMAC_KEY) missing.push('APP_HMAC_KEY (must differ from APP_ENCRYPTION_KEY)');
     // Session cookies and CSRF checks rely on HTTPS origins; the development defaults are http://localhost.
     if (config.COOKIE_SECURE === false) missing.push('COOKIE_SECURE (cannot be false in production)');

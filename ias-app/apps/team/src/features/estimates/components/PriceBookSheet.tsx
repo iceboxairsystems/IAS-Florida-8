@@ -15,12 +15,12 @@ import {
   Sheet,
   Skeleton,
   cn,
-  normalizeSearch,
   useFormatters,
   useToast,
 } from '@ias/ui';
 import { api } from '../../../lib/api';
 import { errorMessage } from '../../../lib/errors';
+import { filterPriceBookItems, subcategoriesOf } from '../../../pages/pricebook/model';
 import { useAddLine, usePriceBook } from '../api';
 import { useEstimatesT } from '../i18n';
 
@@ -32,21 +32,19 @@ function itemDescription(item: PriceBookItemDto, language: Language): string | n
   return language === 'es' && item.descriptionEs ? item.descriptionEs : item.description;
 }
 
-/** Local search over the cached price book (accent-insensitive, code or either language). */
+/** Local search over the cached price book (accent-insensitive: code, either name, part number, subcategory). */
 export function filterPriceBook(
   items: readonly PriceBookItemDto[],
   query: string,
   category: PriceBookCategory | 'all',
+  subcategory: string = 'all',
 ): PriceBookItemDto[] {
-  const q = normalizeSearch(query);
-  return items.filter(
-    (item) =>
-      (category === 'all' || item.category === category) &&
-      (!q ||
-        [item.code, item.name, item.nameEs ?? ''].some((text) =>
-          normalizeSearch(text).includes(q),
-        )),
-  );
+  return filterPriceBookItems(items, query, category, subcategory);
+}
+
+/** "S-0077 · PRCFD455A · each": what identifies the item under its name. */
+function itemMeta(item: PriceBookItemDto): string {
+  return [item.code, item.partNumber, item.unit].filter(Boolean).join(' · ');
 }
 
 /**
@@ -75,7 +73,12 @@ export function PriceBookSheet({
   const toast = useToast();
   const book = usePriceBook();
   const add = useAddLine(estimateId);
-  const [category, setCategory] = useState<PriceBookCategory | 'all'>('all');
+  const [category, setCategoryState] = useState<PriceBookCategory | 'all'>('all');
+  const [subcategory, setSubcategory] = useState<string>('all');
+  const setCategory = (next: PriceBookCategory | 'all') => {
+    setCategoryState(next);
+    setSubcategory('all');
+  };
   const [added, setAdded] = useState<Record<string, number>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -85,9 +88,13 @@ export function PriceBookSheet({
     for (const item of book.data ?? []) map.set(item.category, (map.get(item.category) ?? 0) + 1);
     return map;
   }, [book.data]);
-  const visible = useMemo(
-    () => filterPriceBook(book.data ?? [], '', category),
+  const subcategories = useMemo(
+    () => (category === 'all' ? [] : subcategoriesOf(book.data ?? [], category)),
     [book.data, category],
+  );
+  const visible = useMemo(
+    () => filterPriceBook(book.data ?? [], '', category, subcategory),
+    [book.data, category, subcategory],
   );
 
   const addItem = (item: PriceBookItemDto) => {
@@ -137,7 +144,7 @@ export function PriceBookSheet({
           debounceMs={200}
           loadOptions={async (q) => {
             const cached = book.data;
-            if (cached) return filterPriceBook(cached, q, category).slice(0, 30);
+            if (cached) return filterPriceBook(cached, q, category, subcategory).slice(0, 30);
             const res = await api.get<Page<PriceBookItemDto>>('/team/pricebook', {
               q,
               limit: 30,
@@ -152,7 +159,7 @@ export function PriceBookSheet({
               <span className="min-w-0">
                 <span className="block truncate font-medium">{itemName(item, language)}</span>
                 <span className="block truncate text-caption text-muted">
-                  {item.code} · {t(`estimates.category.${item.category}`)}
+                  {itemMeta(item)} · {t(`estimates.category.${item.category}`)}
                 </span>
               </span>
               <MoneyText cents={item.unitPriceCents} size="sm" strong />
@@ -187,6 +194,34 @@ export function PriceBookSheet({
             );
           })}
         </div>
+        {subcategories.length > 1 ? (
+          <div
+            className="scrollbar-none -mx-5 flex gap-1.5 overflow-x-auto px-5 sm:-mx-6 sm:px-6"
+            role="group"
+            aria-label={t('estimates.pricebook.categories')}
+          >
+            {[{ subcategory: 'all', count: counts.get(category as PriceBookCategory) ?? 0 }, ...subcategories].map(
+              ({ subcategory: sub, count }) => {
+                const active = sub === subcategory;
+                return (
+                  <button
+                    key={sub}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSubcategory(sub)}
+                    className={cn(
+                      'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill px-3 text-caption font-semibold transition-colors pointer-coarse:h-11',
+                      active ? 'bg-primary/14 text-primary' : 'bg-surface-2 text-muted hover:text-fg',
+                    )}
+                  >
+                    {sub === 'all' ? t('estimates.pricebook.all') : sub}
+                    <span className="tabular-nums opacity-75">{count}</span>
+                  </button>
+                );
+              },
+            )}
+          </div>
+        ) : null}
       </div>
 
       {book.isPending ? (
@@ -217,7 +252,7 @@ export function PriceBookSheet({
                       {itemName(item, language)}
                     </span>
                     <span className="mt-0.5 block truncate text-caption text-subtle">
-                      {item.code} · {item.unit}
+                      {itemMeta(item)}
                       {description ? ` · ${description}` : ''}
                     </span>
                     {showCosts && item.unitCostCents != null ? (

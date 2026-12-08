@@ -5,6 +5,7 @@ import { ArrowRight, BellRing, ClipboardSignature, KeyRound, Snowflake } from 'l
 import { MembershipCard, buttonClasses } from '@ias/ui';
 import { AuthLayout } from '../../components/AuthLayout';
 import { IconTile } from '../../components/IconTile';
+import { IntroSplash } from '../../components/IntroSplash';
 import { useAppT } from '../../i18n';
 
 /** First screen: what the app does, sign in or create an account. */
@@ -19,6 +20,7 @@ export function WelcomeScreen() {
 
   return (
     <AuthLayout wide>
+      <IntroSplash />
       <div className="grid flex-1 items-center gap-10 py-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16 lg:py-10">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
@@ -49,36 +51,47 @@ export function WelcomeScreen() {
             {t('welcome.noPassword')}
           </p>
 
-          <ul className="mt-10 grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+          <motion.ul
+            initial="hidden"
+            animate="show"
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08, delayChildren: 0.35 } } }}
+            className="mt-10 grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3"
+          >
             {features.map((feature) => (
-              <li key={feature.title} className="flex gap-3.5 sm:flex-col lg:flex-row xl:flex-col">
+              <motion.li
+                key={feature.title}
+                variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } } }}
+                className="flex gap-3.5 sm:flex-col lg:flex-row xl:flex-col"
+              >
                 <IconTile tone={feature.tone}>{feature.icon}</IconTile>
                 <div className="min-w-0">
                   <h2 className="font-sans text-[0.9375rem] font-bold tracking-normal text-fg">{feature.title}</h2>
                   <p className="mt-0.5 text-sm leading-relaxed text-muted">{feature.body}</p>
                 </div>
-              </li>
+              </motion.li>
             ))}
-          </ul>
+          </motion.ul>
         </motion.div>
 
-        <motion.div
-          aria-hidden
-          initial={{ opacity: 0, y: 24, rotate: -2 }}
-          animate={{ opacity: 1, y: 0, rotate: -4 }}
-          transition={{ duration: 0.7, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mx-auto hidden w-full max-w-[420px] lg:block"
-        >
+        <div aria-hidden className="relative mx-auto w-full max-w-[420px] [perspective:1200px]">
           <div className="absolute -inset-10 rounded-full bg-primary/12 blur-3xl" />
-          <MembershipCard
-            plan="deep_freeze"
-            status="active"
-            memberName="María Rodríguez"
-            memberSince="2025-08-03"
-            priceCents={business.deepFreezeMonthlyCents}
+          <motion.div
+            initial={{ opacity: 0, y: 28, rotateX: 14, rotateY: -10, rotate: -1 }}
+            animate={{ opacity: 1, y: 0, rotateX: 6, rotateY: -8, rotate: -3 }}
+            transition={{ duration: 0.8, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformStyle: 'preserve-3d' }}
             className="relative"
-          />
-        </motion.div>
+          >
+            <MembershipCard
+              plan="deep_freeze"
+              status="active"
+              memberName="María Rodríguez"
+              memberSince="2025-08-03"
+              priceCents={business.deepFreezeMonthlyCents}
+              className="relative"
+            />
+          </motion.div>
+        </div>
       </div>
     </AuthLayout>
   );

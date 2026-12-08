@@ -2,7 +2,10 @@ import { boolean, index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm
 import { id, timestamps } from './columns';
 import { priceBookCategoryEnum } from './enums';
 
-/** Price list (about 288 items today). Costs are owner-only. */
+/**
+ * Price list (420 items imported from Housecall Pro plus the business plans).
+ * Costs and internal notes are owner-only and never reach customers.
+ */
 export const priceBookItems = pgTable(
   'price_book_items',
   {
@@ -14,6 +17,8 @@ export const priceBookItems = pgTable(
     description: text(),
     descriptionEs: text(),
     category: priceBookCategoryEnum().notNull(),
+    /** Finer grouping inside the category, e.g. "Dual run capacitor" (Housecall Pro subcategory). */
+    subcategory: text(),
     /** each, hour, ft, lb... */
     unit: text().notNull().default('each'),
     unitPriceCents: integer().notNull(),
@@ -23,7 +28,17 @@ export const priceBookItems = pgTable(
     memberDiscountEligible: boolean().notNull().default(true),
     active: boolean().notNull().default(true),
     sortOrder: integer().notNull().default(0),
+    /** Manufacturer / supplier part number (materials). */
+    partNumber: text(),
+    /** Id in the system the item was imported from (Housecall Pro uuid); keeps re-imports idempotent. */
+    externalRef: text(),
+    /** Supplier links and part sources. Staff who manage the price book only; never customers. */
+    internalNotes: text(),
     ...timestamps(),
   },
-  (t) => [uniqueIndex('price_book_items_code_key').on(t.code), index('price_book_items_category_idx').on(t.category)],
+  (t) => [
+    uniqueIndex('price_book_items_code_key').on(t.code),
+    uniqueIndex('price_book_items_external_ref_key').on(t.externalRef),
+    index('price_book_items_category_idx').on(t.category),
+  ],
 );

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   AlertTriangle,
@@ -25,10 +25,13 @@ import {
   Skeleton,
   StatCard,
   StatusPill,
+  addDays,
+  cn,
   useFormatters,
 } from '@ias/ui';
 import { DASHBOARD_STATUS_ORDER, type JobSummaryDto, type OfficeDashboardDto } from '@ias/shared';
 import { officeDashboard, useDashboard } from '../../api/dashboard';
+import { useCalendar } from '../../api/jobs';
 import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';
 import { JobRow } from '../../components/JobRow';
@@ -36,7 +39,8 @@ import { LinkButton } from '../../components/LinkButton';
 import { LinkListItem } from '../../components/LinkListItem';
 import { SectionCard } from '../../components/SectionCard';
 import { techColor } from '../../lib/colors';
-import { greetingPeriod } from '../../lib/time';
+import { AnimatedNumber, Stagger, StaggerItem } from '../../lib/motion';
+import { dayRange, greetingPeriod, localDate, todayLocal } from '../../lib/time';
 import { usePageTitle } from '../../lib/title';
 import { useAppT, usePlural } from '../../i18n';
 
@@ -57,14 +61,14 @@ export function TodayPage() {
         subtitle={data ? <TodaySummary data={data} /> : <span aria-hidden className="skeleton inline-block h-5 w-72 max-w-full rounded-md align-middle" />}
         actions={
           hasPermission(who, 'jobs.schedule') ? (
-            <>
+            <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto">
               <LinkButton to="/schedule" variant="outline" iconLeft={<CalendarPlus aria-hidden />}>
                 {t('today.scheduleVisit')}
               </LinkButton>
               <LinkButton to="/jobs/new" iconLeft={<Plus aria-hidden />}>
                 {t('jobs.new')}
               </LinkButton>
-            </>
+            </div>
           ) : null
         }
       />
@@ -96,6 +100,32 @@ function TodaySummary({ data }: { data: OfficeDashboardDto }) {
   return <>{parts.join(' · ')}</>;
 }
 
+/** Jobs per day over the last seven days (today last), from the calendar. */
+function useJobsTrend(enabled: boolean): number[] | undefined {
+  const today = todayLocal();
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)), [today]);
+  const range = { from: dayRange(days[0]!).from, to: dayRange(today).to };
+  const calendar = useCalendar(range.from, range.to);
+  return useMemo(() => {
+    if (!enabled || !calendar.data) return undefined;
+    const counts = new Map(days.map((d) => [d, 0]));
+    for (const job of calendar.data.jobs) {
+      if (!job.window || job.status === 'canceled') continue;
+      const day = localDate(job.window.start);
+      if (counts.has(day)) counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+    const series = days.map((d) => counts.get(d) ?? 0);
+    return series.some((n) => n > 0) ? series : undefined;
+  }, [enabled, calendar.data, days]);
+}
+
+/* A soft brand glow behind the two cards that matter most. */
+const GLOW_ICE =
+  "before:pointer-events-none before:absolute before:-top-14 before:-right-14 before:size-44 before:rounded-full before:bg-primary/14 before:blur-2xl before:content-['']";
+const GLOW_SUNSET =
+  "before:pointer-events-none before:absolute before:-top-14 before:-right-14 before:size-44 before:rounded-full before:bg-accent/18 before:blur-2xl before:content-['']";
+const KPI = 'h-full min-h-[9.5rem]';
+
 function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
   const t = useAppT();
   const p = usePlural();
@@ -104,79 +134,119 @@ function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
   const loading = !data;
   const completed = data?.today.groups.find((g) => g.status === 'completed')?.jobs.length ?? 0;
   const owner = data?.payments ?? null;
+  const trend = useJobsTrend(Boolean(data));
+  const money = (v: number) => f.money(Math.round(v));
 
   return (
     <>
-      <div className={owner ? 'grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4' : 'grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4'}>
-        <StatCard
-          label={t('today.kpi.jobs')}
-          value={data?.today.total ?? 0}
-          icon={Wrench}
-          iconTone="ice"
-          hint={data ? t('today.kpi.jobsHint', { done: completed, total: data.today.total }) : undefined}
-          loading={loading}
-          onClick={() => navigate('/schedule')}
-        />
-        <StatCard
-          label={t('today.kpi.requests')}
-          value={data?.serviceRequests.newCount ?? 0}
-          icon={Inbox}
-          iconTone="sunset"
-          hint={data ? p('today.kpi.requestsHint', data.pendingRegistrations.count) : undefined}
-          loading={loading}
-          onClick={() => navigate('/requests')}
-        />
-        <StatCard
-          label={t('today.kpi.estimates')}
-          value={data?.estimatesAwaitingCustomer.count ?? 0}
-          icon={FileText}
-          iconTone="violet"
-          hint={t('today.kpi.estimatesHint')}
-          loading={loading}
-          onClick={() => navigate('/estimates')}
-        />
-        <StatCard
-          label={t('today.kpi.unpaid')}
-          value={f.money(data?.unpaidInvoices.balanceCents ?? 0)}
-          icon={CircleDollarSign}
-          iconTone="gold"
-          hint={data ? p('today.kpi.unpaidHint', data.unpaidInvoices.count) : undefined}
-          loading={loading}
-          onClick={() => navigate('/invoices?unpaid=1')}
-        />
+      <Stagger
+        className={cn(
+          'grid grid-cols-2 gap-3 lg:gap-4',
+          owner ? 'md:grid-cols-3 2xl:grid-cols-6' : 'lg:grid-cols-4',
+        )}
+      >
+        <StaggerItem className="min-w-0">
+          <StatCard
+            label={t('today.kpi.jobs')}
+            value={<AnimatedNumber value={data?.today.total ?? 0} />}
+            icon={Wrench}
+            iconTone="ice"
+            hint={data ? t('today.kpi.jobsHint', { done: completed, total: data.today.total }) : undefined}
+            sparkline={trend}
+            loading={loading}
+            onClick={() => navigate('/schedule')}
+            className={cn(KPI, GLOW_ICE)}
+          />
+        </StaggerItem>
+        <StaggerItem className="min-w-0">
+          <StatCard
+            label={t('today.kpi.requests')}
+            value={<AnimatedNumber value={data?.serviceRequests.newCount ?? 0} />}
+            icon={Inbox}
+            iconTone="sunset"
+            hint={data ? p('today.kpi.requestsHint', data.pendingRegistrations.count) : undefined}
+            loading={loading}
+            onClick={() => navigate('/requests')}
+            className={KPI}
+          />
+        </StaggerItem>
+        <StaggerItem className="min-w-0">
+          <StatCard
+            label={t('today.kpi.estimates')}
+            value={<AnimatedNumber value={data?.estimatesAwaitingCustomer.count ?? 0} />}
+            icon={FileText}
+            iconTone="violet"
+            hint={t('today.kpi.estimatesHint')}
+            loading={loading}
+            onClick={() => navigate('/estimates')}
+            className={KPI}
+          />
+        </StaggerItem>
+        <StaggerItem className="min-w-0">
+          <StatCard
+            label={t('today.kpi.unpaid')}
+            value={<AnimatedNumber value={data?.unpaidInvoices.balanceCents ?? 0} format={money} />}
+            icon={CircleDollarSign}
+            iconTone="gold"
+            hint={data ? p('today.kpi.unpaidHint', data.unpaidInvoices.count) : undefined}
+            loading={loading}
+            onClick={() => navigate('/invoices?unpaid=1')}
+            className={cn(KPI, (data?.unpaidInvoices.balanceCents ?? 0) > 0 && GLOW_SUNSET)}
+          />
+        </StaggerItem>
         {owner ? (
           <>
-            <StatCard
-              label={t('today.kpi.collectedToday')}
-              value={f.money(owner.collectedTodayCents)}
-              icon={Wallet}
-              iconTone="mint"
-              hint={t('common.ownerOnly')}
-              onClick={() => navigate('/reports')}
-            />
-            <StatCard
-              label={t('today.kpi.collectedMonth')}
-              value={f.money(owner.collectedThisMonthCents)}
-              icon={PiggyBank}
-              iconTone="indigo"
-              hint={t('common.ownerOnly')}
-              onClick={() => navigate('/reports')}
-            />
+            <StaggerItem className="min-w-0">
+              <StatCard
+                label={t('today.kpi.collectedToday')}
+                value={<AnimatedNumber value={owner.collectedTodayCents} format={money} />}
+                icon={Wallet}
+                iconTone="mint"
+                hint={t('common.ownerOnly')}
+                onClick={() => navigate('/reports')}
+                className={KPI}
+              />
+            </StaggerItem>
+            <StaggerItem className="min-w-0">
+              <StatCard
+                label={t('today.kpi.collectedMonth')}
+                value={<AnimatedNumber value={owner.collectedThisMonthCents} format={money} />}
+                icon={PiggyBank}
+                iconTone="indigo"
+                hint={t('common.ownerOnly')}
+                onClick={() => navigate('/reports')}
+                className={KPI}
+              />
+            </StaggerItem>
           </>
         ) : null}
-      </div>
+      </Stagger>
 
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <TodayJobs data={data} />
-        <aside className="grid grid-cols-[minmax(0,1fr)] content-start gap-6 md:grid-cols-2 xl:grid-cols-1">
+        <Stagger as="aside" delay={0.15} className="grid grid-cols-[minmax(0,1fr)] content-start gap-6 md:grid-cols-2 xl:grid-cols-1">
           <AttentionCard data={data} />
           <RequestsCard data={data} />
           <RegistrationsCard data={data} />
           <EstimatesCard data={data} />
-        </aside>
+        </Stagger>
       </div>
     </>
   );
+}
+
+/** Footer link of a section card: a comfortable 44 px target that doesn't change the footer's height. */
+function FooterLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="-my-2.5 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">
+      {children}
+    </Link>
+  );
+}
+
+/** List titles that may be long (what the customer wrote): two lines instead of a cut. */
+function TwoLines({ children }: { children: ReactNode }) {
+  return <span className="line-clamp-2 block leading-snug whitespace-normal">{children}</span>;
 }
 
 function TodayJobs({ data }: { data: OfficeDashboardDto | null }) {
@@ -222,7 +292,7 @@ function TodayJobs({ data }: { data: OfficeDashboardDto | null }) {
               { value: 'technician', label: t('today.byTechnician') },
             ]}
           />
-          <Link to="/schedule" className="hidden text-sm font-semibold text-primary hover:underline sm:inline">
+          <Link to="/schedule" className="hidden min-h-11 items-center text-sm font-semibold text-primary hover:underline sm:inline-flex">
             {t('today.openSchedule')}
           </Link>
         </div>
@@ -230,7 +300,7 @@ function TodayJobs({ data }: { data: OfficeDashboardDto | null }) {
       {!data ? (
         <Card padding="none" className="divide-y divide-border">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="flex items-center gap-4 px-5 py-4">
+            <div key={i} className="flex min-h-[68px] items-center gap-4 px-5 py-4">
               <Skeleton className="h-4 w-20" />
               <div className="flex-1 space-y-2">
                 <Skeleton className="h-4 w-2/3" />
@@ -250,44 +320,48 @@ function TodayJobs({ data }: { data: OfficeDashboardDto | null }) {
           />
         </Card>
       ) : mode === 'status' ? (
-        <div className="grid gap-4">
+        <Stagger key="status" className="grid gap-4">
           {groups.map((group) => (
-            <Card key={group!.status} padding="none" className="overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-2/40 px-4 py-2.5 sm:px-5">
-                <StatusPill kind="job" status={group!.status} size="sm" />
-                <span className="text-caption text-subtle tabular-nums">{p('today.jobCount', group!.jobs.length)}</span>
-              </div>
-              <div className="divide-y divide-border">
-                {group!.jobs.map((job) => (
-                  <JobRow key={job.id} job={job} hideStatus />
-                ))}
-              </div>
-            </Card>
+            <StaggerItem key={group!.status}>
+              <Card padding="none" className="overflow-hidden">
+                <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-2/40 px-4 py-2.5 sm:px-5">
+                  <StatusPill kind="job" status={group!.status} size="sm" />
+                  <span className="text-caption text-subtle tabular-nums">{p('today.jobCount', group!.jobs.length)}</span>
+                </div>
+                <div className="divide-y divide-border">
+                  {group!.jobs.map((job) => (
+                    <JobRow key={job.id} job={job} hideStatus />
+                  ))}
+                </div>
+              </Card>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       ) : (
-        <div className="grid gap-4">
+        <Stagger key="technician" className="grid gap-4">
           {byTechnician.map((tech) => (
-            <Card key={tech.id || 'unassigned'} padding="none" className="overflow-hidden">
-              <div className="flex items-center gap-3 border-b border-border bg-surface-2/40 px-4 py-2.5 sm:px-5">
-                {tech.id ? (
-                  <Avatar name={tech.name} size="sm" color={techColor(tech.color)} decorative />
-                ) : (
-                  <span className="grid size-8 place-items-center rounded-full bg-warning/14 text-warning">
-                    <UserX aria-hidden className="size-4" />
-                  </span>
-                )}
-                <span className="font-semibold">{tech.name}</span>
-                <span className="ml-auto text-caption text-subtle tabular-nums">{p('today.jobCount', tech.jobs.length)}</span>
-              </div>
-              <div className="divide-y divide-border">
-                {tech.jobs.map((job) => (
-                  <JobRow key={job.id} job={job} />
-                ))}
-              </div>
-            </Card>
+            <StaggerItem key={tech.id || 'unassigned'}>
+              <Card padding="none" className="overflow-hidden">
+                <div className="flex items-center gap-3 border-b border-border bg-surface-2/40 px-4 py-2.5 sm:px-5">
+                  {tech.id ? (
+                    <Avatar name={tech.name} size="sm" color={techColor(tech.color)} decorative />
+                  ) : (
+                    <span className="grid size-8 place-items-center rounded-full bg-warning/14 text-warning">
+                      <UserX aria-hidden className="size-4" />
+                    </span>
+                  )}
+                  <span className="font-semibold">{tech.name}</span>
+                  <span className="ml-auto text-caption text-subtle tabular-nums">{p('today.jobCount', tech.jobs.length)}</span>
+                </div>
+                <div className="divide-y divide-border">
+                  {tech.jobs.map((job) => (
+                    <JobRow key={job.id} job={job} />
+                  ))}
+                </div>
+              </Card>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       )}
     </section>
   );
@@ -302,38 +376,40 @@ function AttentionCard({ data }: { data: OfficeDashboardDto | null }) {
     ...data.unscheduled.jobs.map((job) => ({ job, reason: 'unscheduled' as const })),
   ].slice(0, 6);
   return (
-    <SectionCard
-      title={t('today.attention')}
-      action={
-        data.unassigned.count + data.unscheduled.count ? (
-          <Badge tone="warning" icon={AlertTriangle}>
-            {data.unassigned.count + data.unscheduled.count}
-          </Badge>
-        ) : null
-      }
-    >
-      {items.length ? (
-        <List variant="plain">
-          {items.map(({ job, reason }) => (
-            <LinkListItem
-              key={`${reason}-${job.id}`}
-              to={`/jobs/${job.id}`}
-              leading={
-                <span className="grid size-10 place-items-center rounded-[12px] bg-warning/14 text-warning">
-                  {reason === 'unassigned' ? <UserX aria-hidden className="size-5" /> : <CalendarPlus aria-hidden className="size-5" />}
-                </span>
-              }
-              title={job.summary}
-              subtitle={`${job.customer.displayName} · ${
-                reason === 'unassigned' && job.window ? f.window(job.window.start, job.window.end) : t(`today.reason.${reason}`)
-              }`}
-            />
-          ))}
-        </List>
-      ) : (
-        <p className="px-5 pb-5 text-sm text-muted">{t('today.allClear')}</p>
-      )}
-    </SectionCard>
+    <StaggerItem>
+      <SectionCard
+        title={t('today.attention')}
+        action={
+          data.unassigned.count + data.unscheduled.count ? (
+            <Badge tone="warning" icon={AlertTriangle}>
+              {data.unassigned.count + data.unscheduled.count}
+            </Badge>
+          ) : null
+        }
+      >
+        {items.length ? (
+          <List variant="plain">
+            {items.map(({ job, reason }) => (
+              <LinkListItem
+                key={`${reason}-${job.id}`}
+                to={`/jobs/${job.id}`}
+                leading={
+                  <span className="grid size-10 place-items-center rounded-[12px] bg-warning/14 text-warning">
+                    {reason === 'unassigned' ? <UserX aria-hidden className="size-5" /> : <CalendarPlus aria-hidden className="size-5" />}
+                  </span>
+                }
+                title={job.summary}
+                subtitle={`${job.customer.displayName} · ${
+                  reason === 'unassigned' && job.window ? f.window(job.window.start, job.window.end) : t(`today.reason.${reason}`)
+                }`}
+              />
+            ))}
+          </List>
+        ) : (
+          <p className="px-5 pb-5 text-sm text-muted">{t('today.allClear')}</p>
+        )}
+      </SectionCard>
+    </StaggerItem>
   );
 }
 
@@ -342,38 +418,40 @@ function RequestsCard({ data }: { data: OfficeDashboardDto | null }) {
   const f = useFormatters();
   if (!data) return <SectionCard.Skeleton />;
   return (
-    <SectionCard
-      title={t('today.requests')}
-      action={
-        data.serviceRequests.newCount ? (
-          <Badge tone="accent" dot="pulse">
-            {t('today.newCount', { count: data.serviceRequests.newCount })}
-          </Badge>
-        ) : null
-      }
-      footer={<Link to="/requests" className="text-sm font-semibold text-primary hover:underline">{t('common.viewAll')}</Link>}
-    >
-      {data.serviceRequests.latest.length ? (
-        <List variant="plain">
-          {data.serviceRequests.latest.slice(0, 4).map((r) => (
-            <LinkListItem
-              key={r.id}
-              to={`/requests/${r.id}`}
-              leading={
-                <span className="grid size-10 place-items-center rounded-[12px] bg-accent/14 text-accent">
-                  <Inbox aria-hidden className="size-5" />
-                </span>
-              }
-              title={r.description}
-              subtitle={`${r.customerName} · ${f.relative(r.createdAt)}`}
-              meta={<Badge size="sm">{t(`request.kind.${r.kind}`)}</Badge>}
-            />
-          ))}
-        </List>
-      ) : (
-        <p className="px-5 pb-5 text-sm text-muted">{t('today.noRequests')}</p>
-      )}
-    </SectionCard>
+    <StaggerItem>
+      <SectionCard
+        title={t('today.requests')}
+        action={
+          data.serviceRequests.newCount ? (
+            <Badge tone="accent" dot="pulse">
+              {t('today.newCount', { count: data.serviceRequests.newCount })}
+            </Badge>
+          ) : null
+        }
+        footer={<FooterLink to="/requests">{t('common.viewAll')}</FooterLink>}
+      >
+        {data.serviceRequests.latest.length ? (
+          <List variant="plain">
+            {data.serviceRequests.latest.slice(0, 4).map((r) => (
+              <LinkListItem
+                key={r.id}
+                to={`/requests/${r.id}`}
+                leading={
+                  <span className="grid size-10 place-items-center rounded-[12px] bg-accent/14 text-accent">
+                    <Inbox aria-hidden className="size-5" />
+                  </span>
+                }
+                title={<TwoLines>{r.description}</TwoLines>}
+                subtitle={`${r.customerName} · ${f.relative(r.createdAt)}`}
+                meta={<Badge size="sm">{t(`request.kind.${r.kind}`)}</Badge>}
+              />
+            ))}
+          </List>
+        ) : (
+          <p className="px-5 pb-5 text-sm text-muted">{t('today.noRequests')}</p>
+        )}
+      </SectionCard>
+    </StaggerItem>
   );
 }
 
@@ -382,29 +460,31 @@ function RegistrationsCard({ data }: { data: OfficeDashboardDto | null }) {
   const f = useFormatters();
   if (!data || !data.pendingRegistrations.count) return null;
   return (
-    <SectionCard
-      title={t('today.signups')}
-      action={<Badge tone="primary">{data.pendingRegistrations.count}</Badge>}
-      footer={<Link to="/registrations" className="text-sm font-semibold text-primary hover:underline">{t('common.viewAll')}</Link>}
-    >
-      <List variant="plain">
-        {data.pendingRegistrations.latest.slice(0, 3).map((r) => (
-          <LinkListItem
-            key={r.id}
-            to="/registrations"
-            leading={<Avatar name={r.name} size="md" decorative />}
-            title={r.name}
-            subtitle={f.relative(r.createdAt)}
-            meta={
-              <span className="inline-flex items-center gap-1 text-caption font-semibold text-primary">
-                <UserCheck aria-hidden className="size-4" />
-                {t('today.review')}
-              </span>
-            }
-          />
-        ))}
-      </List>
-    </SectionCard>
+    <StaggerItem>
+      <SectionCard
+        title={t('today.signups')}
+        action={<Badge tone="primary">{data.pendingRegistrations.count}</Badge>}
+        footer={<FooterLink to="/registrations">{t('common.viewAll')}</FooterLink>}
+      >
+        <List variant="plain">
+          {data.pendingRegistrations.latest.slice(0, 3).map((r) => (
+            <LinkListItem
+              key={r.id}
+              to="/registrations"
+              leading={<Avatar name={r.name} size="md" decorative />}
+              title={r.name}
+              subtitle={f.relative(r.createdAt)}
+              meta={
+                <span className="inline-flex items-center gap-1 text-caption font-semibold text-primary">
+                  <UserCheck aria-hidden className="size-4" />
+                  {t('today.review')}
+                </span>
+              }
+            />
+          ))}
+        </List>
+      </SectionCard>
+    </StaggerItem>
   );
 }
 
@@ -414,27 +494,29 @@ function EstimatesCard({ data }: { data: OfficeDashboardDto | null }) {
   if (!data) return <SectionCard.Skeleton />;
   if (!data.estimatesAwaitingCustomer.count) return null;
   return (
-    <SectionCard
-      title={t('today.estimatesWaiting')}
-      action={<Badge tone="violet">{data.estimatesAwaitingCustomer.count}</Badge>}
-      footer={<Link to="/estimates" className="text-sm font-semibold text-primary hover:underline">{t('common.viewAll')}</Link>}
-    >
-      <List variant="plain">
-        {data.estimatesAwaitingCustomer.latest.slice(0, 4).map((e) => (
-          <LinkListItem
-            key={e.id}
-            to={`/estimates/${e.id}`}
-            leading={
-              <span className="grid size-10 place-items-center rounded-[12px] bg-violet/14 text-violet">
-                <FileText aria-hidden className="size-5" />
-              </span>
-            }
-            title={e.title}
-            subtitle={`${e.displayNumber} · ${e.customerName}${e.sentAt ? ` · ${f.relative(e.sentAt)}` : ''}`}
-            meta={<StatusPill kind="estimate" status={e.status} size="sm" />}
-          />
-        ))}
-      </List>
-    </SectionCard>
+    <StaggerItem>
+      <SectionCard
+        title={t('today.estimatesWaiting')}
+        action={<Badge tone="violet">{data.estimatesAwaitingCustomer.count}</Badge>}
+        footer={<FooterLink to="/estimates">{t('common.viewAll')}</FooterLink>}
+      >
+        <List variant="plain">
+          {data.estimatesAwaitingCustomer.latest.slice(0, 4).map((e) => (
+            <LinkListItem
+              key={e.id}
+              to={`/estimates/${e.id}`}
+              leading={
+                <span className="grid size-10 place-items-center rounded-[12px] bg-violet/14 text-violet">
+                  <FileText aria-hidden className="size-5" />
+                </span>
+              }
+              title={<TwoLines>{e.title}</TwoLines>}
+              subtitle={`${e.displayNumber} · ${e.customerName}${e.sentAt ? ` · ${f.relative(e.sentAt)}` : ''}`}
+              meta={<StatusPill kind="estimate" status={e.status} size="sm" />}
+            />
+          ))}
+        </List>
+      </SectionCard>
+    </StaggerItem>
   );
 }

@@ -57,6 +57,7 @@ import { useCreateEstimate } from '../../api/invoices';
 import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';
 import { BackLink } from '../../components/BackLink';
+import { equipmentGlyphUrl } from '../../components/EquipmentGlyph';
 import { LinkButton } from '../../components/LinkButton';
 import { errorMessage, isNotFound } from '../../lib/errors';
 import { usePageTitle } from '../../lib/title';
@@ -242,7 +243,7 @@ function CustomerView({ customer: c, back }: { customer: CustomerDetailDto; back
                     nextVisit={m.nextMaintenanceDue ? `${m.nextMaintenanceDue}T17:00:00Z` : undefined}
                     footer={
                       <div className="flex justify-end">
-                        <LinkButton to={`/memberships/${m.id}`} size="sm" variant="ghost">
+                        <LinkButton to={`/memberships/${m.id}`} size="sm" variant="secondary">
                           {t('common.open')}
                         </LinkButton>
                       </div>
@@ -547,6 +548,7 @@ function PropertySection({
                 installedOn={e.installDate}
                 location={e.location}
                 status={e.status}
+                photoUrl={equipmentGlyphUrl(e.type, e.status === 'retired' ? 'slate' : 'ice')}
                 actions={
                   canWrite ? (
                     <div className="flex flex-wrap gap-2">

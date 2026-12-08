@@ -8,7 +8,6 @@ import {
   ErrorState,
   PageHeader,
   Skeleton,
-  StatusPill,
   Stepper,
   Tab,
   TabList,
@@ -18,6 +17,7 @@ import {
   useFormatters,
   useIsDesktop,
 } from '@ias/ui';
+import { AnimatedStatusPill } from '../../../components/AnimatedStatusPill';
 import { isNotFound } from '../../../lib/errors';
 import { useJob } from '../api';
 import { ActivityTab } from '../components/ActivityTab';
@@ -130,7 +130,7 @@ function JobScreen({ job }: { job: JobDetailDto }) {
         title={job.summary}
         meta={
           <span className="flex flex-wrap items-center gap-1.5">
-            <StatusPill kind="job" status={job.status} />
+            <AnimatedStatusPill kind="job" status={job.status} />
             {isPaused(job) ? (
               <Badge tone="warning" dot>
                 {t('field.badge.paused')}
@@ -148,7 +148,7 @@ function JobScreen({ job }: { job: JobDetailDto }) {
         actions={desktop ? actions : undefined}
       >
         {job.status !== 'canceled' ? (
-          <Card padding="sm" className="px-2 py-4 sm:px-6">
+          <Card padding="sm" className="ias-stepper-spring px-2 py-4 sm:px-6">
             <Stepper aria-label={t('field.step.label')} current={stepIndex(job)} steps={steps} />
           </Card>
         ) : (

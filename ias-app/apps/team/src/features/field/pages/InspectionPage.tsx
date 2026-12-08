@@ -38,7 +38,9 @@ import {
   useToast,
 } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
+import { haptic } from '../../../lib/haptics';
 import { useJob, useSaveFinding } from '../api';
+import { DraftStatus } from '../components/DraftStatus';
 import { latestFindings } from '../components/EquipmentTab';
 import { draftKey, useDraft } from '../drafts';
 import { useFieldT } from '../i18n';
@@ -159,11 +161,14 @@ function InspectionEditor({
     const input = inspectionPayload(form, unit?.id ?? null);
     const onSuccess = () => {
       draft.clear();
+      haptic('success');
       toast.success(t('field.inspection.saved'), title);
       navigate(back);
     };
-    const onError = (e: Error) =>
+    const onError = (e: Error) => {
+      haptic('warning');
       toast.error(t('field.inspection.saveFailed'), errorMessage(e, t('field.error.generic')));
+    };
     if (finding) {
       const { equipmentId: _ignored, ...update } = input;
       void _ignored;
@@ -206,8 +211,9 @@ function InspectionEditor({
               <ClipboardList aria-hidden className="size-5 text-primary" />
               {t('field.inspection.checklist')}
             </h2>
-            <p className="text-sm text-muted tabular-nums">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted tabular-nums">
               {t('field.inspection.progress', { checked, total: items.length })}
+              <DraftStatus draft={draft} />
             </p>
           </div>
           {editable && checked < items.length ? (
@@ -280,7 +286,7 @@ function InspectionEditor({
                         disabled={!editable}
                         onClick={() => setResult(key, value)}
                         className={cn(
-                          'flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1.5 text-sm font-bold transition-[background-color,border-color,color,box-shadow] duration-150 active:scale-[0.97] disabled:opacity-60',
+                          'flex h-12 min-w-0 items-center justify-center gap-1 rounded-lg border px-1 text-[0.8125rem] font-bold transition-[background-color,border-color,color,box-shadow] duration-150 active:scale-[0.97] disabled:opacity-60 sm:gap-1.5 sm:px-1.5 sm:text-sm',
                           on
                             ? RESULT_STYLE[value].on
                             : 'border-border-strong/55 bg-surface-1 text-muted hover:border-border-strong hover:text-fg',

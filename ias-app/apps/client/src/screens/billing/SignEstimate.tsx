@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
-import { motion } from 'motion/react';
-import { PenLine, ShieldCheck, UserLock } from 'lucide-react';
+import { PenLine, UserLock } from 'lucide-react';
 import type { EstimateDto } from '@ias/shared';
-import { Button, Card, Input, MoneyText, SignaturePad, Skeleton, addressToString, buttonClasses, useFormatters, type SignaturePadHandle } from '@ias/ui';
+import { Button, Card, Input, SignaturePad, Skeleton, addressToString, buttonClasses, useFormatters, type SignaturePadHandle } from '@ias/ui';
 import { useEstimate, useSignEstimate } from '../../api/estimates';
 import { usePortalMe } from '../../api/portal';
+import { AnimatedMoney } from '../../components/motion/AnimatedMoney';
+import { FadeUp } from '../../components/motion/Reveal';
+import { SealStamp } from '../../components/motion/SealStamp';
 import { Page } from '../../components/Page';
+import { haptic } from '../../lib/haptics';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { ApiError } from '../../lib/api';
 import { COMPANY, telHref } from '../../lib/config';
@@ -87,6 +90,7 @@ function SignForm({ estimate, optionId }: { estimate: EstimateDto; optionId: str
     if (Object.keys(next).length || !png) return;
     try {
       await sign.mutateAsync({ optionId: option.id, signerName: name.trim(), signaturePng: png });
+      haptic('success');
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) setForbidden(true);
       else setErrors({ form: errorMessage(error) });
@@ -95,8 +99,9 @@ function SignForm({ estimate, optionId }: { estimate: EstimateDto; optionId: str
 
   return (
     <Page backTo={`/estimates/${estimate.id}`} backLabel={t('sealed.backToEstimate')} eyebrow={estimate.numberLabel} title={t('sign.title')} width="narrow">
+      <FadeUp>
       <form className="flex flex-col gap-6" onSubmit={onSubmit} noValidate>
-        <Card variant="glass" padding="lg">
+        <Card variant="glass" padding="lg" className="surface-lift">
           <div className="eyebrow text-accent">{t('sign.option')}</div>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
@@ -105,7 +110,7 @@ function SignForm({ estimate, optionId }: { estimate: EstimateDto; optionId: str
             </div>
             <div className="text-left sm:text-right">
               <div className="text-caption text-subtle">{t('sign.total')}</div>
-              <MoneyText cents={option.pricing.totalCents} size="display" />
+              <AnimatedMoney cents={option.pricing.totalCents} size="display" />
             </div>
           </div>
           <p className="mt-3 border-t border-border pt-3 text-sm text-muted">{addressToString(estimate.property)}</p>
@@ -124,17 +129,20 @@ function SignForm({ estimate, optionId }: { estimate: EstimateDto; optionId: str
           maxLength={120}
         />
 
-        <SignaturePad
-          ref={pad}
-          label={t('sign.signature')}
-          signerName={name || undefined}
-          onChange={(png) => {
-            setSignature(png);
-            if (png) setErrors((x) => ({ ...x, signature: undefined }));
-          }}
-          error={errors.signature}
-          disabled={sign.isPending}
-        />
+        <div data-no-pull="">
+          <SignaturePad
+            ref={pad}
+            label={t('sign.signature')}
+            hint={t('sign.padHint')}
+            signerName={name || undefined}
+            onChange={(png) => {
+              setSignature(png);
+              if (png) setErrors((x) => ({ ...x, signature: undefined }));
+            }}
+            error={errors.signature}
+            disabled={sign.isPending}
+          />
+        </div>
 
         <p className="rounded-lg border border-border bg-surface-2/60 p-3.5 text-sm leading-relaxed text-muted">
           {t('sign.legal', { address: addressToString(estimate.property) })}
@@ -150,6 +158,7 @@ function SignForm({ estimate, optionId }: { estimate: EstimateDto; optionId: str
           {sign.isPending ? t('sign.submitting') : t('sign.submit')}
         </Button>
       </form>
+      </FadeUp>
     </Page>
   );
 }
@@ -167,17 +176,10 @@ function Sealed({ estimate }: { estimate: EstimateDto }) {
   const option = estimate.options.find((o) => o.id === estimate.approvedOptionId) ?? estimate.options.find((o) => o.approved);
   return (
     <Page title={estimate.title} eyebrow={estimate.numberLabel} width="narrow">
-      <Card variant="glass" padding="lg" className="overflow-hidden text-center">
+      <Card variant="glass" padding="lg" className="surface-lift aura-mint overflow-hidden text-center">
         <span aria-hidden className="pointer-events-none absolute -top-24 left-1/2 size-72 -translate-x-1/2 rounded-full bg-success/16 blur-3xl" />
         <div className="relative flex flex-col items-center">
-          <motion.span
-            initial={{ scale: 0.5, rotate: -12, opacity: 0 }}
-            animate={{ scale: 1, rotate: 0, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 240, damping: 16 }}
-            className="grid size-24 place-items-center rounded-full border border-success/35 bg-success/12 text-success shadow-[0_0_60px_-10px_rgb(52_211_153/0.6)]"
-          >
-            <ShieldCheck aria-hidden className="size-12" strokeWidth={1.5} />
-          </motion.span>
+          <SealStamp size={112} />
           <p ref={headingRef} tabIndex={-1} role="status" className="mt-5 font-display text-title font-normal text-fg outline-none">
             {t('sealed.title')}
           </p>
@@ -186,7 +188,7 @@ function Sealed({ estimate }: { estimate: EstimateDto }) {
             <div className="mt-6 w-full rounded-xl border border-border bg-surface-1 p-4 text-left">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold text-fg">{option.name}</span>
-                <MoneyText cents={option.pricing.totalCents} size="lg" strong />
+                <AnimatedMoney cents={option.pricing.totalCents} size="lg" strong />
               </div>
               <p className="mt-1 text-sm text-muted">{estimate.title}</p>
             </div>

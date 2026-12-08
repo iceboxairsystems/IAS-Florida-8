@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@ias/ui';
+import { Rise, Stagger } from './motion/Reveal';
 
 export interface LinkRowProps {
   to: string;
@@ -18,7 +19,7 @@ export interface LinkRowProps {
 /** A tappable row that navigates with the router (like @ias/ui ListItem, without a page reload). */
 export function LinkRow({ to, title, subtitle, leading, meta, children, className, state }: LinkRowProps) {
   return (
-    <li className={cn('list-none', className)}>
+    <Rise as="li" className={cn('list-none', className)}>
       <Link
         to={to}
         state={state}
@@ -33,18 +34,20 @@ export function LinkRow({ to, title, subtitle, leading, meta, children, classNam
         {meta ? <span className="flex shrink-0 flex-col items-end gap-1 text-right text-sm">{meta}</span> : null}
         <ChevronRight aria-hidden className="size-5 shrink-0 text-subtle transition-transform duration-200 group-hover/li:translate-x-0.5" />
       </Link>
-    </li>
+    </Rise>
   );
 }
 
-/** Card container with dividers for LinkRows. */
+/** Card container with dividers for LinkRows; rows reveal one after another on first paint. */
 export function RowList({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
   return (
-    <ul
+    <Stagger
+      as="ul"
+      stagger={0.05}
       aria-label={label}
-      className={cn('flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-1 shadow-card', className)}
+      className={cn('surface-lift flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-1', className)}
     >
       {children}
-    </ul>
+    </Stagger>
   );
 }

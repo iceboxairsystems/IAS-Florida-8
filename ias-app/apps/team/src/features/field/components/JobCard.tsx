@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 import { ChevronRight, Clock, Snowflake, Zap } from 'lucide-react';
 import type { JobSummaryDto, MembershipPlan } from '@ias/shared';
-import { AddressLink, Badge, StatusPill, cn, useFormatters } from '@ias/ui';
+import { AddressLink, Badge, cn, useFormatters } from '@ias/ui';
+import { AnimatedStatusPill } from '../../../components/AnimatedStatusPill';
 import { useFieldT } from '../i18n';
 import { isPaused } from '../jobState';
 
@@ -112,7 +113,7 @@ export function JobCard({ job, member, className }: JobCardProps) {
           <AddressLink address={job.property} className="min-h-9 py-1" />
         </div>
         <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-          <StatusPill kind="job" status={job.status} size="sm" />
+          <AnimatedStatusPill kind="job" status={job.status} size="sm" />
           {job.window ? (
             <span className="inline-flex items-center gap-1 text-caption text-subtle tabular-nums">
               <Clock aria-hidden className="size-3.5" />

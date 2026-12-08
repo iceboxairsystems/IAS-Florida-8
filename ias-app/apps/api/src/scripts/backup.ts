@@ -3,8 +3,9 @@
  *
  *   npx tsx --env-file-if-exists=.env src/scripts/backup.ts
  *
- * Needs DATABASE_URL, BACKUP_ENCRYPTION_KEY and BACKUP_S3_BUCKET (+ S3 keys);
- * without a bucket, development machines write to .local/backups.
+ * Needs DATABASE_URL, BACKUP_ENCRYPTION_KEY and a destination: BACKUP_S3_BUCKET
+ * (+ S3 keys) or STORAGE_DRIVER=supabase (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+ * bucket SUPABASE_BACKUPS_BUCKET); without one, development machines write to .local/backups.
  * pg_dump must be on PATH (or in PG_BIN_DIR) and at least the server's major version.
  * The run is recorded in backup_runs (trigger "cli"). Restore: src/scripts/restore.ts.
  */

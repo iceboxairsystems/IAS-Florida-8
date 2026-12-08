@@ -19,6 +19,8 @@ export const common = defineDictionaries({
     'nav.callUsAria': 'Call IAS Florida at {phone}',
 
     'common.loading': 'Loading…',
+    'common.refreshing': 'Refreshing…',
+    'common.pullToRefresh': 'Pull down to refresh',
     'common.retry': 'Try again',
     'common.continue': 'Continue',
     'common.save': 'Save',
@@ -111,6 +113,8 @@ export const common = defineDictionaries({
     'nav.callUsAria': 'Llamar a IAS Florida al {phone}',
 
     'common.loading': 'Cargando…',
+    'common.refreshing': 'Actualizando…',
+    'common.pullToRefresh': 'Desliza hacia abajo para actualizar',
     'common.retry': 'Reintentar',
     'common.continue': 'Continuar',
     'common.save': 'Guardar',

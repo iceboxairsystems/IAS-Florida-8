@@ -4,6 +4,8 @@ import { ArrowRight, Building2 } from 'lucide-react';
 import { Card, MembershipCard, Skeleton, buttonClasses, useFormatters } from '@ias/ui';
 import { useMemberships } from '../../api/memberships';
 import { usePortalMe } from '../../api/portal';
+import { CountUp } from '../../components/motion/AnimatedMoney';
+import { FadeUp } from '../../components/motion/Reveal';
 import { Page, Section } from '../../components/Page';
 import { LoadError } from '../../components/QueryState';
 import { COMPANY, telHref } from '../../lib/config';
@@ -36,13 +38,12 @@ export function MembershipHubScreen() {
   if (current) return <Navigate to={`/memberships/${current.id}`} replace />;
   const hadOne = memberships.data.length > 0;
   const commercial = me.data?.customer.type === 'commercial';
-  const price = f.money(business.deepFreezeMonthlyCents).replace(/\.00$/, '');
 
   return (
     <Page title={t('mem.title')} width="medium">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
         {/* A preview of the card: no status pill, they aren't a member yet. */}
-        <div className="flex flex-col gap-4 [&_span.backdrop-blur]:invisible">
+        <FadeUp className="aura-ice flex flex-col gap-4 [&_span.backdrop-blur]:invisible">
           <MembershipCard
             plan="deep_freeze"
             status="pending"
@@ -56,15 +57,19 @@ export function MembershipHubScreen() {
                 </Link>
               ))
             : null}
-        </div>
-        <div className="flex flex-col gap-6">
+        </FadeUp>
+        <FadeUp delay={0.08} className="flex flex-col gap-6">
           <div>
             <div className="eyebrow mb-2 text-accent">{t('mem.join.eyebrow')}</div>
             <h2 className="font-display text-[2rem] leading-tight font-normal text-fg">{t('mem.join.title')}</h2>
             <p className="mt-2 text-[1.0625rem] leading-relaxed text-muted">{t('mem.join.subtitle')}</p>
           </div>
           <div className="flex items-end gap-2">
-            <span className="font-display text-[3rem] leading-none font-light text-fg tabular-nums">{price}</span>
+            <CountUp
+              value={business.deepFreezeMonthlyCents}
+              format={(cents) => f.money(cents).replace(/\.00$/, '')}
+              className="font-display text-[3rem] leading-none font-light text-fg tabular-nums"
+            />
             <span className="pb-1.5 text-muted">{t('mem.perMonth')}</span>
           </div>
           <Link to="/membership/join" className={buttonClasses({ size: 'lg', className: 'self-start' })}>
@@ -88,7 +93,7 @@ export function MembershipHubScreen() {
               </p>
             </Card>
           ) : null}
-        </div>
+        </FadeUp>
       </div>
     </Page>
   );

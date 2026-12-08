@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
-import { LogOut, Search, UserRound } from 'lucide-react';
+import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
+import { Keyboard, LogOut, Search, UserRound } from 'lucide-react';
 import {
   AppShell,
   Avatar,
@@ -21,9 +21,13 @@ import { estimateNav } from '../features/estimates';
 import { useAuth, useWho } from '../auth/AuthProvider';
 import { officeDashboard, useDashboard } from '../api/dashboard';
 import { api } from '../lib/api';
+import { PageTransition } from '../lib/motion';
 import { useAppT } from '../i18n';
 import { activeNavId, buildFieldNav, buildOfficeNav, buildTabs, isOfficeRole } from './nav';
+import { CUSTOMER_SEARCH_ID, useShortcuts } from './useShortcuts';
+import { Highlight } from '../components/Highlight';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { ShortcutsDialog } from '../components/ShortcutsDialog';
 import { PushSetup } from '../push/PushSetup';
 
 function renderLink({ item, ...props }: NavLinkRenderProps) {
@@ -31,26 +35,47 @@ function renderLink({ item, ...props }: NavLinkRenderProps) {
   return <button type="button" {...props} />;
 }
 
-/** Global search (desktop top bar): jump straight to a customer. */
+/** Global search (desktop top bar): jump straight to a customer. "/" focuses it. */
 function CustomerJump() {
   const t = useAppT();
   const navigate = useNavigate();
+  const [query, setQuery] = useState('');
   return (
     <Combobox<CustomerListItemDto>
+      id={CUSTOMER_SEARCH_ID}
       label={t('nav.searchLabel')}
       hideLabel
       placeholder={t('nav.search')}
       value={null}
       onChange={(c) => c && navigate(`/customers/${c.id}`)}
       minChars={2}
-      loadOptions={async (q) => (await api.get<Page<CustomerListItemDto>>('/team/customers', { q, limit: 8 })).items}
+      debounceMs={300}
+      loadOptions={async (q) => {
+        setQuery(q);
+        return (await api.get<Page<CustomerListItemDto>>('/team/customers', { q, limit: 8 })).items;
+      }}
       getOptionKey={(c) => c.id}
       getOptionLabel={(c) => c.displayName}
       getOptionDescription={(c) =>
         [c.primaryAddress ? `${c.primaryAddress.line1}, ${c.primaryAddress.city}` : null, c.phone].filter(Boolean).join(' · ')
       }
+      renderOption={(c) => {
+        const description = [c.primaryAddress ? `${c.primaryAddress.line1}, ${c.primaryAddress.city}` : null, c.phone].filter(Boolean).join(' · ');
+        return (
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-semibold text-fg">
+              <Highlight text={c.displayName} query={query} />
+            </span>
+            {description ? (
+              <span className="truncate text-caption text-muted">
+                <Highlight text={description} query={query} />
+              </span>
+            ) : null}
+          </span>
+        );
+      }}
       leading={<Search aria-hidden />}
-      className="max-w-md"
+      className="max-w-md flex-1"
     />
   );
 }
@@ -60,7 +85,9 @@ export function Shell() {
   const who = useWho();
   const { signOut } = useAuth();
   const location = useLocation();
+  const matches = useMatches();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const office = isOfficeRole(who.role);
   const dashboard = useDashboard(office);
   const data = officeDashboard(dashboard.data);
@@ -68,6 +95,7 @@ export function Shell() {
     newRequests: data?.serviceRequests.newCount ?? 0,
     pendingRegistrations: data?.pendingRegistrations.count ?? 0,
   };
+  useShortcuts({ enabled: office, onHelp: () => setShortcutsOpen(true) });
 
   const nav: NavSection[] = useMemo(
     () => (office ? buildOfficeNav(who.role, t as (k: string) => string, counts, estimateNav) : buildFieldNav(fieldNav, t as (k: string) => string)),
@@ -77,6 +105,9 @@ export function Shell() {
   const tabs = useMemo(() => buildTabs(nav, t as (k: string) => string, () => setMoreOpen(true)), [nav, t]);
   const activeId = location.pathname.startsWith('/me') ? 'me' : activeNavId(location.pathname, nav);
   const roleLabel = t(`role.${who.role}`);
+  // One transition per screen: the deepest matched route, so picking an item inside a screen
+  // (e.g. a request in the list) doesn't replay it.
+  const screenKey = matches[matches.length - 1]?.id ?? location.pathname;
 
   const userCard = (collapsed: boolean) =>
     collapsed ? (
@@ -99,7 +130,7 @@ export function Shell() {
           <Avatar name={who.name} size="md" decorative />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{who.name}</span>
-            <span className="block truncate text-caption text-subtle">{roleLabel} · IAS Florida</span>
+            <span className="block truncate text-caption text-subtle">{roleLabel}</span>
           </span>
         </Link>
         <IconButton label={t('nav.signOut')} icon={LogOut} variant="ghost" size="sm" tooltip onClick={() => void signOut()} />
@@ -113,7 +144,22 @@ export function Shell() {
       activeId={moreOpen ? '__more' : activeId}
       renderLink={renderLink}
       brand={<Logo size="sm" product="Team" />}
-      desktopTopBar={office ? <CustomerJump /> : undefined}
+      desktopTopBar={
+        office ? (
+          <div className="flex items-center gap-2">
+            <CustomerJump />
+            <IconButton
+              label={t('shortcuts.button')}
+              icon={Keyboard}
+              variant="ghost"
+              size="sm"
+              tooltip
+              onClick={() => setShortcutsOpen(true)}
+              className="text-subtle"
+            />
+          </div>
+        ) : undefined
+      }
       actions={
         <>
           <span className="hidden lg:contents">
@@ -131,7 +177,10 @@ export function Shell() {
     >
       <OfflineBanner />
       <PushSetup />
-      <Outlet />
+      <PageTransition key={screenKey}>
+        <Outlet />
+      </PageTransition>
+      {office ? <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} /> : null}
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('nav.menu')} side="bottom">
         <nav aria-label={t('nav.menu')} className="grid gap-5 pb-2">
           {nav.map((section) => (
@@ -148,7 +197,7 @@ export function Shell() {
                         onClick={() => setMoreOpen(false)}
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                          'relative flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-lg border px-2 py-3 text-center text-[0.8125rem] font-semibold transition-colors',
+                          'press-tilt relative flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-lg border px-2 py-3 text-center text-[0.8125rem] font-semibold transition-colors',
                           active ? 'border-primary/30 bg-primary/12 text-primary' : 'border-border bg-surface-2/50 text-fg hover:bg-fg/5',
                         )}
                       >

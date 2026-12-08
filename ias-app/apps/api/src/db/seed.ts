@@ -5,7 +5,10 @@
  *   SEED_DEMO=true npm run db:seed -w @ias/api  + demo data for screenshots and testing
  *
  * Always: the business settings row (defaults, only if missing) and the price
- * book (pricebook module's seedPriceBook, upsert by code).
+ * book: the business plans (pricebook module's seedPriceBook, insert by code)
+ * and the real list exported from Housecall Pro (seedPriceBookFromHousecall,
+ * upsert by Housecall uuid; skipped with a note when the CSV exports are not on
+ * this machine, see PRICEBOOK_DIR).
  *
  * Demo (SEED_DEMO=true, refused when NODE_ENV=production): owner, dispatcher
  * and two technicians with known development-only passwords (printed), 12
@@ -34,7 +37,7 @@ import {
 } from '@ias/shared';
 import { hashPassword } from '../lib/password';
 import { getSettings } from '../lib/settings';
-import { seedPriceBook } from '../modules/pricebook/seed';
+import { seedPriceBook, seedPriceBookFromHousecall } from '../modules/pricebook/seed';
 import { addDaysToDate, localTimeToInstant } from '../modules/notifications/time';
 import { createDb, type Database, type DbOrTx } from './client';
 import {
@@ -89,7 +92,8 @@ export async function seed(db: Database, options: SeedOptions): Promise<SeedResu
   log(inserted.length ? 'Business settings: defaults saved' : 'Business settings: already set (kept)');
 
   await seedPriceBook(db);
-  log('Price book: seeded');
+  log('Price book: business plans seeded');
+  await seedPriceBookFromHousecall(db, { log });
 
   const result: SeedResult = { settingsCreated: inserted.length > 0, demo: 'not_requested', credentials: [] };
   if (!options.demo) return result;

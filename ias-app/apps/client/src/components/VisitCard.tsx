@@ -1,38 +1,72 @@
 import { Link } from 'react-router';
-import { ArrowRight, Clock, MapPin, Zap } from 'lucide-react';
+import { motion } from 'motion/react';
+import { ArrowRight, Check, Clock, MapPin, Zap } from 'lucide-react';
 import type { JobStatus, PortalVisitDto } from '@ias/shared';
 import { Avatar, AvatarGroup, Badge, StatusPill, addressToString, cn, useFormatters } from '@ias/ui';
+import { EASE_OUT, useReduceMotion } from '../lib/motion';
 import { VISIT_STAGES, firstName, isLiveStatus, joinNames, visitStageIndex } from '../lib/visits';
 import { useAppT } from '../i18n';
 
-/** Booked → On the way → Working → Done, with the live step glowing. */
+/**
+ * Booked → On the way → Working → Done as dots joined by lines. Lines fill in
+ * one after another on first paint; the live step pulses and the line ahead of
+ * it flows while the technician is on the move.
+ */
 export function VisitProgress({ status, className }: { status: JobStatus; className?: string }) {
   const t = useAppT();
+  const reduce = useReduceMotion();
   const current = visitStageIndex(status);
   if (current < 0) return null;
   const live = isLiveStatus(status);
+  const completed = status === 'completed';
   return (
-    <ol aria-label={t('visits.progress')} className={cn('grid grid-cols-4 gap-1.5', className)}>
+    <ol aria-label={t('visits.progress')} className={cn('grid grid-cols-4 gap-x-1', className)}>
       {VISIT_STAGES.map((stage, index) => {
-        const done = index < current || (status === 'completed' && index === current);
-        const active = index === current && status !== 'completed';
+        const done = index < current || (completed && index === current);
+        const active = index === current && !completed;
+        const last = index === VISIT_STAGES.length - 1;
+        const lineDone = index < current;
+        const lineLive = live && index === current;
         return (
-          <li key={stage} className="flex min-w-0 flex-col gap-1.5" aria-current={active ? 'step' : undefined}>
-            <span
-              aria-hidden
-              className={cn(
-                'relative h-1.5 overflow-hidden rounded-full',
-                done ? 'bg-primary' : active ? 'bg-accent/25' : 'bg-fg/10',
-              )}
-            >
-              {active ? (
-                <span className={cn('absolute inset-y-0 left-0 rounded-full bg-accent', live ? 'w-2/3 animate-pulse' : 'w-1/3')} />
+          <li key={stage} className="flex min-w-0 flex-col gap-2" aria-current={active ? 'step' : undefined}>
+            <div className="flex items-center">
+              <span
+                aria-hidden
+                className={cn(
+                  'relative grid size-3.5 shrink-0 place-items-center rounded-full border-2 transition-colors duration-300',
+                  done ? 'border-primary bg-primary' : active ? 'border-highlight bg-highlight' : 'border-border-strong/60 bg-surface-1',
+                )}
+              >
+                {active && live ? <span className="absolute inset-0 animate-pulse-dot rounded-full text-highlight" /> : null}
+                {done ? <Check className="size-2 text-primary-fg" strokeWidth={4.5} /> : null}
+              </span>
+              {!last ? (
+                <span aria-hidden className="relative mx-1 h-1 flex-1 overflow-hidden rounded-full bg-fg/10">
+                  {lineDone ? (
+                    <motion.span
+                      className="absolute inset-y-0 left-0 w-full rounded-full bg-primary"
+                      style={{ originX: 0 }}
+                      initial={reduce ? false : { scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.15 + index * 0.14 }}
+                    />
+                  ) : null}
+                  {lineLive ? (
+                    <motion.span
+                      className="progress-live absolute inset-y-0 left-0 w-full rounded-full opacity-80"
+                      style={{ originX: 0 }}
+                      initial={reduce ? false : { scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.3 + index * 0.14 }}
+                    />
+                  ) : null}
+                </span>
               ) : null}
-            </span>
+            </div>
             <span
               className={cn(
                 'truncate text-[0.6875rem] font-semibold tracking-wide uppercase',
-                active ? 'text-accent' : done ? 'text-primary' : 'text-subtle',
+                active ? 'text-highlight' : done ? 'text-primary' : 'text-subtle',
               )}
             >
               {t(`visits.stage.${stage}`)}
@@ -67,13 +101,14 @@ export function VisitCard({ visit, emphasis = false, className }: { visit: Porta
     <Link
       to={`/visits/${visit.id}`}
       className={cn(
-        'group relative block overflow-hidden rounded-xl border p-4 text-left transition-[transform,border-color,box-shadow] duration-300 ease-out-expo hover:-translate-y-0.5 sm:p-5',
-        emphasis ? 'glass gradient-border shadow-card' : 'border-border bg-surface-1 shadow-card hover:border-primary/40',
+        'press-tilt group relative block overflow-hidden rounded-xl border p-4 text-left duration-300 ease-out-expo hover:-translate-y-0.5 sm:p-5',
+        emphasis ? 'glass gradient-border surface-lift' : 'surface-lift border-border bg-surface-1 hover:border-primary/40',
         live && 'shadow-[0_0_0_1px_rgb(251_146_60/0.35),0_20px_50px_-24px_rgb(251_146_60/0.55)]',
         className,
       )}
     >
-      {live ? <span aria-hidden className="pointer-events-none absolute -top-20 -right-20 size-56 rounded-full bg-accent/14 blur-3xl" /> : null}
+      {live ? <span aria-hidden className="pointer-events-none absolute -top-20 -right-20 size-56 rounded-full bg-highlight/14 blur-3xl" /> : null}
+      {emphasis && !live ? <span aria-hidden className="pointer-events-none absolute -top-24 -left-16 size-56 rounded-full bg-primary/12 blur-3xl" /> : null}
       <div className="relative flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill kind="job" status={visit.status} />
@@ -122,7 +157,7 @@ export function VisitCard({ visit, emphasis = false, className }: { visit: Porta
                 <AvatarGroup size="sm" people={visit.technicians.map((tech) => ({ name: tech.firstName }))} />
               )
             ) : null}
-            <span className={cn('text-sm font-semibold', live ? 'text-accent' : 'text-fg')}>{technicianLine(visit, t)}</span>
+            <span className={cn('text-sm font-semibold', live ? 'text-highlight' : 'text-fg')}>{technicianLine(visit, t)}</span>
           </div>
         ) : null}
 

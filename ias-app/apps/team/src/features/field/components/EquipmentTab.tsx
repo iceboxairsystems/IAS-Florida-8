@@ -5,6 +5,7 @@ import type { EquipmentDto, FindingDto, JobDetailDto, Refrigerant } from '@ias/s
 import { Button, Card, EmptyState, EquipmentCard, StatusPill, buttonClasses, cn } from '@ias/ui';
 import { useFieldT } from '../i18n';
 import { isFieldEditable } from '../jobState';
+import { equipmentGlyphUrl } from '../../../components/EquipmentGlyph';
 import { stickersHref } from '../../../lib/stickers';
 import { EquipmentSheet } from './EquipmentSheet';
 
@@ -104,6 +105,7 @@ export function EquipmentTab({ job }: { job: JobDetailDto }) {
               installedOn={unit.installDate}
               location={unit.location}
               status={unit.status}
+              photoUrl={equipmentGlyphUrl(unit.type, unit.status === 'retired' ? 'slate' : 'ice')}
               actions={
                 <div className="flex w-full flex-col gap-3">
                   {finding ? (

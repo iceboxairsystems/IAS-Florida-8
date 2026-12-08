@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useBusiness } from '../api/business';
 import { Link } from 'react-router';
-import { motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -24,6 +23,7 @@ import { useHome, usePortalMe, useProperties } from '../api/portal';
 import { useVisit } from '../api/visits';
 import { EmergencyCallButton } from '../components/Emergency';
 import { IconTile } from '../components/IconTile';
+import { Rise, Stagger } from '../components/motion/Reveal';
 import { LoadError } from '../components/QueryState';
 import { Section } from '../components/Page';
 import { VisitCard } from '../components/VisitCard';
@@ -31,12 +31,6 @@ import { BuildingModel } from '../model3d/BuildingModel';
 import { billState, estimateAwaitsDecision, isPayable, sortBills, totalOwedCents } from '../lib/billing';
 import { dayPart, firstName, isLiveStatus } from '../lib/visits';
 import { useAppT } from '../i18n';
-
-const fadeUp = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const },
-};
 
 export function HomeScreen() {
   const t = useAppT();
@@ -78,9 +72,9 @@ export function HomeScreen() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-7">
+    <Stagger stagger={0.07} className="mx-auto flex w-full max-w-6xl flex-col gap-7">
       {/* Greeting */}
-      <motion.header {...fadeUp} className="flex flex-col gap-1.5">
+      <Rise as="header" className="flex flex-col gap-1.5">
         <div className="eyebrow flex items-center gap-2.5 text-accent">
           <span aria-hidden className="h-px w-8 bg-[linear-gradient(90deg,var(--ias-primary),transparent)]" />
           {f.date(now, 'day')}
@@ -88,16 +82,16 @@ export function HomeScreen() {
         <h1 className="font-display text-[2rem] leading-tight font-normal text-fg sm:text-[2.5rem]">
           {name ? t(`home.greeting.${dayPart(now)}`, { name }) : t('home.greeting.noName')}
         </h1>
-        {data ? <p className="text-[1.0625rem] text-muted">{summary}</p> : <Skeleton className="h-5 w-56" />}
-      </motion.header>
+        {data ? <p className="text-[1.0625rem] text-muted">{summary}</p> : <Skeleton className="h-6 w-56" />}
+      </Rise>
 
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-7">
           {/* Needs attention */}
           {needsAction ? (
-            <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.05 }}>
+            <Rise>
               <Section title={t('home.alerts')} id="alerts">
-                <ul className="flex flex-col gap-2.5">
+                <Stagger as="ul" stagger={0.08} delay={0.1} className="flex flex-col gap-2.5">
                   {pastDue && membership ? (
                     <Alert
                       tone="rose"
@@ -137,13 +131,13 @@ export function HomeScreen() {
                       action={t('home.alert.estimate.action')}
                     />
                   ) : null}
-                </ul>
+                </Stagger>
               </Section>
-            </motion.div>
+            </Rise>
           ) : null}
 
           {/* Next visit */}
-          <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.08 }}>
+          <Rise className={nextVisit.data && !live ? 'aura-ice' : undefined}>
             <Section
               title={t('home.nextVisit')}
               id="next-visit"
@@ -154,11 +148,11 @@ export function HomeScreen() {
               }
             >
               {home.isPending || (data?.nextVisit && nextVisit.isPending) ? (
-                <Skeleton className="h-64 w-full rounded-xl" />
+                <Skeleton className="h-[19.5rem] w-full rounded-xl" />
               ) : nextVisit.data ? (
                 <VisitCard visit={nextVisit.data} emphasis />
               ) : (
-                <Card variant="glass" padding="lg" className="overflow-hidden">
+                <Card variant="glass" padding="lg" className="surface-lift overflow-hidden">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                     <IconTile tone="ice" size="lg">
                       <CalendarPlus aria-hidden />
@@ -173,31 +167,34 @@ export function HomeScreen() {
                 </Card>
               )}
             </Section>
-          </motion.div>
+          </Rise>
 
           {/* Quick actions */}
-          <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.11 }} className="grid gap-3 sm:grid-cols-2">
+          <Rise className="grid gap-3 sm:grid-cols-2">
             <Link to="/request" className={buttonClasses({ size: 'lg', fullWidth: true, className: 'min-h-14' })}>
               <CalendarPlus aria-hidden />
               {t('home.requestVisit')}
             </Link>
-            <EmergencyCallButton />
-          </motion.div>
+            <EmergencyCallButton className="press-tilt" />
+          </Rise>
 
           {/* The first place, drawn in 3D with its units */}
           {properties.isPending ? (
-            <Skeleton className="h-[340px] w-full rounded-[18px]" />
+            <div className="flex flex-col gap-2" aria-busy="true">
+              <Skeleton className="h-7 w-40" />
+              <Skeleton className="h-[340px] w-full rounded-[18px]" />
+            </div>
           ) : place ? (
-            <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.13 }}>
+            <Rise>
               <BuildingModel property={place} title={commercial ? t('model3d.titleCommercial') : t('model3d.title')} />
-            </motion.div>
+            </Rise>
           ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-7">
           {/* Membership */}
           {!commercial || membership ? (
-            <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.14 }}>
+            <Rise className={membership ? 'aura-ice' : undefined}>
               {memberships.isPending ? (
                 <Skeleton className="aspect-[1.586] w-full max-w-[420px] rounded-[22px]" />
               ) : membership ? (
@@ -231,13 +228,13 @@ export function HomeScreen() {
               ) : (
                 <JoinInvite />
               )}
-            </motion.div>
+            </Rise>
           ) : null}
 
           {/* Shortcuts */}
-          <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.17 }}>
+          <Rise>
             <Section title={t('home.shortcuts')} id="shortcuts">
-              <div className="grid grid-cols-2 gap-3">
+              <Stagger stagger={0.06} delay={0.15} className="grid grid-cols-2 gap-3">
                 <Shortcut
                   to="/my-home"
                   tone="mint"
@@ -289,12 +286,12 @@ export function HomeScreen() {
                   title={t('home.shortcut.payment')}
                   body={t('home.shortcut.paymentBody')}
                 />
-              </div>
+              </Stagger>
             </Section>
-          </motion.div>
+          </Rise>
         </div>
       </div>
-    </div>
+    </Stagger>
   );
 }
 
@@ -324,10 +321,10 @@ function Alert({
   primary?: boolean;
 }) {
   return (
-    <li>
+    <Rise as="li">
       <Link
         to={to}
-        className="group flex items-center gap-3.5 rounded-xl border border-border bg-surface-1 p-3.5 shadow-card transition-colors hover:border-primary/40 sm:p-4"
+        className="press-tilt surface-lift group flex items-center gap-3.5 rounded-xl border border-border bg-surface-1 p-3.5 transition-colors hover:border-primary/40 sm:p-4"
       >
         <IconTile tone={tone}>{icon}</IconTile>
         <span className="min-w-0 flex-1">
@@ -343,16 +340,17 @@ function Alert({
           {action}
         </span>
       </Link>
-    </li>
+    </Rise>
   );
 }
 
 function Shortcut({ to, tone, icon, title, body }: { to: string; tone: TileTone; icon: ReactNode; title: string; body?: ReactNode }) {
   return (
-    <Link
-      to={to}
-      className="group flex min-h-32 flex-col justify-between gap-3 rounded-xl border border-border bg-surface-1 p-4 shadow-card transition-[transform,border-color] duration-300 ease-out-expo hover:-translate-y-0.5 hover:border-primary/40"
-    >
+    <Rise className="flex min-w-0">
+      <Link
+        to={to}
+        className="press-tilt surface-lift group flex min-h-32 w-full flex-col justify-between gap-3 rounded-xl border border-border bg-surface-1 p-4 transition-[border-color] duration-300 ease-out-expo hover:-translate-y-0.5 hover:border-primary/40"
+      >
       <span className="flex items-start justify-between">
         <IconTile tone={tone} size="sm">
           {icon}
@@ -363,7 +361,8 @@ function Shortcut({ to, tone, icon, title, body }: { to: string; tone: TileTone;
         <span className="block text-[0.9375rem] leading-snug font-bold text-fg">{title}</span>
         {body ? <span className="mt-0.5 block text-caption text-muted">{body}</span> : <Skeleton className="mt-1 h-3.5 w-20" />}
       </span>
-    </Link>
+      </Link>
+    </Rise>
   );
 }
 
@@ -373,7 +372,7 @@ function JoinInvite() {
   const f = useFormatters();
   const price = f.money(business.deepFreezeMonthlyCents).replace(/\.00$/, '');
   return (
-    <Card variant="featured" padding="lg" className="overflow-hidden">
+    <Card variant="featured" padding="lg" className="surface-lift overflow-hidden">
       <span aria-hidden className="pointer-events-none absolute -top-24 -right-20 size-64 rounded-full bg-primary/16 blur-3xl" />
       <div className="relative flex flex-col gap-4">
         <div className="flex items-start justify-between gap-3">

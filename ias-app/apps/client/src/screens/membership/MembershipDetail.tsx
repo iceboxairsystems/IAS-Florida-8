@@ -21,6 +21,7 @@ import {
 import { usePaymentMethods } from '../../api/billing';
 import { useCancelMembership, useChangeMembershipMethod, useMembership } from '../../api/memberships';
 import { usePortalMe } from '../../api/portal';
+import { FadeUp, Rise, Stagger } from '../../components/motion/Reveal';
 import { Page, Section } from '../../components/Page';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { expiryState, paymentMethodLabel } from '../../lib/billing';
@@ -66,7 +67,7 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
   return (
     <Page title={t('mem.title')} eyebrow={t(`membership.${m.plan}`)} subtitle={m.property ? addressToString(m.property) : undefined} width="medium">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
-        <div className="flex flex-col gap-4">
+        <FadeUp className="aura-ice flex flex-col gap-4">
           <MembershipCard
             plan={m.plan}
             status={m.status}
@@ -84,10 +85,11 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
               {t('mem.benefitsActive')}
             </p>
           ) : null}
-        </div>
+        </FadeUp>
 
-        <div className="flex min-w-0 flex-col gap-6">
+        <Stagger stagger={0.07} delay={0.1} className="flex min-w-0 flex-col gap-6">
           {troubled ? (
+            <Rise>
             <Card className="flex flex-col gap-3 border-danger/40 bg-danger/8">
               <p className="flex items-start gap-2 text-sm font-semibold text-fg">
                 <AlertTriangle aria-hidden className="mt-0.5 size-4.5 shrink-0 text-danger" />
@@ -97,6 +99,7 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
                 {t('mem.changePayment')}
               </Button>
             </Card>
+            </Rise>
           ) : null}
           {m.cancelAtPeriodEnd && !canceled && m.currentPeriodEnd ? (
             <Card variant="outline" className="flex items-start gap-2 text-sm text-fg">
@@ -115,7 +118,8 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
             </Card>
           ) : null}
 
-          <Card padding="none">
+          <Rise>
+          <Card padding="none" className="surface-lift">
             <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0">
               <Fact label={m.startedAt ? t('mem.since') : t('mem.startsOn')} value={m.startedAt ? f.date(m.startedAt, 'long') : m.firstChargeAt ? f.date(m.firstChargeAt, 'long') : '—'} />
               {!canceled && !m.cancelAtPeriodEnd && chargeDate ? (
@@ -125,10 +129,12 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
               {m.lastMaintenanceAt ? <Fact label={t('mem.lastTuneup')} value={f.date(m.lastMaintenanceAt, 'long')} /> : null}
             </dl>
           </Card>
+          </Rise>
 
           {visits.length ? (
+            <Rise>
             <Section title={t('mem.visits')} id="tuneups">
-              <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-1 shadow-card">
+              <ul className="surface-lift flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-1">
                 {visits.map((visit) => (
                   <li key={visit.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
                     <span className={cn('grid size-9 shrink-0 place-items-center rounded-full', visit.completedAt ? 'bg-success/15 text-success' : 'bg-primary/12 text-primary')}>
@@ -150,11 +156,13 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
                 ))}
               </ul>
             </Section>
+            </Rise>
           ) : null}
 
           {!canceled ? (
+            <Rise>
             <Section title={t('mem.payment')} id="payment">
-              <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-1 p-4 shadow-card">
+              <div className="surface-lift flex items-center gap-3 rounded-xl border border-border bg-surface-1 p-4">
                 <CreditCard aria-hidden className="size-5 text-subtle" />
                 <span className="min-w-0 flex-1 font-semibold text-fg tabular-nums">
                   {m.paymentMethod ? paymentMethodLabel({ type: m.paymentMethod.type, brand: m.paymentMethod.brand, last4: m.paymentMethod.last4 }, language) : t('mem.noPayment')}
@@ -166,21 +174,24 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
                 ) : null}
               </div>
             </Section>
+            </Rise>
           ) : null}
 
           {deepFreeze ? (
+            <Rise>
             <Section title={t('mem.benefits')} id="benefits">
               <DeepFreezeBenefits />
             </Section>
+            </Rise>
           ) : null}
 
           {!canceled && !m.cancelAtPeriodEnd ? (
             deepFreeze ? (
-              <div className="border-t border-border pt-5">
+              <Rise className="border-t border-border pt-5">
                 <Button variant="outline" onClick={() => setCanceling(true)} className="text-danger">
                   {t('mem.cancel')}
                 </Button>
-              </div>
+              </Rise>
             ) : (
               <p className="text-sm text-muted">
                 {t('mem.glacier.office')}{' '}
@@ -190,7 +201,7 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
               </p>
             )
           ) : null}
-        </div>
+        </Stagger>
       </div>
       <CancelDialog membership={m} open={canceling} onClose={() => setCanceling(false)} />
       <ChangeMethodDialog membership={m} open={changing} onClose={() => setChanging(false)} />

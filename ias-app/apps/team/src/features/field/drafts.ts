@@ -2,7 +2,8 @@
  * Drafts kept on the device until they are saved: the work summary and
  * inspection notes survive a dropped signal, a reload or a dead battery.
  * Storage can be missing or full (private mode), so every access is guarded
- * and the app works without it.
+ * and the app works without it. The hook also reports when the draft was last
+ * written, so the screen can say "Saved on this phone · 2:14 PM".
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -28,7 +29,7 @@ export function draftKey(...parts: string[]): string {
   return PREFIX + parts.join('.');
 }
 
-export function readDraft<T>(key: string, now = Date.now()): T | null {
+function readStored<T>(key: string, now: number): StoredDraft<T> | null {
   try {
     const raw = storage()?.getItem(key);
     if (!raw) return null;
@@ -39,10 +40,15 @@ export function readDraft<T>(key: string, now = Date.now()): T | null {
       clearDraft(key);
       return null;
     }
-    return parsed.value as T;
+    return parsed as StoredDraft<T>;
   } catch {
     return null;
   }
+}
+
+export function readDraft<T>(key: string, now = Date.now()): T | null {
+  const stored = readStored<T>(key, now);
+  return stored ? stored.value : null;
 }
 
 export function writeDraft<T>(key: string, value: T, now = Date.now()): boolean {
@@ -72,6 +78,10 @@ export interface DraftState<T> {
   clear: () => void;
   /** True when the value came from a saved draft. */
   restored: boolean;
+  /** When the draft was last written to the device (ms since epoch), or null. */
+  savedAt: number | null;
+  /** True between an edit and its (debounced) write. */
+  saving: boolean;
 }
 
 /**
@@ -87,13 +97,15 @@ export function useDraft<T>(
   const isEmptyRef = useRef(options.isEmpty);
   isEmptyRef.current = options.isEmpty;
   const [state, setState] = useState(() => {
-    const stored = key ? readDraft<T>(key) : null;
-    if (stored !== null) return { value: stored, restored: true };
+    const stored = key ? readStored<T>(key, Date.now()) : null;
+    if (stored) return { value: stored.value, restored: true, savedAt: stored.savedAt as number | null };
     return {
       value: typeof initial === 'function' ? (initial as () => T)() : initial,
       restored: false,
+      savedAt: null as number | null,
     };
   });
+  const [saving, setSaving] = useState(false);
   const dirty = useRef(false);
 
   useEffect(() => {
@@ -101,24 +113,36 @@ export function useDraft<T>(
     const id = window.setTimeout(() => {
       // Cleared (saved) since this change was made: don't bring the draft back.
       if (!dirty.current) return;
-      if (isEmptyRef.current?.(state.value)) clearDraft(key);
-      else writeDraft(key, state.value);
+      if (isEmptyRef.current?.(state.value)) {
+        clearDraft(key);
+        setState((prev) => ({ ...prev, savedAt: null }));
+      } else {
+        const at = Date.now();
+        if (writeDraft(key, state.value, at)) setState((prev) => ({ ...prev, savedAt: at }));
+      }
+      setSaving(false);
     }, delayMs);
     return () => window.clearTimeout(id);
   }, [key, state.value, delayMs]);
 
-  const setValue = useCallback((next: T | ((prev: T) => T)) => {
-    dirty.current = true;
-    setState((prev) => ({
-      restored: prev.restored,
-      value: typeof next === 'function' ? (next as (p: T) => T)(prev.value) : next,
-    }));
-  }, []);
+  const setValue = useCallback(
+    (next: T | ((prev: T) => T)) => {
+      dirty.current = true;
+      if (key) setSaving(true);
+      setState((prev) => ({
+        ...prev,
+        value: typeof next === 'function' ? (next as (p: T) => T)(prev.value) : next,
+      }));
+    },
+    [key],
+  );
 
   const clear = useCallback(() => {
     dirty.current = false;
+    setSaving(false);
     if (key) clearDraft(key);
+    setState((prev) => ({ ...prev, savedAt: null }));
   }, [key]);
 
-  return { value: state.value, setValue, clear, restored: state.restored };
+  return { value: state.value, setValue, clear, restored: state.restored, savedAt: state.savedAt, saving };
 }

@@ -22,6 +22,7 @@ import {
 import type { InvoiceStatus, InvoiceSummaryDto } from '@ias/shared';
 import { useInvoiceList, type InvoiceFilters } from '../../api/invoices';
 import { AGING_BUCKETS, agingSummary, daysOverdue, type AgingBucket } from '../../lib/money';
+import { useRememberedParams } from '../../lib/prefs';
 import { todayLocal } from '../../lib/time';
 import { usePageTitle } from '../../lib/title';
 import { useAppT, usePlural } from '../../i18n';
@@ -49,6 +50,7 @@ export function InvoicesPage() {
   const f = useFormatters();
   const navigate = useNavigate();
   usePageTitle(t('nav.invoices'));
+  useRememberedParams('invoices', ['tab']);
   const [params, setParams] = useSearchParams();
   const tab: InvoiceTab = params.get('unpaid') ? 'unpaid' : ((TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as InvoiceTab) : 'unpaid');
   const q = params.get('q') ?? '';
@@ -177,6 +179,8 @@ export function InvoicesPage() {
             getRowKey={(r) => r.id}
             onRowClick={(r) => navigate(`/invoices/${r.id}`)}
             loading={list.isLoading}
+            cardsBelow="lg"
+            className="ias-table-sticky"
             empty={<EmptyState icon={Receipt} title={tab === 'unpaid' ? t('invoices.allPaid') : t('invoices.empty')} description={tab === 'unpaid' ? t('invoices.allPaidBody') : undefined} />}
           />
           <LoadMore className="mt-4" hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} shown={list.items.length} />

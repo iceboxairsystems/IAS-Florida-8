@@ -18,6 +18,7 @@
  */
 import type { Language, NotificationChannel } from '@ias/shared';
 import { COMPANY } from '../company';
+import { BRAND_MARK_PNG } from './brand-mark';
 
 export type TemplateVars = Record<string, string | number | null | undefined>;
 
@@ -278,6 +279,21 @@ const C = {
   line: '#DCE5EE',
 };
 
+/**
+ * The official logo for e-mail: the mark as a small PNG (data URI; inline SVG
+ * doesn't render in most inboxes), the orange bar as a colored cell and the
+ * wordmark as styled text, so it still reads "IAS FLORIDA LLC" where images are
+ * blocked (the image's alt is an asterisk in the mark's color).
+ */
+const LOGO_HTML = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>
+        <td style="vertical-align:middle;padding:0 11px 0 0;"><img src="${BRAND_MARK_PNG}" width="42" height="42" alt="&#10035;" style="display:block;width:42px;height:42px;border:0;outline:none;color:#68DDFF;font-size:30px;line-height:42px;text-align:center;text-decoration:none;"></td>
+        <td style="vertical-align:middle;width:2px;background:${C.orange};font-size:0;line-height:0;">&nbsp;</td>
+        <td style="vertical-align:middle;padding:0 0 0 9px;">
+          <div style="font-family:${FONT};font-size:26px;line-height:26px;font-weight:800;letter-spacing:-0.5px;color:#FFFFFF;">IAS</div>
+          <div style="font-family:${FONT};font-size:9px;line-height:11px;font-weight:700;letter-spacing:3px;color:${C.orange};padding-top:3px;">FLORIDA LLC</div>
+        </td>
+      </tr></table>`;
+
 function blocksToHtml(blocks: Block[]): string {
   return blocks
     .map((b) => {
@@ -341,9 +357,9 @@ function emailLayout(contentHtml: string, options: EmailLayoutOptions): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.page};">
 <tr><td class="outer" align="center" style="padding:28px 16px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
-    <tr><td style="background:${C.navy};background-image:linear-gradient(135deg,${C.navy} 0%,${C.navy2} 100%);border-radius:16px 16px 0 0;padding:22px 32px;">
-      <span style="font-family:${FONT};font-size:22px;font-weight:800;letter-spacing:2px;color:${C.ice};">&#10035;&nbsp;IAS</span><span style="font-family:${FONT};font-size:22px;font-weight:800;letter-spacing:2px;color:#FFFFFF;">&nbsp;FLORIDA</span>
-      <div style="font-family:${FONT};font-size:12px;letter-spacing:1px;color:#CBD5E1;padding-top:4px;">${escapeHtml(tagline)}</div>
+    <tr><td style="background:${C.navy};background-image:linear-gradient(135deg,${C.navy} 0%,${C.navy2} 100%);border-radius:16px 16px 0 0;padding:20px 32px 18px;">
+      ${LOGO_HTML}
+      <div style="font-family:${FONT};font-size:12px;letter-spacing:1px;color:#CBD5E1;padding-top:12px;">${escapeHtml(tagline)}</div>
     </td></tr>
     <tr><td style="height:4px;background:${C.sky};background-image:linear-gradient(90deg,${C.ice} 0%,${C.sky} 55%,${C.orange} 100%);font-size:0;line-height:0;">&nbsp;</td></tr>
     <tr><td class="card" style="background:#FFFFFF;padding:36px 32px 18px;border-radius:0 0 16px 16px;">

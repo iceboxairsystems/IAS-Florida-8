@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { AnimatePresence, motion } from 'motion/react';
 import { MessageSquarePlus, MoreHorizontal, PenLine, Plus, Send, Star } from 'lucide-react';
 import type { EstimateDto } from '@ias/shared';
 import {
@@ -22,6 +23,7 @@ import {
 } from '@ias/ui';
 import { useIsMutating } from '@tanstack/react-query';
 import { errorMessage, isNotFound } from '../../../lib/errors';
+import { AnimatedNumber, EASE_OUT } from '../../../lib/motion';
 import { PRESET_OPTION_NAMES } from '../components/CreateEstimateSheet';
 import { nextOptionName } from '../optionNames';
 import { MoreSheet, SendSheet } from '../components/EstimateDialogs';
@@ -250,7 +252,7 @@ function Builder({ estimate }: { estimate: EstimateDto }) {
         </p>
       ) : null}
 
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="font-display text-heading">{t('estimates.builder.options')}</h2>
         <span className="text-caption text-subtle">
           {t('estimates.builder.optionsHint', {
@@ -263,50 +265,64 @@ function Builder({ estimate }: { estimate: EstimateDto }) {
         aria-label={t('estimates.builder.options')}
         className="scrollbar-none -mx-4 mb-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
       >
-        {estimate.options.map((o) => {
-          const active = o.id === option?.id;
-          return (
-            <button
-              key={o.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSelected(o.id)}
-              className={cn(
-                'relative flex min-w-[9.5rem] shrink-0 snap-start flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition-[border-color,background-color,box-shadow] duration-200',
-                active
-                  ? 'border-primary bg-primary/8 shadow-glow-ice'
-                  : 'border-border bg-surface-1 hover:border-primary/45',
-                o.approved && 'border-success',
-              )}
-            >
-              <span className="flex w-full items-center justify-between gap-2">
-                <span
-                  className={cn('truncate text-sm font-bold', active ? 'text-primary' : 'text-fg')}
-                >
-                  {o.name}
+        <AnimatePresence initial={false}>
+          {estimate.options.map((o) => {
+            const active = o.id === option?.id;
+            return (
+              <motion.button
+                key={o.id}
+                layout="position"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.16 } }}
+                transition={{ duration: 0.24, ease: EASE_OUT }}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelected(o.id)}
+                className={cn(
+                  'relative flex min-w-[9.5rem] shrink-0 snap-start flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition-[border-color,background-color,box-shadow] duration-200',
+                  active
+                    ? 'border-primary bg-primary/8 shadow-glow-ice'
+                    : 'border-border bg-surface-1 hover:border-primary/45',
+                  o.approved && 'border-success',
+                )}
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span
+                    className={cn('truncate text-sm font-bold', active ? 'text-primary' : 'text-fg')}
+                  >
+                    {o.name}
+                  </span>
+                  {o.recommended ? (
+                    <Star
+                      aria-label={t('estimates.option.recommended')}
+                      className="size-4 shrink-0 fill-accent text-accent"
+                    />
+                  ) : null}
                 </span>
-                {o.recommended ? (
-                  <Star
-                    aria-label={t('estimates.option.recommended')}
-                    className="size-4 shrink-0 fill-accent text-accent"
-                  />
-                ) : null}
-              </span>
-              <MoneyText cents={o.pricing.totalCents} size="lg" strong />
-              <span className="text-caption text-subtle">
-                {o.approved
-                  ? t('estimates.option.approved')
-                  : t(
-                      o.lines.length === 1 ? 'estimates.option.itemsOne' : 'estimates.option.items',
-                      { count: o.lines.length },
-                    )}
-              </span>
-            </button>
-          );
-        })}
+                <AnimatedNumber
+                  value={o.pricing.totalCents}
+                  fromZero={false}
+                  duration={0.6}
+                  format={(v) => f.money(Math.round(v))}
+                  className="text-lg font-bold text-fg"
+                />
+                <span className="text-caption text-subtle">
+                  {o.approved
+                    ? t('estimates.option.approved')
+                    : t(
+                        o.lines.length === 1 ? 'estimates.option.itemsOne' : 'estimates.option.items',
+                        { count: o.lines.length },
+                      )}
+                </span>
+              </motion.button>
+            );
+          })}
+        </AnimatePresence>
         {editable && estimate.options.length < 6 ? (
-          <button
+          <motion.button
+            layout="position"
             type="button"
             onClick={newOption}
             disabled={addOption.isPending}
@@ -314,7 +330,7 @@ function Builder({ estimate }: { estimate: EstimateDto }) {
           >
             <Plus aria-hidden className="size-5" />
             {t('estimates.option.add')}
-          </button>
+          </motion.button>
         ) : null}
       </div>
 

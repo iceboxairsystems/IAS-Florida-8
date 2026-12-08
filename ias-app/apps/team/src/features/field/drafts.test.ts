@@ -92,4 +92,38 @@ describe('useDraft', () => {
     });
     expect(readDraft(key)).toBeNull();
   });
+
+  it('reports when the draft was written to the device', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T15:00:00Z'));
+    const key = draftKey('job', 'j4', 'summary');
+    const { result } = renderHook(() => useDraft(key, '', { isEmpty: (v) => !v.trim() }));
+    expect(result.current.savedAt).toBeNull();
+    expect(result.current.saving).toBe(false);
+
+    act(() => result.current.setValue('Checked the capacitor'));
+    expect(result.current.saving).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.saving).toBe(false);
+    // Written when the 400 ms pause elapsed.
+    expect(result.current.savedAt).toBe(Date.parse('2026-12-08T15:00:00.400Z'));
+
+    // A restored draft carries the time it was written.
+    const { result: again } = renderHook(() => useDraft(key, ''));
+    expect(again.current.restored).toBe(true);
+    expect(again.current.savedAt).toBe(result.current.savedAt);
+
+    // Blank text removes the draft; clearing forgets the time.
+    act(() => result.current.setValue('  '));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.savedAt).toBeNull();
+    act(() => result.current.setValue('x'));
+    act(() => result.current.clear());
+    expect(result.current.saving).toBe(false);
+    expect(result.current.savedAt).toBeNull();
+  });
 });

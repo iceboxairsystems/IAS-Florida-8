@@ -4,6 +4,7 @@ import type { PaymentDto } from '@ias/shared';
 import { EmptyState, LoadMore, MoneyText, StatusPill, useFormatters, useI18n } from '@ias/ui';
 import { usePayments } from '../../api/billing';
 import { IconTile } from '../../components/IconTile';
+import { Rise, Stagger } from '../../components/motion/Reveal';
 import { Page } from '../../components/Page';
 import { CardSkeletons, LoadError } from '../../components/QueryState';
 import { paymentMethodLabel } from '../../lib/billing';
@@ -22,11 +23,11 @@ export function PaymentHistoryScreen() {
         <EmptyState icon={History} title={t('history.empty.title')} description={t('history.empty.body')} />
       ) : (
         <>
-          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-1 shadow-card">
+          <Stagger as="ul" stagger={0.05} className="surface-lift flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-1">
             {query.items.map((payment) => (
               <PaymentRow key={payment.id} payment={payment} />
             ))}
-          </ul>
+          </Stagger>
           {query.hasNextPage ? <LoadMore hasMore onLoadMore={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} /> : null}
         </>
       )}
@@ -46,8 +47,8 @@ function PaymentRow({ payment }: { payment: PaymentDto }) {
         {icon}
       </IconTile>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[0.9375rem] font-semibold text-fg">{title}</span>
-        <span className="block truncate text-caption text-muted">
+        <span className="line-clamp-2 text-[0.9375rem] leading-snug font-semibold text-fg">{title}</span>
+        <span className="line-clamp-2 text-caption text-muted">
           {f.date(payment.receivedAt ?? payment.createdAt, 'medium')} · {t(`history.channel.${payment.channel}`)}
           {payment.status === 'failed' && payment.failureMessage ? ` · ${payment.failureMessage}` : ''}
         </span>
@@ -62,14 +63,14 @@ function PaymentRow({ payment }: { payment: PaymentDto }) {
     </>
   );
   return (
-    <li>
+    <Rise as="li">
       {payment.invoiceId ? (
-        <Link to={`/invoices/${payment.invoiceId}`} className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-fg/4">
+        <Link to={`/invoices/${payment.invoiceId}`} className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-fg/4 active:bg-fg/7">
           {content}
         </Link>
       ) : (
         <div className="flex min-h-16 items-center gap-3 px-4 py-3">{content}</div>
       )}
-    </li>
+    </Rise>
   );
 }

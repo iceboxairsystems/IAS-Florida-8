@@ -335,7 +335,7 @@ function HoursEditor({
     onChange(next);
   };
   return (
-    <div>
+    <div className="@container">
       <h3 className="font-semibold">{title}</h3>
       <p className="mb-3 text-caption text-subtle">{hint}</p>
       <ul className="divide-y divide-border rounded-lg border border-border">
@@ -343,17 +343,17 @@ function HoursEditor({
           const hours = value[day];
           const error = errors[`${prefix}.${day}.close`] ?? errors[`${prefix}.${day}.open`];
           return (
-            <li key={day} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 px-3 py-2 sm:grid-cols-[7rem_auto_minmax(0,1fr)]">
+            <li key={day} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 px-3 py-2 @[36rem]:grid-cols-[7rem_auto_minmax(0,1fr)]">
               <span className="font-medium capitalize">{weekdayName(day)}</span>
               <Switch size="sm" label={hours ? t('settings.open') : t('settings.closed')} checked={Boolean(hours)} onCheckedChange={(on) => setDay(day, on ? { open: '08:00', close: '17:00' } : null)} />
               {hours ? (
-                <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
-                  <Input label={t('common.from')} hideLabel type="time" size="sm" value={hours.open} onChange={(e) => setDay(day, { ...hours, open: e.target.value })} wrapperClassName="flex-1" />
+                <div className="col-span-2 flex items-center gap-2 @[36rem]:col-span-1">
+                  <Input label={t('common.from')} hideLabel type="time" size="sm" value={hours.open} onChange={(e) => setDay(day, { ...hours, open: e.target.value })} wrapperClassName="min-w-[8.25rem] flex-1" />
                   <span className="text-subtle">–</span>
-                  <Input label={t('common.to')} hideLabel type="time" size="sm" value={hours.close} onChange={(e) => setDay(day, { ...hours, close: e.target.value })} wrapperClassName="flex-1" />
+                  <Input label={t('common.to')} hideLabel type="time" size="sm" value={hours.close} onChange={(e) => setDay(day, { ...hours, close: e.target.value })} wrapperClassName="min-w-[8.25rem] flex-1" />
                 </div>
               ) : (
-                <span className="col-span-2 text-sm text-subtle sm:col-span-1">{t('settings.closedAllDay')}</span>
+                <span className="col-span-2 text-sm text-subtle @[36rem]:col-span-1">{t('settings.closedAllDay')}</span>
               )}
               {error ? <span className="col-span-full text-caption text-danger">{error}</span> : null}
             </li>

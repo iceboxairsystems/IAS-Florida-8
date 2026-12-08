@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { CircleCheckBig, ShieldAlert, Snowflake } from 'lucide-react';
+import { ShieldAlert, Snowflake } from 'lucide-react';
 import type { AccountDeletedResponse } from '@ias/shared';
 import { Button, Card, Input, buttonClasses } from '@ias/ui';
 import { useMemberships } from '../../api/memberships';
 import { AuthLayout } from '../../components/AuthLayout';
 import { ClientShell } from '../../components/ClientShell';
 import { Splash } from '../../components/Guards';
+import { DrawnCheck } from '../../components/motion/DrawnCheck';
 import { Page } from '../../components/Page';
 import { useErrorMessage } from '../../components/QueryState';
 import { api } from '../../lib/api';
@@ -44,8 +45,8 @@ function DeleteAccount({ onDeleted, deletedMessage, active }: { onDeleted: (mess
 
   if (deletedMessage !== null) {
     return (
-      <Card variant="glass" padding="lg" className="text-center">
-        <CircleCheckBig aria-hidden className="mx-auto size-12 text-success" strokeWidth={1.6} />
+      <Card variant="glass" padding="lg" className="surface-lift text-center">
+        <DrawnCheck size={80} className="mx-auto text-success" />
         <h1 role="status" className="mt-4 font-display text-title font-normal text-fg">
           {t('delete.done.title')}
         </h1>

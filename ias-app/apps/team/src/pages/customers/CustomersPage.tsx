@@ -21,7 +21,9 @@ import type { CustomerListItemDto } from '@ias/shared';
 import { useCustomerList } from '../../api/customers';
 import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';
+import { Highlight } from '../../components/Highlight';
 import { LinkButton } from '../../components/LinkButton';
+import { useRememberedParams } from '../../lib/prefs';
 import { usePageTitle } from '../../lib/title';
 import { useAppT } from '../../i18n';
 
@@ -31,6 +33,7 @@ export function CustomersPage() {
   const who = useWho();
   const navigate = useNavigate();
   usePageTitle(t('nav.customers'));
+  useRememberedParams('customers', ['type', 'members']);
   const [params, setParams] = useSearchParams();
   const type = (['residential', 'commercial'] as const).find((v) => v === params.get('type'));
   const q = params.get('q') ?? '';
@@ -56,7 +59,9 @@ export function CustomersPage() {
             <Avatar name={c.displayName} size="sm" decorative />
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="truncate font-semibold text-fg">{c.displayName}</span>
+            <span className="truncate font-semibold text-fg">
+              <Highlight text={c.displayName} query={q} />
+            </span>
             <span className="flex items-center gap-1 text-caption text-subtle">
               {c.type === 'commercial' ? <Building2 aria-hidden className="size-3.5" /> : <Home aria-hidden className="size-3.5" />}
               {t(c.type === 'commercial' ? 'common.commercial' : 'common.residential')}
@@ -73,7 +78,11 @@ export function CustomersPage() {
       cell: (c) => (
         <span className="flex min-w-0 flex-col">
           <span className="truncate tabular-nums">{c.phone ? f.phone(c.phone) : '—'}</span>
-          {c.email ? <span className="truncate text-caption text-subtle">{c.email}</span> : null}
+          {c.email ? (
+            <span className="truncate text-caption text-subtle">
+              <Highlight text={c.email} query={q} />
+            </span>
+          ) : null}
         </span>
       ),
     },
@@ -171,6 +180,7 @@ export function CustomersPage() {
             getRowKey={(c) => c.id}
             onRowClick={(c) => navigate(`/customers/${c.id}`)}
             loading={list.isLoading}
+            className="ias-table-sticky"
             empty={
               <EmptyState
                 icon={Users}

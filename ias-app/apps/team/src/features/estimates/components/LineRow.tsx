@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { lineAmountCents, type EstimateLineDto } from '@ias/shared';
-import { Badge, IconButton, MoneyText, cn, useFormatters, useToast } from '@ias/ui';
+import { Badge, IconButton, MoneyText, useFormatters, useToast } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
+import { EASE_OUT } from '../../../lib/motion';
 import { useDeleteLine, useUpdateLine } from '../api';
 import { useEstimatesT } from '../i18n';
 import { QuantityStepper } from './QuantityStepper';
@@ -68,11 +70,13 @@ export function LineRow({
   const amount = lineAmountCents(qty, line.unitPriceCents) * (isDiscount ? -1 : 1);
 
   return (
-    <li
-      className={cn(
-        'flex flex-col gap-2.5 py-3.5 transition-opacity',
-        remove.isPending && 'opacity-40',
-      )}
+    <motion.li
+      layout="position"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: remove.isPending ? 0.4 : 1, y: 0 }}
+      exit={{ opacity: 0, x: -24, transition: { duration: 0.18 } }}
+      transition={{ duration: 0.26, ease: EASE_OUT }}
+      className="flex flex-col gap-2.5 py-3.5"
     >
       <div className="flex items-start justify-between gap-3">
         <button
@@ -144,6 +148,6 @@ export function LineRow({
           ) : null}
         </div>
       </div>
-    </li>
+    </motion.li>
   );
 }

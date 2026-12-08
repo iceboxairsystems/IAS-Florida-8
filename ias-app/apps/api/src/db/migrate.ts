@@ -24,13 +24,15 @@ function locate(override: string | undefined, candidates: string[]): string {
   return found;
 }
 
-const guardsPath = () =>
+/** src/db/sql/guards.sql (or dist/db/sql/guards.sql in the image); GUARDS_SQL overrides. */
+export const guardsPath = () =>
   locate(process.env.GUARDS_SQL, [
     path.join(here, 'sql', 'guards.sql'),
     path.resolve(here, '..', '..', 'src', 'db', 'sql', 'guards.sql'),
   ]);
 
-const migrationsFolder = () =>
+/** apps/api/drizzle (committed migrations + meta/_journal.json); MIGRATIONS_DIR overrides. */
+export const migrationsFolder = () =>
   locate(process.env.MIGRATIONS_DIR, [path.resolve(here, '..', '..', 'drizzle'), path.resolve(here, '..', 'drizzle')]);
 
 export async function applyGuards(pool: Pool): Promise<void> {

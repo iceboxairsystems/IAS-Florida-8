@@ -17,10 +17,10 @@ export function AuthLayout({ children, wide = false, className }: { children: Re
       <AuroraBackground />
       <header className="relative z-[2] pt-safe px-safe">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6">
-          <Link to="/welcome" className="rounded-md" aria-label="IAS Florida">
+          <Link to="/welcome" className="-ml-1 inline-flex min-h-11 items-center rounded-md px-1" aria-label="IAS Florida">
             <Logo size="sm" />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="ias-hit-area flex items-center gap-2">
             <LanguageToggle />
             <ThemeToggle />
           </div>

@@ -53,6 +53,8 @@ export const businessSettingsSchema = z
     diagnosticFeeTaxable: z.boolean(),
     afterHoursFeeCents: centsUpTo(10_000),
     afterHoursFeeTaxable: z.boolean(),
+    commercialDiagnosticFeeCents: centsUpTo(10_000),
+    commercialEmergencyDiagnosticFeeCents: centsUpTo(10_000),
     /** 0–100% */
     memberRepairDiscountBps: bps(10_000),
     memberAfterHoursWaiverAfterDays: z.number().int().min(0).max(365),

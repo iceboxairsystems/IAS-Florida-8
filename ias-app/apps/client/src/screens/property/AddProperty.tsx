@@ -83,8 +83,14 @@ export function AddPropertyScreen() {
   };
 
   return (
-    <Page backTo={returnTo} title={t('address.title')} subtitle={t('address.subtitle')} width="narrow">
-      <Card padding="lg">
+    <Page
+      backTo={returnTo}
+      backLabel={returnTo.startsWith('/request') ? t('request.title') : returnTo.startsWith('/membership') ? t('mem.title') : t('nav.myHome')}
+      title={t('address.title')}
+      subtitle={t('address.subtitle')}
+      width="narrow"
+    >
+      <Card padding="lg" className="surface-lift">
         <form className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
           <Input
             label={t('address.label')}

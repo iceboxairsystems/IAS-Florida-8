@@ -22,6 +22,7 @@ import { OPEN_JOB_STATUSES, type JobStatus, type JobSummaryDto } from '@ias/shar
 import { useJobsInfinite, useTechnicians, type JobListFilters } from '../../api/jobs';
 import { LinkButton } from '../../components/LinkButton';
 import { techColor } from '../../lib/colors';
+import { useRememberedParams } from '../../lib/prefs';
 import { dayRange, todayLocal } from '../../lib/time';
 import { usePageTitle } from '../../lib/title';
 import { useAppT } from '../../i18n';
@@ -51,6 +52,7 @@ export function JobsPage() {
   const f = useFormatters();
   const navigate = useNavigate();
   usePageTitle(t('jobs.title'));
+  useRememberedParams('jobs', ['filter', 'tech']);
   const [params, setParams] = useSearchParams();
   const filter = (FILTERS as readonly string[]).includes(params.get('filter') ?? '') ? (params.get('filter') as Filter) : 'open';
   const q = params.get('q') ?? '';
@@ -73,6 +75,7 @@ export function JobsPage() {
       header: t('jobs.col.job'),
       mobile: 'title',
       wrap: true,
+      width: '30%',
       cell: (j) => (
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-1.5 font-semibold text-fg">
@@ -182,6 +185,8 @@ export function JobsPage() {
             getRowKey={(j) => j.id}
             onRowClick={(j) => navigate(`/jobs/${j.id}`)}
             loading={query.isLoading}
+            cardsBelow="lg"
+            className="ias-table-sticky"
             empty={
               <EmptyState
                 icon={SearchX}

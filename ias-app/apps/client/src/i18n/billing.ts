@@ -79,6 +79,7 @@ export const billing = defineDictionaries({
     'estimate.decline.confirm': 'Decline estimate',
     'estimate.decline.done': 'Estimate declined',
     'estimate.pickFirst': 'Choose an option first.',
+    'estimate.declineHint': 'Not what you need? You can decline it and we’ll take it from there.',
 
     'sign.title': 'Approve and sign',
     'sign.option': 'You’re approving',
@@ -86,6 +87,7 @@ export const billing = defineDictionaries({
     'sign.name': 'Your full name',
     'sign.nameHint': 'As it should appear on the approval.',
     'sign.signature': 'Your signature',
+    'sign.padHint': 'Finger or stylus',
     'sign.legal': 'By signing, I approve the work and price of the option above for {address}. I confirm I’m authorized to approve work on this property. A sealed copy is saved to my account.',
     'sign.submit': 'Sign and approve',
     'sign.submitting': 'Saving your signature…',
@@ -266,6 +268,7 @@ export const billing = defineDictionaries({
     'estimate.decline.confirm': 'Rechazar presupuesto',
     'estimate.decline.done': 'Presupuesto rechazado',
     'estimate.pickFirst': 'Primero elige una opción.',
+    'estimate.declineHint': '¿No es lo que buscas? Puedes rechazarlo y lo vemos juntos.',
 
     'sign.title': 'Aprobar y firmar',
     'sign.option': 'Estás aprobando',
@@ -273,6 +276,7 @@ export const billing = defineDictionaries({
     'sign.name': 'Tu nombre completo',
     'sign.nameHint': 'Como debe aparecer en la aprobación.',
     'sign.signature': 'Tu firma',
+    'sign.padHint': 'Con el dedo o un lápiz',
     'sign.legal': 'Al firmar, apruebo el trabajo y el precio de la opción de arriba para {address}. Confirmo que tengo autorización para aprobar trabajos en esta propiedad. Se guarda una copia sellada en mi cuenta.',
     'sign.submit': 'Firmar y aprobar',
     'sign.submitting': 'Guardando tu firma…',

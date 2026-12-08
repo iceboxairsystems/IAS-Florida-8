@@ -6,11 +6,12 @@ import { readStorage, writeStorage } from '../lib/storage';
 import { Button } from './Button';
 import { SegmentedControl } from './RadioCards';
 import { QrCode } from './QrCode';
+import { IasLogo } from '../brand/ias-logo';
 
 /**
- * Equipment QR stickers: a 2 × 2 inch black-and-white label (IAS Florida
- * wordmark, QR code with high error correction, the unit's name, the bilingual
- * call to action and the phone), and a print view for one label per page
+ * Equipment QR stickers: a 2 × 2 inch black-and-white label (the official IAS
+ * Florida logo in one color, QR code with high error correction, the unit's
+ * name, the bilingual call to action and the phone), and a print view for one label per page
  * (label printers) or a letter sheet of 12 (3 × 4 square labels).
  *
  * Sizes are in inches so the print is exact. On screen the preview is zoomed.
@@ -36,26 +37,6 @@ export interface QrStickerProps extends QrStickerData {
   className?: string;
 }
 
-/** Monochrome IAS mark: the snowflake of the logo, in black, for one-color printing. */
-function MonoMark({ size }: { size: string }) {
-  const arms = [0, 60, 120, 180, 240, 300];
-  return (
-    <svg viewBox="0 0 48 48" style={{ width: size, height: size }} aria-hidden className="shrink-0">
-      <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#000" />
-      <g stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none">
-        {arms.map((deg) => (
-          <g key={deg} transform={`rotate(${deg} 24 24)`}>
-            <path d="M24 24V11.2" />
-            <path d="M20.6 13.4 24 16.2l3.4-2.8" />
-          </g>
-        ))}
-      </g>
-      <circle cx="37.5" cy="10.5" r="4.4" fill="#fff" />
-      <circle cx="37.5" cy="10.5" r="2.6" fill="#000" />
-    </svg>
-  );
-}
-
 /** One 2 × 2 in sticker. */
 export function QrSticker({ url, title, detail, phone, cutLine = false, className }: QrStickerProps) {
   return (
@@ -76,12 +57,8 @@ export function QrSticker({ url, title, detail, phone, cutLine = false, classNam
     >
       {/* Plain divs (not header/footer): app print styles may hide page headers. */}
       <div className="flex items-center justify-between" style={{ gap: '0.05in', height: '0.2in' }}>
-        <span className="flex min-w-0 items-center" style={{ gap: '0.04in' }}>
-          <MonoMark size="0.19in" />
-          <span className="font-display leading-none font-semibold whitespace-nowrap" style={{ fontSize: '9pt', letterSpacing: '-0.01em' }}>
-            IAS Florida
-          </span>
-        </span>
+        {/* The official logo in black (mono): 0.2 in tall, ≈ 0.69 in wide. 96 CSS px = 1 in when printed. */}
+        <IasLogo height={0.2 * 96} mode="mono" color="#000" title="IAS Florida LLC" />
         <span className="leading-none font-extrabold whitespace-nowrap tabular-nums" style={{ fontSize: '6.8pt' }}>
           {phone}
         </span>

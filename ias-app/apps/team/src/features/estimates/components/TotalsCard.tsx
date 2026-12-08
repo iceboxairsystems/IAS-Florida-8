@@ -1,6 +1,7 @@
 import { BadgeCheck, Info, TrendingUp } from 'lucide-react';
 import type { EstimateOptionPricingDto, Language } from '@ias/shared';
 import { MoneyText, Spinner, cn, useFormatters } from '@ias/ui';
+import { AnimatedNumber } from '../../../lib/motion';
 import { useEstimatesT, type EstimatesKey } from '../i18n';
 import {
   marginRatio,
@@ -76,11 +77,15 @@ export function TotalsCard({
           ) : null}
         </div>
         {total ? (
-          <MoneyText
-            cents={total.cents}
-            size={large ? 'display' : 'xl'}
-            strong={!large}
-            className="whitespace-nowrap"
+          <AnimatedNumber
+            value={total.cents}
+            fromZero={false}
+            duration={0.6}
+            format={(v) => f.money(Math.round(v))}
+            className={cn(
+              'whitespace-nowrap text-fg',
+              large ? 'font-display text-[2.5rem] leading-none font-light tracking-[-0.03em]' : 'text-2xl font-bold tracking-tight',
+            )}
           />
         ) : null}
       </div>

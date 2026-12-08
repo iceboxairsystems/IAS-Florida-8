@@ -5,6 +5,7 @@ import { AUTOPAY_AUTHORIZATION_TEXT, type SavedPaymentMethodDto } from '@ias/sha
 import { Badge, Button, Card, Checkbox, ConfirmDialog, EmptyState, Skeleton, buttonClasses, cn, useFormatters, useI18n, useToast } from '@ias/ui';
 import { useAutopay, usePaymentMethods, useRemovePaymentMethod } from '../../api/billing';
 import { IconTile } from '../../components/IconTile';
+import { Rise, Stagger } from '../../components/motion/Reveal';
 import { Page, Section } from '../../components/Page';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { expiryLabel, expiryState, paymentMethodLabel } from '../../lib/billing';
@@ -54,11 +55,11 @@ export function PaymentMethodsScreen() {
               />
             </Card>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <Stagger as="ul" className="flex flex-col gap-3">
               {query.data.map((method) => (
                 <MethodCard key={method.id} method={method} />
               ))}
-            </ul>
+            </Stagger>
           )}
           <AutopaySection methods={query.data} />
         </div>
@@ -81,7 +82,7 @@ function MethodCard({ method }: { method: SavedPaymentMethodDto }) {
   const label = paymentMethodLabel(method, language);
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-border bg-surface-1 p-4 shadow-card">
+    <Rise as="li" className="surface-lift flex flex-col gap-3 rounded-xl border border-border bg-surface-1 p-4">
       <div className="flex items-center gap-3.5">
         <IconTile tone={bank ? 'mint' : 'indigo'}>{bank ? <Landmark aria-hidden /> : <CreditCard aria-hidden />}</IconTile>
         <div className="min-w-0 flex-1">
@@ -142,7 +143,7 @@ function MethodCard({ method }: { method: SavedPaymentMethodDto }) {
           }
         }}
       />
-    </li>
+    </Rise>
   );
 }
 
@@ -180,7 +181,7 @@ function AutopaySection({ methods }: { methods: SavedPaymentMethodDto[] }) {
 
   return (
     <Section title={t('autopay.title')} id="autopay">
-      <Card variant={active ? 'glass' : 'surface'} padding="lg">
+      <Card variant={active ? 'glass' : 'surface'} padding="lg" className={active ? 'surface-lift aura-ice' : 'surface-lift'}>
         {active ? (
           <div className="flex flex-col gap-4">
             <div className="flex items-start gap-3.5">
