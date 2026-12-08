@@ -109,3 +109,15 @@ Cada una funciona así hoy; dígannos si quieren otra cosa.
 53. Si un cliente responde a un mensaje de texto, recibe "llámenos al (786) 372-7744". ¿Prefieren que la respuesta llegue a alguien de la oficina?
 54. No se envían mensajes que no son urgentes entre las 9 PM y las 8 AM (se envían a las 8 AM).
 55. En los mensajes de texto en español se quitan los acentos á, í, ó, ú (se mantienen ñ, é, ¿ y ¡) para que cada mensaje ocupe menos y cueste menos.
+
+## Lista de precios (8 de diciembre)
+
+Se cargaron los dos archivos de Housecall Pro (132 servicios y 288 materiales) en Supabase. Detalles y supuestos en `docs/PRECIOS.md`. Decisiones tomadas mientras tanto (el dueño pidió "ponlo como creas y me dices"):
+
+56. **Diagnóstico residencial: $105.93** (el artículo "Diagnostic / Estimate Visit"), que coincide con la especificación y la web. El archivo trae además "Diagnostic Service (Residential)" a **$150**; se importó como artículo pero no se usa como cargo automático. Confirmar con quien pasó los datos cuál es el bueno.
+57. **Cargo fuera de horario: $175** (web y Términos). El archivo trae "Diagnostic Service (Residential Emergency)" a $350, que sugeriría otra cifra; se importó como artículo informativo.
+58. **Diagnóstico comercial $450 y comercial de emergencia $600**: guardados en Ajustes como referencia; a los negocios no se les cobra nada automático (va por contrato).
+59. **Impuestos: nada paga impuesto por ahora**, como viene en los archivos (incluido el diagnóstico). Cuando el dueño pase la regla de impuestos se ajusta desde Ajustes y la lista de precios.
+60. **Descuento de miembro (10%)**: se aplica a reparaciones, materiales, mantenimiento, ductos, drenaje, termostatos y calidad del aire; no a diagnósticos, planes, instalaciones ni artículos comerciales.
+61. **Nombres en español**: traducidos por nosotros para los 420 artículos; conviene que el equipo los repase desde la app (se editan ahí).
+62. **Idioma por defecto: inglés** en las dos apps y en los avisos; el español queda como opción del cliente o del empleado.
