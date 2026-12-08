@@ -722,10 +722,7 @@ function printBox({ mode, ports, setup }) {
     };
     lines.push(`${c.bold('IAS Team sign-in')} — password / contraseña: ${c.bold(password)}`);
     for (const cred of credentials) {
-      const mfa = cred.role === 'owner' || cred.role === 'dispatcher' ? c.dim('+ two-step') : '';
-      lines.push(
-        `  ${cred.email.padEnd(31)} ${(roleLabel[cred.role] ?? cred.role).padEnd(22)} ${mfa}`,
-      );
+      lines.push(`  ${cred.email.padEnd(31)} ${roleLabel[cred.role] ?? cred.role}`);
     }
     lines.push('');
     lines.push(`${c.bold('IAS Florida (customers) sign-in')} — phone / teléfono:`);
@@ -756,8 +753,8 @@ function printBox({ mode, ports, setup }) {
   box(lines);
   if (mode === 'demo') {
     say(
-      'Two-step verification (owner, dispatcher): the first sign-in shows a QR code. Scan it with Google Authenticator (or any authenticator app) and type the 6-digit code it shows. Technicians sign in with the password only.',
-      'Verificación en dos pasos (dueño, despacho): la primera vez aparece un código QR. Escanéalo con Google Authenticator (o cualquier app autenticadora) y escribe el código de 6 dígitos que muestra. Los técnicos entran solo con la contraseña.',
+      'Two-step verification is off in this demo: every account signs in with the password alone. In the real version owners and dispatchers set it up with an authenticator app on their first sign-in.',
+      'La verificación en dos pasos está apagada en esta demo: todas las cuentas entran solo con la contraseña. En la versión real, dueño y despacho la configuran con una app autenticadora la primera vez que entran.',
     );
     out('');
     out(

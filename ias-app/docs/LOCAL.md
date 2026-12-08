@@ -100,8 +100,8 @@ y después un recuadro con las dos direcciones y las cuentas de prueba:
 │ IAS Florida  customer app / app de clientes  http://127.0.0.1:5173   │
 │                                                                      │
 │ IAS Team sign-in — password / contraseña: IAS-Demo-Pass-2026         │
-│   owner@demo.iasflorida.com      owner / dueño          + two-step   │
-│   dispatch@demo.iasflorida.com   dispatcher / despacho  + two-step   │
+│   owner@demo.iasflorida.com      owner / dueño                       │
+│   dispatch@demo.iasflorida.com   dispatcher / despacho               │
 │   carlos@demo.iasflorida.com     technician / técnico                │
 │   mike@demo.iasflorida.com       technician / técnico                │
 │                                                                      │
@@ -139,23 +139,16 @@ cuenta real. Cualquiera cambia de idioma con el botón **EN / ES**.
 | ------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `carlos@demo.iasflorida.com`   | Carlos Ruiz, técnico (perfil en español) | La forma más rápida de entrar: solo contraseña. Ve sus trabajos del día, fotos, firmas, facturas en campo. |
 | `mike@demo.iasflorida.com`     | Mike Johnson, técnico             | Igual que Carlos, en inglés.                                                                                  |
-| `dispatch@demo.iasflorida.com` | Ana Morales, despacho             | Agenda, clientes, solicitudes, aprobar registros. Pide verificación en dos pasos.                             |
-| `owner@demo.iasflorida.com`    | Luis Herrera, dueño               | Todo, incluidos costos, márgenes, reportes, lista de precios y configuración. Pide verificación en dos pasos. |
+| `dispatch@demo.iasflorida.com` | Ana Morales, despacho             | Agenda, clientes, solicitudes, aprobar registros.                                                             |
+| `owner@demo.iasflorida.com`    | Luis Herrera, dueño               | Todo, incluidos costos, márgenes, reportes, lista de precios y configuración.                                 |
 
-**Verificación en dos pasos (dueño y despacho).** La primera vez que entran,
-la aplicación muestra un **código QR**:
-
-1. En tu teléfono instala **Google Authenticator** (gratis, App Store o Google
-   Play). También sirven Microsoft Authenticator, Authy o 1Password.
-2. En la app, pulsa **+** → **Escanear código QR** y apunta a la pantalla.
-3. La app del teléfono muestra un número de 6 dígitos que cambia cada 30
-   segundos. Escríbelo en IAS Team y pulsa **Activar la verificación**.
-4. Guarda los **códigos de recuperación** que aparecen (sirven si pierdes el
-   teléfono) y marca la casilla para continuar.
-
-Las siguientes veces solo pedirá el número de 6 dígitos de la app del
-teléfono. Es la misma protección que tendrá la versión real: en la versión
-local no se puede apagar.
+**Verificación en dos pasos.** En la versión local está **desactivada**: todas
+las cuentas entran solo con la contraseña, para que veas todo rápido. En la
+versión real es **obligatoria para dueño y despacho**: la primera vez que entran,
+la aplicación muestra un código QR que se escanea con Google Authenticator (o
+Microsoft Authenticator, Authy, 1Password) y desde entonces pide el número de 6
+dígitos que da la app del teléfono. Si quieres probarla en local, cualquier
+cuenta puede activarla desde **Mi cuenta** dentro de IAS Team.
 
 ## 7. Entrar a IAS Florida (la app de los clientes)
 

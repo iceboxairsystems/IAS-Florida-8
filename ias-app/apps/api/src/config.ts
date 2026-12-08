@@ -38,6 +38,11 @@ const schema = z.object({
   PUBLIC_TEAM_APP_URL: z.string().url().default('http://localhost:5174'),
   /** Secure cookies (HTTPS only). Always true in production. */
   COOKIE_SECURE: bool.optional(),
+  /**
+   * Two-step verification required for owners and dispatchers. Always true in production;
+   * the local demo launcher sets it to false so the demo accounts sign in with the password alone.
+   */
+  MFA_ENFORCED: bool.prefault('true'),
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
@@ -140,6 +145,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (config.APP_ENCRYPTION_KEY === config.APP_HMAC_KEY) missing.push('APP_HMAC_KEY (must differ from APP_ENCRYPTION_KEY)');
     // Session cookies and CSRF checks rely on HTTPS origins; the development defaults are http://localhost.
     if (config.COOKIE_SECURE === false) missing.push('COOKIE_SECURE (cannot be false in production)');
+    if (config.MFA_ENFORCED === false) missing.push('MFA_ENFORCED (cannot be false in production)');
     const insecureOrigins = config.CORS_ORIGINS.filter((o) => o !== 'capacitor://localhost' && !o.startsWith('https://'));
     if (insecureOrigins.length) {
       missing.push(`CORS_ORIGINS (only https:// origins and capacitor://localhost; not ${insecureOrigins.join(', ')})`);

@@ -55,6 +55,8 @@ Out of scope here (handled elsewhere): Stripe card data (never touches our serve
 - Links carry a 256-bit random token in the **URL fragment** (`/accept-invite#token=...`), so it never reaches server logs, proxies or `Referer` headers. Only its SHA-256 is stored; each token works once (atomic), and issuing a new one voids the older ones. A rejected password does not burn the link.
 - A password reset signs out every session; a password change from the profile (needs the current password) signs out every other session.
 
+- `MFA_ENFORCED=false` turns the role requirement off (owners and dispatchers sign in with the password alone; anyone who enabled two-step keeps verifying). It exists for the local demo launcher only: the API refuses to start in production with it, and the launcher's Supabase mode never sets it.
+
 ## 3. Customer sign-in (client app)
 
 - **No passwords.** A 6-digit code is sent by text or email (`login_code` message). Codes are random (`crypto.randomInt`), stored as HMAC-SHA256 bound to the destination, expire in **10 minutes**, allow **5 attempts** (counted atomically before comparing), and only the **newest** code for a destination works. Comparison is constant-time.

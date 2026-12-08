@@ -14,8 +14,18 @@ import type { portalUsers, staffUsers } from '../../db/schema';
 type StaffRow = typeof staffUsers.$inferSelect;
 type PortalUserRow = typeof portalUsers.$inferSelect;
 
+/**
+ * Whether the role requirement is enforced. Always on, except in the local demo
+ * (MFA_ENFORCED=false, refused in production): set once by buildApp from the config.
+ */
+let mfaEnforced = true;
+export function setMfaEnforced(enforced: boolean): void {
+  mfaEnforced = enforced;
+}
+
+/** Owners and dispatchers must use two-step verification (anyone may turn it on). */
 export function mfaRequiredFor(role: StaffRow['role']): boolean {
-  return ROLES_REQUIRING_MFA.includes(role);
+  return mfaEnforced && ROLES_REQUIRING_MFA.includes(role);
 }
 
 export function toStaffWho(staff: StaffRow, session: { mfaPending: boolean }): StaffWho {

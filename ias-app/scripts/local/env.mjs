@@ -211,6 +211,8 @@ export function composeApiEnv({ mode, base, supabase = {}, ports, databaseUrl, l
     PUBLIC_TEAM_APP_URL: team,
     PUBLIC_API_URL: `http://127.0.0.1:${ports.api}`,
     COOKIE_SECURE: 'false',
+    // Demo: the sample accounts sign in with the password alone. Real data: two-step stays mandatory.
+    MFA_ENFORCED: mode === 'demo' ? 'false' : 'true',
     SMS_PROVIDER: 'console',
     EMAIL_PROVIDER: 'console',
     PUSH_PROVIDER: 'console',

@@ -13,6 +13,7 @@ import { rateLimitKey } from './lib/rate-limit';
 import { createStorage, type Storage } from './lib/storage';
 import authPlugin from './plugins/auth';
 import { modules } from './modules';
+import { setMfaEnforced } from './modules/auth/dto';
 
 export interface BuildAppOptions {
   config: AppConfig;
@@ -31,6 +32,8 @@ const PG_ERRORS: Record<string, { status: number; code: ApiErrorBody['error']['c
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const { config, db } = options;
+  // Role-based two-step verification is a process-wide policy (false only in the local demo).
+  setMfaEnforced(config.MFA_ENFORCED);
   const app = Fastify({
     logger: options.logger ?? {
       level: config.LOG_LEVEL,

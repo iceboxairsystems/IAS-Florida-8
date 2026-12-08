@@ -4,12 +4,12 @@
  */
 import {
   ROLE_PERMISSIONS,
-  ROLES_REQUIRING_MFA,
   type StaffMember,
   type StaffMemberBasic,
   type TeamMe,
 } from '@ias/shared';
 import type { staffUsers } from '../../db/schema';
+import { mfaRequiredFor } from '../auth/dto';
 
 type StaffRow = typeof staffUsers.$inferSelect;
 
@@ -32,7 +32,7 @@ export function toStaffMember(row: StaffRow, now = new Date()): StaffMember {
     invitePending: row.passwordHash === null,
     invitedAt: row.invitedAt?.toISOString() ?? null,
     mfaEnabled: row.totpEnabled,
-    mfaRequired: ROLES_REQUIRING_MFA.includes(row.role),
+    mfaRequired: mfaRequiredFor(row.role),
     lockedUntil: row.lockedUntil && row.lockedUntil > now ? row.lockedUntil.toISOString() : null,
     lastLoginAt: row.lastLoginAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -50,7 +50,7 @@ export function toTeamMe(row: StaffRow): TeamMe {
     color: row.color,
     permissions: [...ROLE_PERMISSIONS[row.role]],
     mfaEnabled: row.totpEnabled,
-    mfaRequired: ROLES_REQUIRING_MFA.includes(row.role),
+    mfaRequired: mfaRequiredFor(row.role),
     recoveryCodesLeft: row.totpEnabled ? (row.recoveryCodeHashes?.length ?? 0) : 0,
     lastLoginAt: row.lastLoginAt?.toISOString() ?? null,
     passwordChangedAt: row.passwordChangedAt?.toISOString() ?? null,
