@@ -54,6 +54,24 @@ export async function fillEstimateOptions(page: Page, options: string[][], addOp
   }
 }
 
+/** Collects the JSON bodies of API responses while `action` runs (to check what the browser was given, not only what it shows). */
+export async function apiBodies(page: Page, action: () => Promise<void>): Promise<string> {
+  const bodies: string[] = [];
+  const onResponse = async (response: { url(): string; text(): Promise<string> }) => {
+    if (!response.url().includes('/api/v1/')) return;
+    try {
+      bodies.push(await response.text());
+    } catch {
+      /* body gone (navigation) */
+    }
+  };
+  page.on('response', onResponse);
+  await action();
+  await page.waitForLoadState('networkidle');
+  page.off('response', onResponse);
+  return bodies.join('\n');
+}
+
 /** Sends the estimate open in the builder. */
 export async function sendEstimate(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Send', exact: true }).click();

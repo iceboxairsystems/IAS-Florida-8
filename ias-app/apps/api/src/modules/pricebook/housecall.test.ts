@@ -282,6 +282,32 @@ describe('convertHousecall', () => {
     expect(result.warnings.some((w) => /no Spanish name/.test(w))).toBe(true);
   });
 
+  it('imports everything as not taxable (the owner: taxes come later) and lists what the export marked taxable', () => {
+    expect(result.items.every((i) => i.taxable === false)).toBe(true);
+    expect(result.warnings.some((w) => /marked taxable/.test(w))).toBe(false);
+
+    // The taxable column is the 9th; the fixtures write "false" there.
+    const taxed = convertHousecall({
+      services: parseHousecallServices(
+        servicesCsv([
+          svc('Coils', 'olit_t1', 'Taxed service', 'Charged with tax in Housecall.', '$100.00', '$10.00', 'each', 'Taxed_HVAC_SERVICE_0001').replace(',false,', ',TRUE,'),
+          svc('Coils', 'olit_t2', 'Plain service', '', '$50.00', '', 'each', 'Plain_HVAC_SERVICE_0002'),
+        ]),
+      ),
+      materials: parseHousecallMaterials(
+        [MATERIALS_HEADER, mat('Filters', '', 'pbmat_t1', 'Taxed filter', '', '', '$9.00', '$4.00', 'each').replace(',false,', ',yes,')].join('\n'),
+      ),
+    });
+    expect(taxed.items.map((i) => [i.externalRef, i.taxable])).toEqual([
+      ['olit_t1', false],
+      ['olit_t2', false],
+      ['pbmat_t1', false],
+    ]);
+    expect(taxed.warnings).toContainEqual(
+      expect.stringMatching(/^2 item\(s\) are marked taxable in the export but were imported as not taxable .*Taxed service, Taxed filter$/),
+    );
+  });
+
   it('skips rows without uuid or name and duplicate uuids', () => {
     const out = convertHousecall({
       services: parseHousecallServices(

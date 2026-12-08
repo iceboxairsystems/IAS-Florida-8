@@ -4,7 +4,7 @@
  * scratch database on the local Postgres (created and dropped here).
  */
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { eq, sql } from 'drizzle-orm';
@@ -40,6 +40,36 @@ const OWNERS = [
 ];
 const TEAM_URL = 'https://team.example.com';
 const tokenOf = (link: string) => /#token=([A-Za-z0-9_-]+)$/.exec(link)![1]!;
+
+/** A two-item Housecall Pro export (the real files hold costs and are not in the repository). */
+const HOUSECALL_SERVICES = [
+  'industry,industry_uuid,category,uuid,name,description,price,cost,taxable,unit_of_measure,task_code,online_booking_enabled',
+  'HVAC,ind_1,Blower Motors,olit_prov_1,Replace Blower Motor,"Restore airflow.",$909.50,$196.32,false,1,Replace Blower Motor_HVAC_SERVICE_0077,true',
+].join('\n');
+const HOUSECALL_MATERIALS = [
+  'category,subcategory_1,uuid,name,description,part_number,price,cost,taxable,unit_of_measure,material_markup_enabled',
+  'Electrical Parts,Dual run capacitor,pbmat_prov_1,Dual Run Capacitor 45/5 MFD 440V,"TITAN HD.",PRCFD455A,$67.43,$26.97,false,each,true',
+].join('\n');
+
+function housecallFixtureDir(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ias-provision-housecall-'));
+  writeFileSync(path.join(dir, 'services.csv'), HOUSECALL_SERVICES);
+  writeFileSync(path.join(dir, 'materials.csv'), HOUSECALL_MATERIALS);
+  writeFileSync(path.join(dir, 'translations.json'), JSON.stringify({ items: { olit_prov_1: { name: 'Cambio de motor del soplador' } } }));
+  return dir;
+}
+
+/** Runs `fn` with PRICEBOOK_DIR pointing at `dir` (the seed reads the Housecall exports from there). */
+async function withPricebookDir<T>(dir: string, fn: () => Promise<T>): Promise<T> {
+  const previous = process.env.PRICEBOOK_DIR;
+  process.env.PRICEBOOK_DIR = dir;
+  try {
+    return await fn();
+  } finally {
+    if (previous === undefined) delete process.env.PRICEBOOK_DIR;
+    else process.env.PRICEBOOK_DIR = previous;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -271,12 +301,13 @@ describe('provisioning a fresh database (pg transport)', () => {
       for (const [i, entry] of journal.entries.entries()) {
         expect(recorded[i]!.hash).toBe(sha256Hex(readFileSync(path.join(migrationsFolder(), `${entry.tag}.sql`), 'utf8')));
       }
-      // Owners: active, role owner, no password, invite token stored as sha256, audited.
+      // Owners: active, role owner, no password, English by default, invite token stored as sha256, audited.
       const owners = await db.select().from(staffUsers);
       expect(owners.map((o) => [o.email, o.role, o.active, o.passwordHash, o.language])).toEqual([
-        ['owner.one@example.com', 'owner', true, null, 'es'],
-        ['owner.two@example.com', 'owner', true, null, 'es'],
+        ['owner.one@example.com', 'owner', true, null, 'en'],
+        ['owner.two@example.com', 'owner', true, null, 'en'],
       ]);
+      expect(first.priceBookRefresh).toBeNull();
       const tokens = await db.select().from(actionTokens);
       expect(tokens.map((t) => t.tokenHash).sort()).toEqual(first.owners.map((o) => sha256Hex(tokenOf(o.link!))).sort());
       expect(tokens.every((t) => t.purpose === 'staff_invite' && t.consumedAt === null && t.expiresAt.getTime() - Date.now() > 71 * 3600 * 1000)).toBe(true);
@@ -345,6 +376,67 @@ describe('provisioning a fresh database (pg transport)', () => {
       expect(again[0]!.status).toBe('invite_pending');
     } finally {
       await transport.close();
+    }
+  });
+
+  it('--refresh-pricebook re-imports the Housecall list from the files; without it the owner edits are kept', async () => {
+    const admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    const refreshDb = `${name}_refresh`;
+    await admin.query(`CREATE DATABASE ${refreshDb}`);
+    const u = new URL(ADMIN_URL);
+    u.pathname = `/${refreshDb}`;
+    const transport = createPgTransport(u.toString());
+    const byRef = async (ref: string) => (await transport.db.select().from(priceBookItems).where(eq(priceBookItems.externalRef, ref)))[0];
+    const fixtures = housecallFixtureDir();
+    try {
+      await withPricebookDir(fixtures, async () => {
+        const out: string[] = [];
+        const first = await provision({ transport, owners: OWNERS, teamAppUrl: TEAM_URL, supabase: null, log: (l) => out.push(l) });
+        expect(first.ok).toBe(true);
+        expect(first.priceBookRefresh).toBeNull();
+        expect((await transport.db.select({ language: staffUsers.language }).from(staffUsers)).map((o) => o.language)).toEqual(['en', 'en']);
+        const blower = (await byRef('olit_prov_1'))!;
+        expect(blower).toMatchObject({ code: 'S-0077', unitPriceCents: 90_950, unitCostCents: 19_632, taxable: false, active: true, nameEs: 'Cambio de motor del soplador' });
+
+        // The owner edits the item in the app; a plain re-run keeps every edit.
+        await transport.db.update(priceBookItems).set({ unitPriceCents: 99_900, active: false, nameEs: 'Mi nombre' }).where(eq(priceBookItems.id, blower.id));
+        const second = await provision({ transport, owners: OWNERS, teamAppUrl: TEAM_URL, supabase: null });
+        expect(second.ok).toBe(true);
+        expect(second.priceBookRefresh).toBeNull();
+        expect(await byRef('olit_prov_1')).toMatchObject({ unitPriceCents: 99_900, active: false, nameEs: 'Mi nombre' });
+
+        // --refresh-pricebook puts the files back in charge.
+        const third = await provision({ transport, owners: OWNERS, teamAppUrl: TEAM_URL, supabase: null, refreshPriceBook: true, log: (l) => out.push(l) });
+        expect(third.ok).toBe(true);
+        expect(third.priceBookRefresh).toMatchObject({ missingFiles: false, inserted: 0, updated: 2, skipped: 0 });
+        expect(await byRef('olit_prov_1')).toMatchObject({ code: 'S-0077', unitPriceCents: 90_950, active: true, nameEs: 'Cambio de motor del soplador' });
+        expect(await byRef('pbmat_prov_1')).toMatchObject({ code: 'M-0001', category: 'material', partNumber: 'PRCFD455A' });
+        expect(out.some((l) => /refreshing the price book from the Housecall Pro exports/.test(l))).toBe(true);
+        expect(out.some((l) => /2 refreshed/.test(l))).toBe(true);
+      });
+
+      // Without the export files the flag is an error (nothing would be refreshed); the CLI exits 1 and says why.
+      const empty = mkdtempSync(path.join(tmpdir(), 'ias-provision-empty-'));
+      await withPricebookDir(empty, async () => {
+        await expect(provision({ transport, owners: OWNERS, teamAppUrl: TEAM_URL, supabase: null, refreshPriceBook: true })).rejects.toThrow(
+          /--refresh-pricebook needs the Housecall Pro exports/,
+        );
+        const err: string[] = [];
+        const code = await main(['--via', 'pg', '--database-url', u.toString(), '--refresh-pricebook', '--owner', 'CLI Owner <cli.owner@example.com>'], {
+          out: () => undefined,
+          err: (l) => err.push(l),
+          env: {},
+        });
+        expect(code).toBe(1);
+        expect(err.join('\n')).toMatch(/Housecall Pro exports/);
+        // The price kept its value from the files: the failed run changed nothing.
+        expect(await byRef('olit_prov_1')).toMatchObject({ unitPriceCents: 90_950 });
+      });
+    } finally {
+      await transport.close();
+      await admin.query(`DROP DATABASE IF EXISTS ${refreshDb} WITH (FORCE)`);
+      await admin.end();
     }
   });
 

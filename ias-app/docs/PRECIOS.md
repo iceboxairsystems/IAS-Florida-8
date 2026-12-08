@@ -123,7 +123,9 @@ negocios no existe todavía (va por contrato).
   **gallon**; `12` → **pack of 12**; `2` → **pair**. El resto se mantuvo (system, visit, lb, 25 ft,
   roll, pair, pack, gallon, coil, ft, 10 ft, card, box, set, bag, sheet, job, 30 ct, 10-pack…).
   No apareció ninguna unidad desconocida.
-- **Impuesto:** todo en "no", como en los archivos.
+- **Impuesto:** todo en "no" (decisión del dueño: los impuestos vienen después). Si un archivo
+  trajera algún artículo en "sí", igual se importa en "no" y la carga lo avisa en la consola; cuando
+  toque cobrar impuesto, se marca desde la app (Lista de precios) o con Exportar / Importar CSV.
 - **Descuento de miembro (Deep Freeze, 10% en reparaciones):** aplica a todas las categorías
   **menos** diagnóstico, planes, instalación y comercial. O sea que sí aplica a reparaciones,
   mantenimientos, drenaje, ductos, calidad del aire, termostatos y materiales.

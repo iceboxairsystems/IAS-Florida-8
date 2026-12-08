@@ -4,28 +4,11 @@
  * customer only their own records. Each check looks at the screen and at the
  * data the browser received.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { customerActor, staffActor, staffApi } from '../support/actors';
 import { one } from '../support/db';
 import { CLIENT_URL, TEAM_URL } from '../support/env';
-
-/** Collects the JSON bodies of API responses while `action` runs. */
-async function apiBodies(page: Page, action: () => Promise<void>): Promise<string> {
-  const bodies: string[] = [];
-  const onResponse = async (response: { url(): string; text(): Promise<string> }) => {
-    if (!response.url().includes('/api/v1/')) return;
-    try {
-      bodies.push(await response.text());
-    } catch {
-      /* body gone (navigation) */
-    }
-  };
-  page.on('response', onResponse);
-  await action();
-  await page.waitForLoadState('networkidle');
-  page.off('response', onResponse);
-  return bodies.join('\n');
-}
+import { apiBodies } from '../support/flows';
 
 test('the dispatcher sees no costs, and no Reports, Team or Settings', async ({ browser }) => {
   const dispatcher = await staffActor(browser, 'dispatcher');
