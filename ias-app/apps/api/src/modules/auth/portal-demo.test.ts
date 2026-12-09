@@ -36,6 +36,17 @@ describe('DEMO_SIGN_IN_WITHOUT_CODE=true', () => {
     expect(verified.json()).toMatchObject({ next: 'done', who: { kind: 'portal' } });
   });
 
+  it('ignores the hourly cap per phone, so trying over and over keeps working', async () => {
+    const customer = await t.customer();
+    await t.portalUser(customer.id, { phone: '+13055550196', status: 'active' });
+    const c = client(t);
+    for (let i = 0; i < 7; i++) {
+      const res = await c.post('/api/v1/auth/portal/request-code', { phone: '+13055550196' });
+      expect(res.statusCode).toBe(202);
+      expect((res.json() as { demoCode?: string }).demoCode).toMatch(/^\d{6}$/);
+    }
+  });
+
   it('says nothing for a phone without an account (same answer as always)', async () => {
     const res = await client(t).post('/api/v1/auth/portal/request-code', { phone: '+13055550198' });
     expect(res.statusCode).toBe(202);

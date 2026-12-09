@@ -99,7 +99,9 @@ async function issueCode(
           gt(otpCodes.createdAt, new Date(Date.now() - 60 * 60 * 1000)),
         ),
       );
-    if ((recent?.n ?? 0) >= OTP_MAX_PER_DESTINATION_PER_HOUR) {
+    // The hourly cap per phone/email does not apply in the local demo (the code is never sent anywhere).
+    const capped = !ctx.config.DEMO_SIGN_IN_WITHOUT_CODE && (recent?.n ?? 0) >= OTP_MAX_PER_DESTINATION_PER_HOUR;
+    if (capped) {
       await auditAuth(tx, ctx.request, {
         action: 'portal.code_throttled',
         entityType: 'portal_user',

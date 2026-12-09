@@ -215,6 +215,13 @@ export function composeApiEnv({ mode, base, supabase = {}, ports, databaseUrl, l
     MFA_ENFORCED: mode === 'demo' ? 'false' : 'true',
     // Demo: customers sign in with the phone number alone (the app verifies the code itself).
     DEMO_SIGN_IN_WITHOUT_CODE: mode === 'demo' ? 'true' : 'false',
+    // Demo: generous sign-in limits, so trying the apps over and over never says "wait 15 minutes".
+    ...(mode === 'demo' && !base.AUTH_RATE_LIMITS
+      ? {
+          AUTH_RATE_LIMITS:
+            'staffLogin=1000/60,staffMfa=1000/60,staffForgotPassword=1000/60,staffActionToken=1000/60,portalRequestCode=1000/60,portalRegister=1000/60,portalVerifyCode=1000/60,accountActions=1000/60',
+        }
+      : {}),
     SMS_PROVIDER: 'console',
     EMAIL_PROVIDER: 'console',
     PUSH_PROVIDER: 'console',
