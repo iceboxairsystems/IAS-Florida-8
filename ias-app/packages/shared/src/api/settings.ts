@@ -70,6 +70,7 @@ export const businessSettingsSchema = z
     estimateValidityDays: z.number().int().min(1).max(365),
     membershipGraceDays: z.number().int().min(0).max(60),
     deepFreezeMonthlyCents: centsUpTo(1_000),
+    deepFreezeExtraSystemMonthlyCents: centsUpTo(1_000),
     deepFreezeVisitsPerYear: z.number().int().min(1).max(12),
     glacierVisitsPerYear: z.number().int().min(1).max(52),
     defaultArrivalWindowMinutes: z
@@ -163,10 +164,40 @@ export interface PublicBusinessInfoDto {
   memberRepairDiscountBps: number;
   memberAfterHoursWaiverAfterDays: number;
   deepFreezeMonthlyCents: number;
+  /** Monthly price of each additional system on a Deep Freeze membership. */
+  deepFreezeExtraSystemMonthlyCents: number;
   deepFreezeVisitsPerYear: number;
   estimateValidityDays: number;
   officeHours: BusinessSettings['officeHours'];
   regularHours: BusinessSettings['regularHours'];
+  /** Days (YYYY-MM-DD, local) the office is closed, so "call our office" screens show the right hours. */
+  holidays: string[];
   emergencyDispatchFrom: string;
   emergencyDispatchUntil: string;
+  /** The office line, E.164 ("+17863727744") and as people read it ("(786) 372-7744"). */
+  phone: string;
+  phoneDisplay: string;
+  email: string;
 }
+
+/**
+ * GET /team/settings/field: the part of the settings a technician needs
+ * (hours, fees, time zone). The full document (GET /team/settings) is for the
+ * office (jobs.schedule). Dispatch hours and membership prices stay out.
+ */
+export const FIELD_SETTINGS_KEYS = [
+  'timezone',
+  'regularHours',
+  'officeHours',
+  'holidays',
+  'emergencyDispatchFrom',
+  'emergencyDispatchUntil',
+  'salesTaxRateBps',
+  'diagnosticFeeCents',
+  'diagnosticFeeTaxable',
+  'afterHoursFeeCents',
+  'afterHoursFeeTaxable',
+  'defaultArrivalWindowMinutes',
+] as const satisfies readonly (keyof BusinessSettings)[];
+export type FieldSettingsKey = (typeof FIELD_SETTINGS_KEYS)[number];
+export type FieldSettingsDto = Pick<BusinessSettings, FieldSettingsKey>;

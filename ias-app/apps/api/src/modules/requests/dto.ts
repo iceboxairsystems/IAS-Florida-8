@@ -2,7 +2,7 @@
  * Response mappers for service requests. The portal mapper never includes
  * who handled the request or anything about other customers.
  */
-import type { PortalServiceRequestDto, ServiceRequestDto } from '@ias/shared';
+import { parsePreferredTimes, type PortalServiceRequestDto, type ServiceRequestDto } from '@ias/shared';
 import type {
   customers,
   equipment,
@@ -22,6 +22,12 @@ export interface ServiceRequestJoined {
   portalUser: typeof portalUsers.$inferSelect | null;
 }
 
+/** Slots and note decoded from the stored text (legacy free text becomes the note). */
+function preferredTimeFields(stored: string | null) {
+  const { slots, note } = parsePreferredTimes(stored);
+  return { preferredTimeSlots: slots, preferredTimesNote: note };
+}
+
 export function toServiceRequestDto(row: ServiceRequestJoined): ServiceRequestDto {
   const { request: r, customer: c, property: p, equipment: e, portalUser: u } = row;
   return {
@@ -30,6 +36,7 @@ export function toServiceRequestDto(row: ServiceRequestJoined): ServiceRequestDt
     status: r.status,
     description: r.description,
     preferredTimes: r.preferredTimes,
+    ...preferredTimeFields(r.preferredTimes),
     customer: {
       id: c.id,
       type: c.type,
@@ -60,6 +67,7 @@ export function toPortalServiceRequestDto(
     status: r.status,
     description: r.description,
     preferredTimes: r.preferredTimes,
+    ...preferredTimeFields(r.preferredTimes),
     property: p ? toPortalAddressDto(p) : null,
     equipment: e ? { id: e.id, type: e.type, name: e.name } : null,
     jobId: r.jobId,

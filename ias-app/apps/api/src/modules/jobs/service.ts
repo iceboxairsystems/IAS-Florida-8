@@ -46,6 +46,7 @@ import {
   type JobStatus,
   type JobSummaryDto,
   type JobType,
+  type Language,
   type ListJobsQuery,
   type NotificationKey,
   type Page,
@@ -62,6 +63,7 @@ import {
   equipment,
   estimates,
   findings,
+  invoices,
   jobAssignments,
   jobEvents,
   jobs,
@@ -75,6 +77,7 @@ import { AppError, badRequest, conflict, notFound } from '../../lib/errors';
 import { getSettings } from '../../lib/settings';
 import { createInvoiceForCompletedJob } from '../invoices/service';
 import { getPricingMembership, recordMaintenanceVisit } from '../memberships/service';
+import { COMPANY } from '../notifications/company';
 import { notify } from '../notifications/service';
 import { markRequestScheduled } from '../requests/service';
 import {
@@ -146,6 +149,18 @@ const STATUS_MESSAGES: Record<JobStatus, string> = {
 };
 
 const statusConflict = (status: JobStatus) => conflict(STATUS_MESSAGES[status]);
+
+/**
+ * "On my way" and "Start" are for the day of the visit (business time zone): a
+ * mis-tap days early would text the customer and start the clock. A job
+ * without a window (unscheduled but assigned) can start any day.
+ */
+function assertVisitDay(job: Pick<JobRow, 'scheduledStart'>, now: Date, settings: BusinessSettings): void {
+  if (!job.scheduledStart) return;
+  if (localToday(job.scheduledStart, settings.timezone) !== localToday(now, settings.timezone)) {
+    throw conflict('This visit is booked for another day. You can start it on the day of the visit.');
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Cursors (keyset pagination on a bigint sort key + id)
@@ -499,12 +514,24 @@ export async function checkConflicts(
 // Customer messages
 // ---------------------------------------------------------------------------
 
+/** The closing sentence of the completion message: it only mentions an invoice when one exists. */
+const BILLING_NOTES: Record<'invoiced' | 'none', Record<Language, string>> = {
+  invoiced: {
+    en: `You'll find the details and your invoice in the ${COMPANY.name} app.`,
+    es: `Encontrarás los detalles y tu factura en la app de ${COMPANY.name}.`,
+  },
+  none: {
+    en: `There is nothing to pay for this visit. You'll find the details in the ${COMPANY.name} app.`,
+    es: `Esta visita no tiene cargo. Encontrarás los detalles en la app de ${COMPANY.name}.`,
+  },
+};
+
 async function notifyJob(
   db: DbOrTx,
   key: NotificationKey,
   job: JobRow,
   settings: BusinessSettings,
-  options: { dedupeKey: string; vars?: Record<string, string | number> },
+  options: { dedupeKey: string; vars?: Record<string, string | number>; billing?: 'invoiced' | 'none' },
 ): Promise<void> {
   const [row] = await db
     .select({
@@ -534,6 +561,7 @@ async function notifyJob(
       date: times.date,
       time: times.time,
       window: times.window,
+      ...(options.billing ? { billingNote: BILLING_NOTES[options.billing][row.language] } : {}),
       ...options.vars,
     },
     dedupeKey: options.dedupeKey,
@@ -719,6 +747,8 @@ export async function createJob(
         diagnosticVisit:
           input.diagnosticVisit ?? (input.type === 'service_call' || input.type === 'emergency'),
         emergency,
+        // The fee follows the visit the customer agreed to (docs/PRECIOS.md §5), not the tap on "Start".
+        afterHours: window ? isAfterHours(window.start, settings) : false,
         createdById: actor.id,
       })
       .returning();
@@ -847,6 +877,7 @@ export async function scheduleJob(
         scheduledEnd: end,
         status: stayEnRoute ? 'en_route' : 'scheduled',
         enRouteAt: stayEnRoute ? job.enRouteAt : null,
+        ...(job.afterHoursOverridden ? {} : { afterHours: isAfterHours(start, settings) }),
       })
       .where(eq(jobs.id, job.id))
       .returning();
@@ -904,6 +935,68 @@ export async function cancelJob(
       const settings = await getSettings(tx);
       await notifyJob(tx, 'job_canceled', updated, settings, {
         dedupeKey: `job_canceled:${job.id}`,
+      });
+    }
+    return withTechnicians(tx, updated);
+  });
+}
+
+/**
+ * Reopens a canceled job: back to scheduled when its window is still ahead,
+ * otherwise unscheduled (the window is cleared so the office books a new one).
+ * The number, history, technicians and request link are kept. Refused while a
+ * non-void invoice exists for the job.
+ */
+export async function reopenJob(
+  db: Database,
+  request: FastifyRequest,
+  actor: Actor,
+  jobId: string,
+  now: Date = new Date(),
+): Promise<JobResult> {
+  return db.transaction(async (tx) => {
+    const job = await getJobForActor(tx, jobId, actor, { lock: true });
+    if (job.status !== 'canceled') throw conflict('Only a canceled job can be reopened');
+    const [billed] = await tx
+      .select({ id: invoices.id })
+      .from(invoices)
+      .where(and(eq(invoices.jobId, job.id), ne(invoices.status, 'void')))
+      .limit(1);
+    if (billed) throw conflict('This job already has an invoice. Void the invoice before reopening the job.');
+    const windowAhead = Boolean(job.scheduledEnd && job.scheduledEnd.getTime() > now.getTime());
+    const status: JobStatus = windowAhead ? 'scheduled' : 'unscheduled';
+    const [updated] = await tx
+      .update(jobs)
+      .set({
+        status,
+        canceledAt: null,
+        cancelReason: null,
+        enRouteAt: null,
+        ...(windowAhead ? {} : { scheduledStart: null, scheduledEnd: null }),
+      })
+      .where(eq(jobs.id, job.id))
+      .returning();
+    if (!updated) throw notFound('Job');
+    await addEvent(tx, job.id, 'note', actor, {
+      note: `Job reopened${job.cancelReason ? ` (had been canceled: ${job.cancelReason})` : ''}`,
+      at: now,
+    });
+    await audit(tx, request, {
+      action: 'job.reopened',
+      entityType: 'job',
+      entityId: job.id,
+      metadata: {
+        status,
+        windowKept: windowAhead,
+        previousCancelReason: job.cancelReason,
+        previousWindow: job.scheduledStart ? { start: job.scheduledStart, end: job.scheduledEnd } : null,
+      },
+    });
+    if (windowAhead) {
+      // The customer was told the visit was canceled: tell them it is back on.
+      const settings = await getSettings(tx);
+      await notifyJob(tx, 'job_scheduled', updated, settings, {
+        dedupeKey: `job_scheduled:${job.id}:reopened:${now.getTime()}`,
       });
     }
     return withTechnicians(tx, updated);
@@ -1015,10 +1108,12 @@ export async function markEnRoute(
 ): Promise<JobResult> {
   return db.transaction(async (tx) => {
     const job = await getJobForActor(tx, jobId, actor, { lock: true });
-    if (job.status !== 'scheduled') throw statusConflict(job.status);
+    if (job.status !== 'scheduled' && job.status !== 'unscheduled') throw statusConflict(job.status);
     const techName = await technicianFirstName(tx, job.id, actor);
     if (!techName) throw conflict('Assign a technician before marking the job on the way');
     const now = new Date();
+    const settings = await getSettings(tx);
+    assertVisitDay(job, now, settings);
     const [updated] = await tx
       .update(jobs)
       .set({ status: 'en_route', enRouteAt: now })
@@ -1026,7 +1121,6 @@ export async function markEnRoute(
       .returning();
     if (!updated) throw notFound('Job');
     await addEvent(tx, job.id, 'en_route', actor, { ...input, at: now });
-    const settings = await getSettings(tx);
     await notifyJob(tx, 'tech_en_route', updated, settings, {
       dedupeKey: `tech_en_route:${job.id}:${now.getTime()}`,
       vars: { technicianName: techName },
@@ -1044,9 +1138,16 @@ export async function startJob(
 ): Promise<JobResult> {
   return db.transaction(async (tx) => {
     const job = await getJobForActor(tx, jobId, actor, { lock: true });
-    if (job.status !== 'scheduled' && job.status !== 'en_route') throw statusConflict(job.status);
+    if (job.status !== 'scheduled' && job.status !== 'en_route' && job.status !== 'unscheduled')
+      throw statusConflict(job.status);
     const settings = await getSettings(tx);
-    const afterHours = job.afterHoursOverridden ? job.afterHours : isAfterHours(now, settings);
+    assertVisitDay(job, now, settings);
+    if (job.status === 'unscheduled' && !(await technicianFirstName(tx, job.id, actor)))
+      throw conflict('Assign a technician before starting the job');
+    // The office's override wins; otherwise the booked window decides (an unscheduled job: the moment it starts).
+    const afterHours = job.afterHoursOverridden
+      ? job.afterHours
+      : isAfterHours(job.scheduledStart ?? now, settings);
     const [updated] = await tx
       .update(jobs)
       .set({ status: 'in_progress', startedAt: now, afterHours, pausedAt: null })
@@ -1159,6 +1260,8 @@ export async function completeJob(
     await notifyJob(tx, 'job_completed', updated, settings, {
       dedupeKey: `job_completed:${job.id}`,
       vars: { technicianName: techName ?? '', workSummary: input.workSummary },
+      // Never send the customer looking for an invoice that does not exist (member visits, no-charge work).
+      billing: invoice ? 'invoiced' : 'none',
     });
     return { ...(await withTechnicians(tx, updated)), invoiceId: invoice?.invoiceId ?? null };
   });
@@ -1251,7 +1354,7 @@ export async function getCalendar(
   return { jobs: list, technicians };
 }
 
-/** A staff member's jobs on a local day, in window order (canceled jobs left out). */
+/** A staff member's jobs on a local day, in window order. Canceled ones stay listed so the person sees the trace. */
 export async function getMyJobs(
   db: DbOrTx,
   actor: Actor,
@@ -1263,7 +1366,7 @@ export async function getMyJobs(
   const range = localDayRange(day, settings.timezone);
   const list = await querySummaries(
     db,
-    and(assignedTo(actor.id), windowOverlaps(range.start, range.end), ne(jobs.status, 'canceled')),
+    and(assignedTo(actor.id), windowOverlaps(range.start, range.end)),
     [asc(jobs.scheduledStart), asc(jobs.number)],
   );
   return { date: day, jobs: list };
@@ -1301,13 +1404,12 @@ export async function getJobDetail(db: Database, actor: Actor, jobId: string) {
         createdAt: estimates.createdAt,
       })
       .from(estimates)
-      .where(
-        and(
-          eq(estimates.jobId, job.id),
-          inArray(estimates.status, ['draft', 'sent', 'viewed', 'approved']),
-        ),
-      )
-      .orderBy(asc(estimates.createdAt)),
+      .where(eq(estimates.jobId, job.id))
+      // Open estimates first (the technician acts on them); declined, expired and void stay visible with their status.
+      .orderBy(
+        sql`case when ${estimates.status} in ('draft', 'sent', 'viewed', 'approved') then 0 else 1 end`,
+        asc(estimates.createdAt),
+      ),
     db.select().from(findings).where(eq(findings.jobId, job.id)).orderBy(asc(findings.createdAt)),
     db
       .select()

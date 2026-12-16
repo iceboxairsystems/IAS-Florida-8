@@ -37,7 +37,8 @@ export const NOTIFICATION_TEMPLATE_VARS: Record<NotificationKey, readonly string
   job_canceled: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window'],
   visit_reminder: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window', 'technicianName'],
   tech_en_route: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window', 'technicianName'],
-  job_completed: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window', 'technicianName', 'workSummary'],
+  // billingNote: "You'll find the details and your invoice in the app" when something was billed, else a sentence without "invoice".
+  job_completed: ['customerName', 'jobNumber', 'summary', 'address', 'date', 'time', 'window', 'technicianName', 'workSummary', 'billingNote'],
   estimate_sent: ['customerName', 'estimateNumber', 'title', 'amount', 'validUntil', 'link'],
   invoice_sent: ['customerName', 'invoiceNumber', 'amount', 'dueDate', 'link'],
   payment_receipt: ['customerName', 'amount', 'invoiceNumber', 'paymentMethod', 'paidDate', 'link'],

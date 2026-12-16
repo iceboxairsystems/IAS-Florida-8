@@ -367,10 +367,10 @@ Por favor asegúrate de que haya una persona mayor de 18 años en el lugar y de 
   job_completed: {
     sms: {
       en: {
-        body: `{{companyName}}: Your visit {{jobNumber}} is complete. Thank you for choosing us! You'll find the details and your invoice in the {{companyName}} app. ${STOP_EN}`,
+        body: `{{companyName}}: Your visit {{jobNumber}} is complete. Thank you for choosing us! {{billingNote}} ${STOP_EN}`,
       },
       es: {
-        body: `{{companyName}}: Terminamos tu visita {{jobNumber}}. ¡Gracias por elegirnos! Encontrarás los detalles y tu factura en la app de {{companyName}}. ${STOP_ES}`,
+        body: `{{companyName}}: Terminamos tu visita {{jobNumber}}. ¡Gracias por elegirnos! {{billingNote}} ${STOP_ES}`,
       },
     },
     email: {
@@ -383,7 +383,7 @@ Por favor asegúrate de que haya una persona mayor de 18 años en el lugar y de 
 Service: {{summary}}
 Work summary: {{workSummary}}
 
-You can see the findings, photos and your invoice in the {{companyName}} app.
+{{billingNote}}
 
 If anything isn't right, call us at {{companyPhone}} and we'll make it right.`,
       },
@@ -396,7 +396,7 @@ If anything isn't right, call us at {{companyPhone}} and we'll make it right.`,
 Servicio: {{summary}}
 Trabajo realizado: {{workSummary}}
 
-En la app de {{companyName}} puedes ver los hallazgos, las fotos y tu factura.
+{{billingNote}}
 
 Si algo no está bien, llámanos al {{companyPhone}} y lo resolvemos.`,
       },

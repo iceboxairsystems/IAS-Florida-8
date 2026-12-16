@@ -14,7 +14,7 @@ import { recordMaintenanceVisit } from '../memberships/service';
 import { notify } from '../notifications/service';
 import type * as MembershipsService from '../memberships/service';
 import type * as InvoicesService from '../invoices/service';
-import { freezeTime, seedJob, seedScheduledJob } from './test-utils';
+import { freezeTime, localDayInstant, seedJob, seedScheduledJob } from './test-utils';
 import type * as NotificationsService from '../notifications/service';
 
 vi.mock('../notifications/service', async (importOriginal) => ({
@@ -61,7 +61,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const WED_8AM = '2027-01-20T13:00:00.000Z';
+// "On my way" and "Start" only work on the day of the visit, so the workflow jobs are booked for today at 8 AM (Miami).
+const TODAY_8AM = localDayInstant(0, 8 * 60);
 
 function post(actor: TestActor | null, url: string, payload?: Record<string, unknown>) {
   return t.app.inject({
@@ -79,7 +80,7 @@ async function status(jobId: string) {
 
 describe('technician workflow', () => {
   it('goes en route, starts, pauses, resumes and completes, with messages and timeline', async () => {
-    const job = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id, tech2.id]);
+    const job = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id, tech2.id]);
 
     const enRoute = await post(tech2, `/jobs/${job.id}/en-route`, {
       latitude: 25.7617,
@@ -154,7 +155,7 @@ describe('technician workflow', () => {
   });
 
   it('returns the invoice id the invoices module created', async () => {
-    const job = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id], {
+    const job = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id], {
       status: 'in_progress',
       startedAt: new Date(),
     });
@@ -166,7 +167,7 @@ describe('technician workflow', () => {
   });
 
   it('completes atomically: nothing changes when invoicing fails', async () => {
-    const job = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id], {
+    const job = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id], {
       status: 'in_progress',
       startedAt: new Date(),
     });
@@ -195,11 +196,11 @@ describe('technician workflow', () => {
       startedAt: new Date(),
       membershipId: membership!.id,
     };
-    const maintenance = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id], {
+    const maintenance = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id], {
       ...inProgress,
       type: 'maintenance',
     });
-    const repair = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id], {
+    const repair = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id], {
       ...inProgress,
       type: 'service_call',
     });
@@ -212,7 +213,7 @@ describe('technician workflow', () => {
   });
 
   it('lets the office act on any job', async () => {
-    const job = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id]);
+    const job = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id]);
     expect((await post(dispatcher, `/jobs/${job.id}/en-route`)).statusCode).toBe(200);
     // The customer hears the assigned technician's name, not the dispatcher's.
     expect(notifyMock.mock.calls[0]![1].vars.technicianName).toBe('Carlos');
@@ -220,7 +221,7 @@ describe('technician workflow', () => {
   });
 
   it('hides jobs from technicians who are not assigned (404)', async () => {
-    const job = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id]);
+    const job = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id]);
     for (const action of ['en-route', 'start', 'pause', 'resume']) {
       expect((await post(tech2, `/jobs/${job.id}/${action}`)).statusCode).toBe(404);
     }
@@ -231,7 +232,7 @@ describe('technician workflow', () => {
   });
 
   it('requires a signed-in staff member and valid input', async () => {
-    const job = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id], {
+    const job = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id], {
       status: 'in_progress',
     });
     expect((await post(null, `/jobs/${job.id}/start`)).statusCode).toBe(401);
@@ -251,14 +252,21 @@ describe('technician workflow', () => {
 describe('state machine', () => {
   it('refuses transitions out of order', async () => {
     const unscheduled = await seedJob(t.db, customer, {}, [tech.id]);
-    for (const action of ['en-route', 'start', 'pause', 'resume']) {
+    for (const action of ['pause', 'resume']) {
       expect((await post(tech, `/jobs/${unscheduled.id}/${action}`)).statusCode).toBe(409);
     }
     const res = await post(tech, `/jobs/${unscheduled.id}/complete`, { workSummary: 'x' });
     expect(res.statusCode).toBe(409);
     expect(res.json().error.message).toBe('This job is not scheduled yet');
+    // An unscheduled job assigned to the technician can go on the way and start (a same-day walk-in).
+    expect((await post(tech, `/jobs/${unscheduled.id}/en-route`)).statusCode).toBe(200);
+    expect((await post(tech, `/jobs/${unscheduled.id}/start`)).statusCode).toBe(200);
+    // Booked for another day: not before the day of the visit.
+    const tomorrow = await seedScheduledJob(t.db, customer, localDayInstant(1, 9 * 60), [tech.id]);
+    expect((await post(tech, `/jobs/${tomorrow.id}/en-route`)).statusCode).toBe(409);
+    expect((await post(tech, `/jobs/${tomorrow.id}/start`)).statusCode).toBe(409);
 
-    const scheduled = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id]);
+    const scheduled = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id]);
     const early = await post(tech, `/jobs/${scheduled.id}/complete`, { workSummary: 'x' });
     expect(early.statusCode).toBe(409);
     expect(early.json().error.message).toBe('Start the job before completing it');
@@ -272,7 +280,7 @@ describe('state machine', () => {
 
   it('treats completed and canceled as final', async () => {
     for (const final of ['completed', 'canceled'] as const) {
-      const job = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id], { status: final });
+      const job = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id], { status: final });
       for (const action of ['en-route', 'start', 'pause', 'resume']) {
         expect((await post(tech, `/jobs/${job.id}/${action}`)).statusCode).toBe(409);
       }
@@ -285,7 +293,7 @@ describe('state machine', () => {
   });
 
   it('completes a paused job and clears the pause', async () => {
-    const job = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id], {
+    const job = await seedScheduledJob(t.db, customer, TODAY_8AM, [tech.id], {
       status: 'in_progress',
       startedAt: new Date(),
       pausedAt: new Date(),
@@ -298,7 +306,7 @@ describe('state machine', () => {
   });
 
   it('needs a technician on the job before going en route', async () => {
-    const job = await seedScheduledJob(t.db, customer, WED_8AM, []);
+    const job = await seedScheduledJob(t.db, customer, TODAY_8AM, []);
     const res = await post(dispatcher, `/jobs/${job.id}/en-route`);
     expect(res.statusCode).toBe(409);
     expect(notifyMock).not.toHaveBeenCalled();
@@ -343,11 +351,13 @@ describe('after-hours on start', () => {
 describe('GET /my/jobs', () => {
   it('lists the technician’s jobs for a local day in window order', async () => {
     // Local day 2027-01-20 runs 05:00Z to 05:00Z next day (EST).
+    const JAN_20_8AM = '2027-01-20T13:00:00.000Z';
     const late = await seedScheduledJob(t.db, customer, '2027-01-21T01:00:00.000Z', [tech.id]); // 8 PM local
-    const early = await seedScheduledJob(t.db, customer, WED_8AM, [tech.id, tech2.id]);
+    const early = await seedScheduledJob(t.db, customer, JAN_20_8AM, [tech.id, tech2.id]);
     await seedScheduledJob(t.db, customer, '2027-01-21T06:00:00.000Z', [tech.id]); // next local day
-    await seedScheduledJob(t.db, customer, WED_8AM, [tech2.id]); // someone else's
-    await seedScheduledJob(t.db, customer, WED_8AM, [tech.id], { status: 'canceled' });
+    await seedScheduledJob(t.db, customer, JAN_20_8AM, [tech2.id]); // someone else's
+    // Canceled jobs of the day stay listed (last among the same window), so the technician sees the trace.
+    const canceled = await seedScheduledJob(t.db, customer, JAN_20_8AM, [tech.id], { status: 'canceled' });
 
     const res = await t.app.inject({
       method: 'GET',
@@ -357,7 +367,11 @@ describe('GET /my/jobs', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json<MyJobsDto>();
     expect(body.date).toBe('2027-01-20');
-    expect(body.jobs.map((j) => j.id)).toEqual([early.id, late.id]);
+    expect(body.jobs.map((j) => [j.id, j.status])).toEqual([
+      [early.id, 'scheduled'],
+      [canceled.id, 'canceled'],
+      [late.id, 'scheduled'],
+    ]);
     expect(body.jobs[0]!.technicians.map((x) => x.id)).toEqual([tech.id, tech2.id]);
   });
 

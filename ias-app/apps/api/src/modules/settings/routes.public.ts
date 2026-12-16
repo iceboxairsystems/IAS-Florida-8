@@ -6,6 +6,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { PublicBusinessInfoDto } from '@ias/shared';
 import { getSettings } from '../../lib/settings';
+import { COMPANY } from '../notifications/company';
 
 export const settingsPublicRoutes: FastifyPluginAsync = async (app) => {
   const { db } = app.deps;
@@ -22,12 +23,17 @@ export const settingsPublicRoutes: FastifyPluginAsync = async (app) => {
       memberRepairDiscountBps: s.memberRepairDiscountBps,
       memberAfterHoursWaiverAfterDays: s.memberAfterHoursWaiverAfterDays,
       deepFreezeMonthlyCents: s.deepFreezeMonthlyCents,
+      deepFreezeExtraSystemMonthlyCents: s.deepFreezeExtraSystemMonthlyCents,
       deepFreezeVisitsPerYear: s.deepFreezeVisitsPerYear,
       estimateValidityDays: s.estimateValidityDays,
       officeHours: s.officeHours,
       regularHours: s.regularHours,
+      holidays: s.holidays,
       emergencyDispatchFrom: s.emergencyDispatchFrom,
       emergencyDispatchUntil: s.emergencyDispatchUntil,
+      phone: COMPANY.phoneE164,
+      phoneDisplay: COMPANY.phone,
+      email: COMPANY.replyToEmail,
     };
   });
 };

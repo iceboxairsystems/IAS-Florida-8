@@ -4,8 +4,9 @@
  * Settings show up here. Until it loads, the shared defaults are used.
  */
 import { useQuery } from '@tanstack/react-query';
-import { DEFAULT_SETTINGS, type PublicBusinessInfoDto } from '@ias/shared';
+import { DEFAULT_SETTINGS, formatUsPhone, type PublicBusinessInfoDto } from '@ias/shared';
 import { api } from '../lib/api';
+import { COMPANY } from '../lib/config';
 
 export const BUSINESS_DEFAULTS: PublicBusinessInfoDto = {
   timezone: DEFAULT_SETTINGS.timezone,
@@ -16,12 +17,17 @@ export const BUSINESS_DEFAULTS: PublicBusinessInfoDto = {
   memberRepairDiscountBps: DEFAULT_SETTINGS.memberRepairDiscountBps,
   memberAfterHoursWaiverAfterDays: DEFAULT_SETTINGS.memberAfterHoursWaiverAfterDays,
   deepFreezeMonthlyCents: DEFAULT_SETTINGS.deepFreezeMonthlyCents,
+  deepFreezeExtraSystemMonthlyCents: DEFAULT_SETTINGS.deepFreezeExtraSystemMonthlyCents,
   deepFreezeVisitsPerYear: DEFAULT_SETTINGS.deepFreezeVisitsPerYear,
   estimateValidityDays: DEFAULT_SETTINGS.estimateValidityDays,
   officeHours: DEFAULT_SETTINGS.officeHours,
   regularHours: DEFAULT_SETTINGS.regularHours,
+  holidays: DEFAULT_SETTINGS.holidays,
   emergencyDispatchFrom: DEFAULT_SETTINGS.emergencyDispatchFrom,
   emergencyDispatchUntil: DEFAULT_SETTINGS.emergencyDispatchUntil,
+  phone: COMPANY.phone,
+  phoneDisplay: formatUsPhone(COMPANY.phone),
+  email: COMPANY.email,
 };
 
 export function useBusiness(): PublicBusinessInfoDto {

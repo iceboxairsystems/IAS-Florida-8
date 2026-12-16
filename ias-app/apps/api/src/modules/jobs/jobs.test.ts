@@ -572,12 +572,14 @@ describe('GET /jobs/:id', () => {
       property: { id: customer.propertyId, accessNotes: 'Gate code 1234' },
       equipment: [expect.objectContaining({ id: unit.id, tonnage: 3, refrigerant: 'R-410A' })],
       membership: { plan: 'deep_freeze', status: 'active' },
+      // Every estimate of the job, open ones first; closed ones keep their status visible.
       estimates: [
         expect.objectContaining({
           title: 'Replace capacitor',
           status: 'sent',
           displayNumber: expect.stringMatching(/^E-/),
         }),
+        expect.objectContaining({ title: 'Old', status: 'void' }),
       ],
       findings: [],
       photos: [],

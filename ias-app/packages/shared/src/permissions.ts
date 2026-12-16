@@ -28,6 +28,8 @@ export const PERMISSIONS = [
   'payments.record_offline',
   'payments.refund',
   'memberships.manage',
+  /** Change an agreement's price or billing interval, or end a customer's membership (owner). */
+  'memberships.terms',
   'pricebook.read',
   'pricebook.write',
   'team.manage',
@@ -42,6 +44,8 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 const OWNER: readonly Permission[] = PERMISSIONS;
 
+// Dispatchers create memberships and schedule maintenance but never re-price an agreement or end a
+// membership ('memberships.terms', owner only).
 const DISPATCHER: readonly Permission[] = [
   'dashboard.office',
   'customers.read',

@@ -520,7 +520,8 @@ describe('cancellation', () => {
     expect(cancel.statusCode).toBe(409);
   });
 
-  it('lets the office cancel at once', async () => {
+  it('lets the owner cancel at once (dispatchers and technicians cannot end a membership)', async () => {
+    const owner = await t.staff('owner');
     const dispatcher = await t.staff('dispatcher');
     const tech = await t.staff('technician');
     const { membership: m } = await activeMember();
@@ -529,11 +530,14 @@ describe('cancellation', () => {
       (await t.app.inject({ method: 'POST', url, headers: tech.headers, payload: {} })).statusCode,
     ).toBe(403);
     expect(
+      (await t.app.inject({ method: 'POST', url, headers: dispatcher.headers, payload: {} })).statusCode,
+    ).toBe(403);
+    expect(
       (
         await t.app.inject({
           method: 'POST',
           url,
-          headers: dispatcher.headers,
+          headers: owner.headers,
           payload: { mode: 'later' },
         })
       ).statusCode,
@@ -541,7 +545,7 @@ describe('cancellation', () => {
     const res = await t.app.inject({
       method: 'POST',
       url,
-      headers: dispatcher.headers,
+      headers: owner.headers,
       payload: { mode: 'immediate', reason: 'Sold the house' },
     });
     expect(res.statusCode).toBe(200);
@@ -550,7 +554,7 @@ describe('cancellation', () => {
     const again = await t.app.inject({
       method: 'POST',
       url,
-      headers: dispatcher.headers,
+      headers: owner.headers,
       payload: {},
     });
     expect(again.statusCode).toBe(409);

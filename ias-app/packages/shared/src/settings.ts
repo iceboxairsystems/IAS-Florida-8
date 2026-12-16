@@ -62,6 +62,8 @@ export interface BusinessSettings {
   /** Days of unpaid membership before member benefits pause. */
   membershipGraceDays: number;
   deepFreezeMonthlyCents: number;
+  /** Deep Freeze: monthly price of each additional system beyond the first ($25 on the website). */
+  deepFreezeExtraSystemMonthlyCents: number;
   deepFreezeVisitsPerYear: number;
   glacierVisitsPerYear: number;
   /** Default arrival window offered when booking, in minutes. */
@@ -105,6 +107,7 @@ export const DEFAULT_SETTINGS: BusinessSettings = {
   estimateValidityDays: 30,
   membershipGraceDays: 2,
   deepFreezeMonthlyCents: 4900,
+  deepFreezeExtraSystemMonthlyCents: 2500,
   deepFreezeVisitsPerYear: 2,
   glacierVisitsPerYear: 4,
   defaultArrivalWindowMinutes: 120,

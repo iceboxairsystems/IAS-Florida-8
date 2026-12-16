@@ -24,7 +24,9 @@ import {
   type ServiceRequestKind,
   type ServiceRequestStatus,
 } from '../enums';
+import type { PortalWho } from './auth';
 import type { Model3dCondition } from '../model3d';
+import { PREFERRED_TIME_SLOTS, PREFERRED_TIMES_NOTE_MAX, type PreferredTimeSlot } from '../requests';
 import { idSchema, languageSchema } from './common';
 import { buildingShapeSchema, floorsSchema, optionalText, requiredText, stateSchema, zipSchema } from './customers';
 
@@ -41,6 +43,18 @@ export const portalMeUpdateSchema = z
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to update');
 export type PortalMeUpdateInput = z.input<typeof portalMeUpdateSchema>;
+
+/**
+ * PATCH /portal/me for an account still waiting for approval: only `language`
+ * may change (anything else answers 403 until the office approves). The
+ * answer is this, not a PortalMeDto, because there is no customer yet.
+ */
+export interface PendingProfileDto {
+  pending: true;
+  who: PortalWho;
+  next: 'awaiting_approval';
+}
+export type PortalMeUpdateResponse = PortalMeDto | PendingProfileDto;
 
 export const portalPropertyCreateSchema = z.object({
   /** "Home", "Rental", "Office"... */
@@ -65,7 +79,11 @@ export const portalServiceRequestCreateSchema = z.object({
   propertyId: idSchema,
   equipmentId: idSchema.nullable().optional(),
   description: requiredText(2000),
-  /** Free text: "Weekday mornings", "Dec 3 after 2pm". */
+  /** Stable choices ("asap", "weekdayMorning"...), translated when shown; see `PREFERRED_TIME_SLOT_LABELS`. */
+  preferredTimeSlots: z.array(z.enum(PREFERRED_TIME_SLOTS)).max(PREFERRED_TIME_SLOTS.length).optional(),
+  /** The person's own words about timing ("Dec 3 after 2pm"). */
+  preferredTimesNote: optionalText(PREFERRED_TIMES_NOTE_MAX),
+  /** Older client apps: one free text. Stored as the note; prefer the two fields above. */
   preferredTimes: optionalText(500),
 });
 export type PortalServiceRequestCreateInput = z.input<typeof portalServiceRequestCreateSchema>;
@@ -231,7 +249,10 @@ export interface PortalServiceRequestDto {
   kind: ServiceRequestKind;
   status: ServiceRequestStatus;
   description: string;
+  /** As stored; show `preferredTimeSlots` (translated) and `preferredTimesNote` instead. */
   preferredTimes: string | null;
+  preferredTimeSlots: PreferredTimeSlot[];
+  preferredTimesNote: string | null;
   property: PortalAddressDto | null;
   equipment: { id: string; type: EquipmentType; name: string | null } | null;
   /** The visit the office scheduled from this request. */

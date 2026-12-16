@@ -175,6 +175,7 @@ describe('scheduler', () => {
       'visit-reminders': { every: 3_600_000 },
       'expire-estimates': { every: 3_600_000 },
       'maintenance-reminders': { dailyAt: '09:10' },
+      'end-memberships': { every: 3_600_000 },
       backup: { dailyAt: '03:00' },
       cleanup: { dailyAt: '04:30' },
     });

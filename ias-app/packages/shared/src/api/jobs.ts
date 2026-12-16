@@ -183,6 +183,15 @@ export const cancelJobSchema = z.object({
 });
 export type CancelJobInput = z.infer<typeof cancelJobSchema>;
 
+/**
+ * POST /team/jobs/:id/reopen (jobs.schedule): a canceled job comes back as
+ * `scheduled` when its window is still ahead, otherwise as `unscheduled` with
+ * the window cleared. No body; answers the JobDto. Refused (409) unless the
+ * job is canceled, or while a non-void invoice exists for it. The customer
+ * gets the "visit scheduled" message again when the window is kept.
+ */
+export const JOB_REOPEN_PATH = (id: string): string => `/team/jobs/${id}/reopen`;
+
 export const addAssignmentSchema = z.object({
   staffUserId: idSchema,
   isLead: z.boolean().optional(),
@@ -615,7 +624,10 @@ export interface JobDetailDto extends JobDto {
   equipment: JobEquipmentDto[];
   /** Deep Freeze / Glacier badge, or null. */
   membership: JobMembershipBadgeDto | null;
-  /** Draft, sent, viewed or approved estimates for this job. */
+  /**
+   * Every estimate of this job, open ones first (draft, sent, viewed, approved), then declined,
+   * expired and void ones with their status. A `draft` here means work that is not billable yet.
+   */
   estimates: JobEstimateSummaryDto[];
   findings: FindingDto[];
   photos: AttachmentDto[];

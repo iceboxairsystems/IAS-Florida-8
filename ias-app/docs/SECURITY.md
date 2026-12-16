@@ -252,3 +252,43 @@ In addition to section 8 and the checklist of section 10:
 5. **Provisioning and migrations**: `npm run db:provision` after creating the project (idempotent; re-run after an incident), then `node dist/db/migrate.js` as the pre-deploy step; `--refresh-pricebook` only on purpose and from a machine holding the Housecall exports.
 6. **Owners**: invite links through `--invites-file`, sent privately; owners finish password + authenticator + recovery codes immediately; then `SELECT email FROM staff_users` shows only real people.
 7. **Dependencies**: upgrade `sharp`, then `nodemailer`, then the development-only `tar`/`tinypool` (see residual risks), each alone and followed by the full test suite.
+
+## 12. Review findings (wave 3: sign-up identity, logs, idempotency, field and office rules; December 2026)
+
+Eight QA agents tested the running stack and the code (findings under `.local/wave3/findings/`); the API-side fixes below live in `apps/api/test/wave3-security.test.ts` and `apps/api/test/wave3-office.test.ts` (one block per finding), plus updated module tests.
+
+### Customer sign-up: only a verified contact counts
+
+- **A sign-up stores exactly one sign-in contact**: the phone when given, otherwise the email (the contact the code goes to). A second contact typed at sign-up is kept for the office as text in `signupDetails` ("Also gave (not verified) email: …") and is never used to match existing customers, to send messages, or to sign in. The office registration list says which contact was verified (`RegistrationDto.verifiedChannel`, `verifiedAt`) and each suggested match carries `verified` (true only when the match is on the confirmed contact). Older pending accounts that hold two contacts answer codes only through their phone (the contact verified at sign-up).
+- **Existing contact**: a sign-up with a phone/email that already has an account changes nothing and sends only the standard sign-in code to that account; the sign-up's name and text never reach anyone. The confirmation `registration_received` goes to the verified contact only, on the first successful code.
+- **A new phone with someone else's email** now creates the account on the phone and sends the code there (before, nothing was created and nothing was sent while the app said "code sent").
+- **Rejected and disabled accounts** still get a code when they ask (same 202 as everyone), and verifying it answers `{ who, next: 'account_closed' }` without a session, so the app can show "we couldn't open your account, call the office". Deleted accounts get nothing. The notification "your sign-up was not approved" needs a new `notification_key` enum value (`registration_rejected`): requested in `.local/wave3/fixes/schema-requests.md`, with the template text.
+- A pending account may change its language (`PATCH /portal/me { language }`); everything else waits for approval.
+
+### Staff sign-in
+
+- The attempt that locks a staff account (5th wrong password) already answers `429 rate_limited` with the minutes left, instead of "Email or password is incorrect"; unknown emails behave exactly the same, attempt by attempt. Two-step verification already did this.
+- `MFA_ENFORCED=false` and `DEMO_SIGN_IN_WITHOUT_CODE=true` are accepted only with `NODE_ENV=development` or `test`; production refuses to start with them (checked in `config.ts`, tested).
+
+### Logs, idempotency, configuration
+
+- **Tokens in URLs never reach the log**: a pino `req` serializer (`lib/log-redaction.ts`) replaces the path segment after `/files/`, `/qr/` and `/push-devices/`, any token-like segment of 24+ characters that is not a UUID, and the values of query parameters named `token`, `code`, `key`, `secret`, `signature`, `password`, `otp`. Record ids stay readable.
+- **`Idempotency-Key` is honoured** on `POST /team/invoices/:id/payments/offline`, `POST /team/payments/:id/refund` and `POST /team/estimates/:id/send` (`plugins/idempotency.ts`): a repeat with the same key (same session, same route, same URL and body) gets the first answer back with `Idempotency-Replayed: true`; the same key with a different request answers 409; a key whose first request is still running answers 409. Answers below 500 are remembered for 24 hours, 5000 entries per API instance (oldest dropped). **Per instance until an `idempotency_keys` table exists** (requested in `schema-requests.md`); fine for the single instance we run.
+- **`HOST` defaults to `127.0.0.1` outside production**; the Docker image sets `HOST=0.0.0.0` and production defaults to it.
+- `GET /team/settings` is office-only (`jobs.schedule`); technicians read `GET /team/settings/field` (hours, fees, time zone: `FIELD_SETTINGS_KEYS`), never membership prices, commercial fees or dispatch rules.
+- Deleting a customer detaches its saved cards and deletes its Stripe customer (`modules/payments/stripe-customer.ts`); Stripe errors are logged, never fail the request.
+- CSV exports format phones for people (`(305) 555-0110`) and the formula guard no longer touches values that are only a sign followed by digits and phone punctuation; `=`, `@`, and `+`/`-` followed by anything else are still neutralized.
+
+### Money and workflow rules (audited or refused)
+
+- Estimate lines: a price-book price override (`estimate.line_price_overridden`), a price change (`estimate.line_price_changed`), a discount line (`estimate.discount_added`, `estimate.discount_changed`) are audited with who, estimate, line, item code, list price and old/new values. An estimate holding a "quote on site" item ($0 in the price book) still at $0 cannot be sent or signed (`409 unpriced_lines`); the "(quote on site)" hint is stripped from line descriptions. A signature after the visit was completed builds and issues the invoice at once (`invoice.created_after_signature`); once a completed visit has a non-void invoice, further signatures are refused with a clear message.
+- Invoices: issuing a draft with no lines is refused (`409 nothing_to_bill`); no "view and pay" message goes out for a $0 balance; "days overdue" is computed by the API in business-time-zone calendar days (`daysOverdue`, same rule for the badge and the aging report); "collected" is net of refunds (a fully refunded payment is not counted); `pdf-url` is absolute when `PUBLIC_API_URL` is set.
+- Memberships: only owners change an agreement's price or billing interval or end a membership (`memberships.terms`); "cancel at the end of the period" works for Glacier (billed by invoice): the end is the next billing boundary from the start date and the worker task `end-memberships` ends it that day.
+- Jobs: `POST /team/jobs/:id/reopen` (office) brings a canceled job back (scheduled when the window is still ahead, else unscheduled; refused while a non-void invoice exists; audited, timeline note, customer re-notified when the window is kept). "On my way" and "Start" work only on the day of the booked visit (an unscheduled job assigned to the technician can start any day). The after-hours fee follows the booked window (office override kept). The completion message mentions an invoice only when one exists (`billingNote`). Canceled jobs of the day stay in "My day"; the job detail lists every estimate with its status. A check payment needs its number. Preferred visit times are stored as stable keys plus a note (`PREFERRED_TIME_SLOTS`).
+
+### Residual risks (not fixed)
+
+- Idempotency and rate-limit counters are per API instance (memory). Move both to a shared store before running more than one instance.
+- `registration_rejected` messages wait for the enum value (schema request). Until then rejected customers learn the outcome only when they next ask for a code.
+- The `job_event_type` enum has no `reopened` value: a reopened job gets a `note` event ("Job reopened …"); requested as well.
+- Push tokens still move to whoever registers them (section 10) and rate limits stay per instance.
