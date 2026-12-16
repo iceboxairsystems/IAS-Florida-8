@@ -1,8 +1,9 @@
-import { boolean, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, check, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { id, timestamps, ts } from './columns';
 import { estimateStatusEnum, lineKindEnum } from './enums';
 import { customers, portalUsers, properties } from './customers';
-import { jobs } from './jobs';
+import { attachments, jobs } from './jobs';
 import { priceBookItems } from './pricebook';
 import { staffUsers } from './staff';
 
@@ -42,7 +43,8 @@ export const estimates = pgTable(
     signedByPortalUserId: uuid().references(() => portalUsers.id, { onDelete: 'set null' }),
     /** "technician_device" or "client_app". */
     signedVia: text(),
-    signatureAttachmentId: uuid(),
+    /** The signature image; a sealed signature can never lose it (restrict). */
+    signatureAttachmentId: uuid().references(() => attachments.id, { onDelete: 'restrict' }),
     signerIp: text(),
     signerUserAgent: text(),
     /** Sealed copy of the estimate as signed (options, lines, totals, terms). */
@@ -58,6 +60,7 @@ export const estimates = pgTable(
     index('estimates_customer_idx').on(t.customerId),
     index('estimates_status_idx').on(t.status),
     index('estimates_job_idx').on(t.jobId),
+    index('estimates_signature_attachment_idx').on(t.signatureAttachmentId),
   ],
 );
 
@@ -96,5 +99,5 @@ export const estimateLines = pgTable(
     sortOrder: integer().notNull().default(0),
     ...timestamps(),
   },
-  (t) => [index('estimate_lines_option_idx').on(t.optionId)],
+  (t) => [index('estimate_lines_option_idx').on(t.optionId), check('estimate_lines_quantity_check', sql`${t.quantity} > 0`)],
 );

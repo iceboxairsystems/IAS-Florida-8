@@ -47,7 +47,9 @@ export async function applyGuards(pool: Pool): Promise<void> {
 }
 
 export async function runMigrations(url: string): Promise<void> {
-  const handle = createDb(url, { max: 1 });
+  // No statement timeout: a CREATE INDEX or a backfill on a grown table must not be cut off at the
+  // API's 30 s limit halfway through a deploy (each migration still runs in its own transaction).
+  const handle = createDb(url, { max: 1, statementTimeoutMs: 0 });
   try {
     await migrate(handle.db, { migrationsFolder: migrationsFolder() });
     await applyGuards(handle.pool);

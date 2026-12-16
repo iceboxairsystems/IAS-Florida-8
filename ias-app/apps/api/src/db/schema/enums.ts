@@ -29,6 +29,10 @@ import {
   SERVICE_REQUEST_KINDS,
   SERVICE_REQUEST_STATUSES,
   STAFF_ROLES,
+  PAYMENT_CHANNELS,
+  GLACIER_BILLING_INTERVALS,
+  CLIENT_PLATFORMS,
+  PUSH_PLATFORMS,
 } from '@ias/shared';
 
 export const languageEnum = pgEnum('language', LANGUAGES);
@@ -59,6 +63,14 @@ export const notificationStatusEnum = pgEnum('notification_status', NOTIFICATION
 export const notificationKeyEnum = pgEnum('notification_key', NOTIFICATION_KEYS);
 export const attachmentOwnerTypeEnum = pgEnum('attachment_owner_type', ATTACHMENT_OWNER_TYPES);
 export const priceBookCategoryEnum = pgEnum('price_book_category', PRICE_BOOK_CATEGORIES);
+export const paymentChannelEnum = pgEnum('payment_channel', PAYMENT_CHANNELS);
+export const billingIntervalEnum = pgEnum('billing_interval', GLACIER_BILLING_INTERVALS);
+/** Where a session was opened from (X-Client-Platform): web, ios or android. */
+export const clientPlatformEnum = pgEnum('client_platform', CLIENT_PLATFORMS);
+export const pushPlatformEnum = pgEnum('push_platform', PUSH_PLATFORMS);
+/** Single-use staff links (modules/auth/common.ts `ActionPurpose`). */
+export const ACTION_TOKEN_PURPOSES = ['staff_invite', 'staff_password_reset'] as const;
+export const actionTokenPurposeEnum = pgEnum('action_token_purpose', ACTION_TOKEN_PURPOSES);
 export const actorTypeEnum = pgEnum('actor_type', ['staff', 'customer', 'system', 'stripe']);
 export const sessionSubjectEnum = pgEnum('session_subject', ['staff', 'portal']);
 export const otpPurposeEnum = pgEnum('otp_purpose', ['portal_login', 'portal_signup', 'staff_password_reset']);

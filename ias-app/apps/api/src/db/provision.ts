@@ -143,7 +143,8 @@ function describeUrl(url: string): string {
 }
 
 export function createPgTransport(url: string): SqlTransport {
-  const handle = createDb(url, { max: 2 });
+  // Migrations may build indexes on grown tables: no statement timeout (the API's own is 30 s).
+  const handle = createDb(url, { max: 2, statementTimeoutMs: 0 });
   return {
     label: `postgres ${describeUrl(url)}`,
     db: handle.db,

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { boolean, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { id, timestamps, ts } from './columns';
 import { languageEnum, staffRoleEnum } from './enums';
@@ -36,5 +37,9 @@ export const staffUsers = pgTable(
     invitedAt: ts(),
     ...timestamps(),
   },
-  (t) => [uniqueIndex('staff_users_email_key').on(t.email)],
+  (t) => [
+    uniqueIndex('staff_users_email_key').on(t.email),
+    // The API stores e-mails lower-cased; this keeps two spellings of one address out even if a writer forgets.
+    uniqueIndex('staff_users_email_lower_key').on(sql`lower(${t.email})`),
+  ],
 );

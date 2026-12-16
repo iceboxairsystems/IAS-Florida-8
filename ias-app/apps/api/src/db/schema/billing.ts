@@ -1,11 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { boolean, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { id, timestamps, ts } from './columns';
 import {
+  billingIntervalEnum,
   invoiceStatusEnum,
   lineKindEnum,
   membershipPlanEnum,
   membershipStatusEnum,
+  paymentChannelEnum,
   paymentMethodEnum,
   paymentStatusEnum,
 } from './enums';
@@ -28,7 +30,8 @@ export const invoices = pgTable(
     jobId: uuid().references(() => jobs.id, { onDelete: 'set null' }),
     estimateId: uuid().references(() => estimates.id, { onDelete: 'set null' }),
     estimateOptionId: uuid().references(() => estimateOptions.id, { onDelete: 'set null' }),
-    membershipId: uuid(),
+    /** Membership charge (Glacier agreement invoices); memberships is declared below (lazy reference). */
+    membershipId: uuid().references((): AnyPgColumn => memberships.id, { onDelete: 'set null' }),
     status: invoiceStatusEnum().notNull().default('draft'),
     issuedAt: ts(),
     dueAt: ts(),
@@ -61,10 +64,14 @@ export const invoices = pgTable(
     index('invoices_customer_idx').on(t.customerId),
     index('invoices_status_idx').on(t.status),
     index('invoices_job_idx').on(t.jobId),
+    index('invoices_property_idx').on(t.propertyId),
+    index('invoices_membership_idx').on(t.membershipId),
     // One live invoice per job (a voided one can be replaced). The invoices module also locks the job row.
     uniqueIndex('invoices_job_live_key')
       .on(t.jobId)
       .where(sql`${t.jobId} is not null and ${t.status} <> 'void'`),
+    // Basis points: 0% to 100%.
+    check('invoices_tax_rate_check', sql`${t.taxRateBps} between 0 and 10000`),
   ],
 );
 
@@ -91,7 +98,7 @@ export const invoiceLines = pgTable(
     sortOrder: integer().notNull().default(0),
     createdAt: ts().notNull().defaultNow(),
   },
-  (t) => [index('invoice_lines_invoice_idx').on(t.invoiceId)],
+  (t) => [index('invoice_lines_invoice_idx').on(t.invoiceId), check('invoice_lines_quantity_check', sql`${t.quantity} > 0`)],
 );
 
 /** Card or bank account saved in Stripe for a customer. We store only Stripe's ids and display info. */
@@ -122,6 +129,7 @@ export const savedPaymentMethods = pgTable(
   (t) => [
     uniqueIndex('saved_payment_methods_stripe_key').on(t.stripePaymentMethodId),
     index('saved_payment_methods_customer_idx').on(t.customerId),
+    check('saved_payment_methods_exp_month_check', sql`${t.expMonth} is null or ${t.expMonth} between 1 and 12`),
   ],
 );
 
@@ -133,10 +141,11 @@ export const payments = pgTable(
     customerId: uuid()
       .notNull()
       .references(() => customers.id, { onDelete: 'restrict' }),
-    membershipId: uuid(),
+    /** Deep Freeze subscription charge; money keeps its membership (restrict). */
+    membershipId: uuid().references((): AnyPgColumn => memberships.id, { onDelete: 'restrict' }),
     method: paymentMethodEnum().notNull(),
     /** Where the payment came from: portal | team | autopay | offline | membership (PAYMENT_CHANNELS in @ias/shared). */
-    channel: text().notNull().default('offline'),
+    channel: paymentChannelEnum().notNull().default('offline'),
     /** Card brand ("visa") or bank name, and last 4 digits, for receipts. Never the full number. */
     methodBrand: text(),
     methodLast4: text(),
@@ -159,6 +168,9 @@ export const payments = pgTable(
     uniqueIndex('payments_stripe_invoice_key').on(t.stripeInvoiceId),
     index('payments_invoice_idx').on(t.invoiceId),
     index('payments_customer_idx').on(t.customerId),
+    // Webhook fallback when an event names only the charge; membership payment history.
+    index('payments_stripe_charge_idx').on(t.stripeChargeId),
+    index('payments_membership_idx').on(t.membershipId),
   ],
 );
 
@@ -176,7 +188,7 @@ export const memberships = pgTable(
     /** Monthly price for Deep Freeze; agreement price for Glacier. */
     priceCents: integer().notNull(),
     /** "month" for Deep Freeze; Glacier may be "month", "quarter" or "year". */
-    billingInterval: text().notNull().default('month'),
+    billingInterval: billingIntervalEnum().notNull().default('month'),
     visitsPerYear: integer().notNull(),
     stripeSubscriptionId: text(),
     startedAt: ts(),
@@ -208,6 +220,7 @@ export const memberships = pgTable(
     uniqueIndex('memberships_stripe_sub_key').on(t.stripeSubscriptionId),
     index('memberships_customer_idx').on(t.customerId),
     index('memberships_status_idx').on(t.status),
+    check('memberships_amounts_check', sql`${t.priceCents} >= 0 and ${t.visitsPerYear} > 0`),
   ],
 );
 
