@@ -8,6 +8,7 @@ import { useSession } from '../lib/auth';
 import { COMPANY, telHref } from '../lib/config';
 import { useAppT } from '../i18n';
 import { PushSetup } from '../push/PushSetup';
+import { OfflineBanner } from './OfflineBanner';
 import { PageTransition } from './motion/PageTransition';
 import { PullToRefresh } from './PullToRefresh';
 
@@ -144,6 +145,7 @@ export function ClientLayoutRoute() {
   const queryClient = useQueryClient();
   return (
     <ClientShell>
+      <OfflineBanner />
       <PushSetup />
       <PullToRefresh onRefresh={() => queryClient.invalidateQueries({ queryKey: ['portal'] })} />
       <PageTransition />

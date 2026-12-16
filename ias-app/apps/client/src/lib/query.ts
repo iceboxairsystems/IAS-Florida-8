@@ -9,6 +9,9 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: true,
       retry: (count, error) => count < 2 && isRetryable(error),
     },
-    mutations: { retry: false },
+    // offlineFirst: a submit while the device is offline still tries once and fails with ApiError(0),
+    // so the form shows "No connection" right away. TanStack's default ('online') pauses the mutation
+    // silently until the connection is back, which looked like a hang in the demo rehearsal.
+    mutations: { retry: false, networkMode: 'offlineFirst' },
   },
 });

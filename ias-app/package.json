@@ -22,6 +22,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
     "test": "npm run test --workspaces --if-present",
     "e2e": "playwright test -c e2e/playwright.config.ts",
+    "demo:check": "node scripts/demo-rehearsal.cjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
