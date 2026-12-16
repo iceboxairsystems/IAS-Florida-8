@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CircleDollarSign, Download, FileCheck2, FileSpreadsheet, Hourglass, Receipt, Snowflake, Wrench } from 'lucide-react';
+import { CalendarX2, CircleDollarSign, Download, FileCheck2, FileSpreadsheet, Hourglass, Receipt, Snowflake, Wrench } from 'lucide-react';
 import {
   Button,
   Card,
   CardHeader,
   DateInput,
+  EmptyState,
   ErrorState,
   PageHeader,
   SegmentedControl,
@@ -40,12 +41,14 @@ export function ReportsPage() {
   const preset = (['month', 'last_month', '30d', 'year', 'custom'] as const).find((x) => x === params.get('range')) ?? 'month';
   const range = preset === 'custom' ? { from: params.get('from') ?? presetRange('month', today).from, to: params.get('to') ?? today } : presetRange(preset, today);
   const [exporting, setExporting] = useState<string | null>(null);
+  // From after To: nothing is fetched (the API would answer 400); the page says so instead of loading forever.
+  const invalidRange = range.from > range.to;
 
   const summary = useQuery({
     queryKey: ['reports', 'summary', range.from, range.to],
     queryFn: () => api.get<ReportSummaryDto>('/team/reports/summary', range),
     placeholderData: keepPreviousData,
-    enabled: range.from <= range.to,
+    enabled: !invalidRange,
   });
   const d = summary.data;
   const money = (v: number) => f.money(Math.round(v));
@@ -90,8 +93,8 @@ export function ReportsPage() {
           </div>
           {preset === 'custom' ? (
             <div className="flex gap-2">
-              <DateInput label={t('common.from')} size="sm" value={range.from} onChange={(v) => set({ from: v })} wrapperClassName="w-44" />
-              <DateInput label={t('common.to')} size="sm" value={range.to} onChange={(v) => set({ to: v })} wrapperClassName="w-44" />
+              <DateInput label={t('common.from')} size="sm" value={range.from} onChange={(v) => set({ from: v })} wrapperClassName="w-44" error={invalidRange ? t('reports.invalidRange') : undefined} />
+              <DateInput label={t('common.to')} size="sm" value={range.to} onChange={(v) => set({ to: v })} wrapperClassName="w-44" aria-invalid={invalidRange || undefined} />
             </div>
           ) : (
             <span className="text-sm text-muted lg:pb-3">
@@ -101,10 +104,14 @@ export function ReportsPage() {
         </div>
       </PageHeader>
 
-      {summary.isError && !d ? (
+      {invalidRange && !d ? (
+        <Card padding="lg">
+          <EmptyState icon={CalendarX2} title={t('reports.invalidRange')} description={t('reports.invalidRangeBody')} />
+        </Card>
+      ) : summary.isError && !d ? (
         <ErrorState onRetry={() => void summary.refetch()} />
       ) : (
-        <div className={summary.isFetching && d ? 'opacity-80 transition-opacity' : ''}>
+        <div className={(summary.isFetching || invalidRange) && d ? 'opacity-80 transition-opacity' : ''}>
           <Stagger className="ias-kpi grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4 2xl:grid-cols-6">
             <StaggerItem className="min-w-0">
               <StatCard label={t('reports.invoiced')} value={<AnimatedNumber value={d?.invoiced.totalCents ?? 0} format={money} />} icon={Receipt} iconTone="ice" hint={d ? p('invoices.count', d.invoiced.count) : undefined} loading={!d} className={KPI} />
