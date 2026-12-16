@@ -166,7 +166,7 @@ function EstimateView({ estimate }: { estimate: EstimateDto }) {
           <Section title={selectable && options.length > 1 ? t('estimate.options') : t('estimate.includes')} id="options">
             {sharedWaivers.length && options.length > 1 ? <WaivedRules rules={sharedWaivers} when="quote" /> : null}
             <fieldset className="min-w-0">
-              <legend className="visually-hidden">{t('estimate.options')}</legend>
+              <legend className="visually-hidden">{selectable && options.length > 1 ? t('estimate.options') : t('estimate.includes')}</legend>
               <Stagger stagger={0.09} delay={0.1} className={cn('grid grid-cols-1 items-start gap-4', cols)}>
                 {options.map((option) => (
                   <OptionCard

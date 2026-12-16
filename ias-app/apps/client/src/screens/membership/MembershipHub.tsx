@@ -8,7 +8,7 @@ import { CountUp } from '../../components/motion/AnimatedMoney';
 import { FadeUp } from '../../components/motion/Reveal';
 import { Page, Section } from '../../components/Page';
 import { LoadError } from '../../components/QueryState';
-import { COMPANY, telHref } from '../../lib/config';
+import { COMPANY, DEEP_FREEZE_EXTRA_SYSTEM_MONTHLY_CENTS, telHref } from '../../lib/config';
 import { useAppT } from '../../i18n';
 import { DeepFreezeBenefits } from './Benefits';
 
@@ -80,7 +80,7 @@ export function MembershipHubScreen() {
             <DeepFreezeBenefits />
           </Section>
           <p className="text-caption leading-relaxed text-subtle">
-            {t('mem.extraSystem', { price: '$25' })} {t('mem.fine')}
+            {t('mem.extraSystem', { price: f.money(DEEP_FREEZE_EXTRA_SYSTEM_MONTHLY_CENTS).replace(/\.00$/, '') })} {t('mem.fine')}
           </p>
           {commercial ? (
             <Card variant="outline" className="flex items-start gap-3">

@@ -20,7 +20,6 @@ export const common = defineDictionaries({
 
     'common.loading': 'Loading…',
     'common.refreshing': 'Refreshing…',
-    'common.pullToRefresh': 'Pull down to refresh',
     'common.retry': 'Try again',
     'common.continue': 'Continue',
     'common.save': 'Save',
@@ -114,7 +113,6 @@ export const common = defineDictionaries({
 
     'common.loading': 'Cargando…',
     'common.refreshing': 'Actualizando…',
-    'common.pullToRefresh': 'Desliza hacia abajo para actualizar',
     'common.retry': 'Reintentar',
     'common.continue': 'Continuar',
     'common.save': 'Guardar',

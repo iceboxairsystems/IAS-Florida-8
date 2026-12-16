@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { membershipChargeDate, membershipMissingPayment, membershipVisitStats } from './membership';
+import { membershipChargeDate, membershipInterval, membershipMissingPayment, membershipVisitStats } from './membership';
 
 const visits = (...completedAt: (string | null)[]) => completedAt.map((c, i) => ({ id: String(i), dueDate: '2026-01-01', completedAt: c, jobId: null }));
 
@@ -41,6 +41,15 @@ describe('membershipMissingPayment', () => {
     expect(membershipMissingPayment({ ...base, plan: 'glacier' })).toBe(false);
     expect(membershipMissingPayment({ ...base, status: 'past_due' })).toBe(false);
     expect(membershipMissingPayment({ ...base, status: 'canceled' })).toBe(false);
+  });
+});
+
+describe('membershipInterval', () => {
+  it('keeps yearly and quarterly agreements as such instead of printing them per month', () => {
+    expect(membershipInterval({ billingInterval: 'year' })).toBe('year');
+    expect(membershipInterval({ billingInterval: 'quarter' })).toBe('quarter');
+    expect(membershipInterval({ billingInterval: 'month' })).toBe('month');
+    expect(membershipInterval({ billingInterval: 'something-new' })).toBe('month');
   });
 });
 

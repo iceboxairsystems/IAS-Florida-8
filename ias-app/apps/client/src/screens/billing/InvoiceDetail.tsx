@@ -38,7 +38,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
   const t = useAppT();
   const f = useFormatters();
   const { language } = useI18n();
-  const payments = usePayments();
+  const payments = usePayments({ invoiceId: invoice.id });
   const methods = usePaymentMethods();
   const state = billState(invoice);
   const payable = isPayable(invoice);

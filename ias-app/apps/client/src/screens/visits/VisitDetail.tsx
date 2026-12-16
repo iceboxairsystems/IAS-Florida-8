@@ -20,14 +20,14 @@ export function VisitDetailScreen() {
 
   if (query.isPending) {
     return (
-      <Page backTo="/visits" backLabel={t('visit.backToVisits')} title={<Skeleton className="h-9 w-64" />} documentTitle={t('visit.titleGeneric')}>
+      <Page backTo="/visits" backLabel={t('visit.backToVisits')} title={<Skeleton className="h-9 w-64" />} documentTitle={t('visit.title')}>
         <Skeleton className="h-72 w-full rounded-xl" />
       </Page>
     );
   }
   if (query.isError) {
     return (
-      <Page backTo="/visits" backLabel={t('visit.backToVisits')} title={t('visit.titleGeneric')}>
+      <Page backTo="/visits" backLabel={t('visit.backToVisits')} title={t('visit.title')}>
         <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} missingTitle={t('visit.notFound')} />
       </Page>
     );

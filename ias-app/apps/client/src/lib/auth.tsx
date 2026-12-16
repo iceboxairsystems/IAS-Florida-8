@@ -3,7 +3,7 @@
  * HttpOnly cookie we can't read; native apps keep a token in Preferences).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryObserverResult } from '@tanstack/react-query';
 import type { AuthNextStep, AuthSessionResponse, MeResponse, PortalWho } from '@ias/shared';
 import { ApiError, api, UNAUTHORIZED_EVENT } from './api';
 import { isNative } from './platform';
@@ -26,7 +26,8 @@ export interface SessionValue {
    * Welcome instead of asking to sign in again to come back to the same page.
    */
   signedOutOnPurpose: boolean;
-  refresh: () => Promise<unknown>;
+  /** Ask the API again who is signed in (the result says whether it failed). */
+  refresh: () => Promise<QueryObserverResult<MeResponse | null>>;
   /** Update the cached identity (e.g. after changing name or language). */
   patchWho: (patch: Partial<PortalWho>) => void;
 }

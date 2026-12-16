@@ -29,7 +29,7 @@ import { Section } from '../components/Page';
 import { VisitCard } from '../components/VisitCard';
 import { BuildingModel } from '../model3d/BuildingModel';
 import { billState, estimateAwaitsDecision, isPayable, percentFromBps, sortBills, totalOwedCents } from '../lib/billing';
-import { membershipChargeDate, membershipMissingPayment, membershipVisitStats } from '../lib/membership';
+import { membershipChargeDate, membershipInterval, membershipMissingPayment, membershipVisitStats } from '../lib/membership';
 import { usePageTitle } from '../lib/title';
 import { dayPart, firstName, isLiveStatus, relativeDay } from '../lib/visits';
 import { useAppT } from '../i18n';
@@ -242,7 +242,7 @@ export function HomeScreen() {
                     propertyName={membership.property?.label ?? undefined}
                     memberSince={membership.startedAt ?? membership.createdAt}
                     priceCents={membership.priceCents}
-                    interval={membership.billingInterval === 'quarter' ? 'quarter' : 'month'}
+                    interval={membershipInterval(membership)}
                     nextVisit={membership.nextMaintenanceDue ?? undefined}
                     visits={membershipVisitStats(membership, now)}
                     footer={

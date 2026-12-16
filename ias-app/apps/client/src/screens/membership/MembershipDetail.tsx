@@ -27,7 +27,7 @@ import { Page, Section } from '../../components/Page';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { expiryState, paymentMethodLabel } from '../../lib/billing';
 import { COMPANY, telHref } from '../../lib/config';
-import { membershipChargeDate, membershipMissingPayment, membershipVisitStats } from '../../lib/membership';
+import { membershipChargeDate, membershipInterval, membershipMissingPayment, membershipVisitStats } from '../../lib/membership';
 import { useAppT } from '../../i18n';
 import { DeepFreezeBenefits } from './Benefits';
 
@@ -86,7 +86,7 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
             propertyName={m.property?.label ?? undefined}
             memberSince={m.startedAt ?? m.createdAt}
             priceCents={m.priceCents}
-            interval={m.billingInterval === 'quarter' ? 'quarter' : 'month'}
+            interval={membershipInterval(m)}
             nextVisit={m.nextMaintenanceDue ?? undefined}
             visits={membershipVisitStats(m, now)}
           />

@@ -19,7 +19,7 @@ export interface MembershipCardProps {
   nextVisit?: DateLike;
   /** Price in cents per interval. */
   priceCents?: number;
-  interval?: 'month' | 'quarter';
+  interval?: 'month' | 'quarter' | 'year';
   /** "DF-000123" */
   memberNumber?: string;
   /** Visits used this year (Deep Freeze: 2 included). */
@@ -185,7 +185,7 @@ export function MembershipCard({
                 <div className="shrink-0 text-right">
                   <span className="font-display text-2xl font-light tabular-nums">{f.money(priceCents).replace(/\.00$/, '')}</span>
                   <span className="text-caption text-white/70">
-                    {t(interval === 'quarter' ? 'membership.perQuarter' : 'membership.perMonth')}
+                    {t(interval === 'quarter' ? 'membership.perQuarter' : interval === 'year' ? 'membership.perYear' : 'membership.perMonth')}
                   </span>
                 </div>
               ) : null}

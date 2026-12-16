@@ -1,23 +1,29 @@
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { ArrowLeft, Mail, MessageSquareText, RotateCw } from 'lucide-react';
-import type { AuthSessionResponse, PortalCodeRequestedResponse } from '@ias/shared';
-import { Button, Input, SegmentedControl, useNow } from '@ias/ui';
+import { ArrowLeft, Mail, MessageSquareText, Phone, RotateCw, ShieldX } from 'lucide-react';
+import type { AuthSessionResponse, PortalCodeRequestedResponse, PortalWho } from '@ias/shared';
+import { Button, Input, SegmentedControl, buttonClasses, useFormatters, useNow } from '@ias/ui';
 import { AuthCard, AuthLayout } from '../../components/AuthLayout';
 import { CodeInput } from '../../components/CodeInput';
 import { Rich } from '../../components/Rich';
 import { ApiError, api } from '../../lib/api';
 import { useSession } from '../../lib/auth';
+import { COMPANY, telHref } from '../../lib/config';
 import {
+  clearCodeStep,
   contactLabel,
   formatCountdown,
   initialSignInState,
+  loadCodeStep,
   parseContact,
+  restoreCodeStep,
   returnPathFrom,
+  saveCodeStep,
   secondsUntilResend,
   signInReducer,
   type ContactMethod,
   type ContactPayload,
+  type RegisterFormDraft,
   type SendErrorKind,
   type SignInState,
   type VerifyErrorKind,
@@ -30,8 +36,15 @@ export interface SignInLocationState {
   /** Where to go after signing in (a deep link). */
   from?: string;
   /** Just registered: skip to the code step (the local demo hands the code over, see demoCode). */
-  registered?: { contact: ContactPayload; method: ContactMethod; value: string; demoCode?: string };
+  registered?: { contact: ContactPayload; method: ContactMethod; value: string; demoCode?: string; form?: RegisterFormDraft };
 }
+
+/**
+ * POST /auth/portal/verify-code: a session, or `account_closed` when the code was
+ * right but the office rejected the sign-up or disabled the account (no session;
+ * the app says to call the office).
+ */
+type VerifyCodeResponse = AuthSessionResponse | { who: PortalWho; next: 'account_closed' };
 
 function sendErrorKind(error: unknown): SendErrorKind {
   if (error instanceof ApiError) {
@@ -62,18 +75,29 @@ export function SignInScreen() {
 
   const [state, dispatch] = useReducer(signInReducer, routeState, (init): SignInState => {
     const base = initialSignInState();
-    if (!init.registered) return base;
-    return signInReducer(base, {
-      type: 'sent',
-      contact: init.registered.contact,
-      method: init.registered.method,
-      value: init.registered.value,
-      origin: 'register',
-      at: Date.now(),
-    });
+    if (init.registered) {
+      return signInReducer(base, {
+        type: 'sent',
+        contact: init.registered.contact,
+        method: init.registered.method,
+        value: init.registered.value,
+        origin: 'register',
+        at: Date.now(),
+        ...(init.registered.form ? { registerForm: init.registered.form } : {}),
+      });
+    }
+    // Back from reading the text in another app (or a reload) while the code is still valid: stay on the code step.
+    const stored = loadCodeStep(Date.now());
+    return stored ? restoreCodeStep(stored) : base;
   });
 
-  usePageTitle(state.step === 'code' ? t('code.title') : t('signin.title'));
+  // Keep the code step for this tab while the code lives; forget it as soon as the person leaves it.
+  useEffect(() => {
+    if (state.step === 'code') saveCodeStep(state);
+    else clearCodeStep();
+  }, [state]);
+
+  usePageTitle(state.step === 'code' ? t('code.title') : state.step === 'closed' ? t('blocked.title') : t('signin.title'));
 
   // After a successful code: store the session and go where the person was heading.
   const finish = async (response: AuthSessionResponse) => {
@@ -88,7 +112,11 @@ export function SignInScreen() {
   const verifyCode = async (contact: ContactPayload, code: string) => {
     dispatch({ type: 'verify' });
     try {
-      const response = await api.post<AuthSessionResponse>('/auth/portal/verify-code', { ...contact, code });
+      const response = await api.post<VerifyCodeResponse>('/auth/portal/verify-code', { ...contact, code });
+      if (response.next === 'account_closed') {
+        dispatch({ type: 'closed' });
+        return;
+      }
       dispatch({ type: 'verified', next: response.next });
       await finish(response);
     } catch (error) {
@@ -150,8 +178,18 @@ export function SignInScreen() {
             onCode={(value) => dispatch({ type: 'code', value })}
             onVerify={verify}
             onResend={resend}
-            onBack={() => dispatch({ type: 'back' })}
+            onBack={
+              state.origin === 'register'
+                ? // A typo in the number: back to the sign-up form with everything still typed in.
+                  () => {
+                    clearCodeStep();
+                    void navigate('/register', { state: { form: state.registerForm } });
+                  }
+                : () => dispatch({ type: 'back' })
+            }
           />
+        ) : state.step === 'closed' ? (
+          <ClosedCard />
         ) : (
           <AuthCard>
             <p role="status" className="text-center text-muted">
@@ -273,25 +311,38 @@ function CodeStep({
   onBack: () => void;
 }) {
   const t = useAppT();
+  const f = useFormatters();
   const now = useNow(undefined, 1000);
   const [showHelp, setShowHelp] = useState(false);
   const wait = secondsUntilResend(state, now.getTime());
   const verifying = state.status === 'verifying';
+  const locked = state.error?.kind === 'locked';
+  const fromRegister = state.origin === 'register';
   const codeRef = useRef<HTMLInputElement>(null);
+  const resendRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (state.error?.kind === 'wrong_code' || state.resent) codeRef.current?.focus();
   }, [state.error, state.resent]);
+  // Only a new code can help now: put the person on that button as soon as it is available.
+  useEffect(() => {
+    if (locked && wait === 0) resendRef.current?.focus();
+  }, [locked, wait]);
 
   const error = state.error
     ? state.error.kind === 'wrong_code'
       ? t('code.wrong')
-      : state.error.kind === 'rate_limited'
-        ? state.error.message || t('signin.error.rate_limited')
-        : state.error.kind === 'network'
-          ? t('common.error.offline')
-          : state.error.message || t('common.error.body')
+      : state.error.kind === 'locked'
+        ? t('code.locked')
+        : state.error.kind === 'rate_limited'
+          ? state.error.message || t('signin.error.rate_limited')
+          : state.error.kind === 'network'
+            ? t('common.error.offline')
+            : state.error.message || t('common.error.body')
     : null;
+  const phone = f.phone(COMPANY.phone);
+  // Several codes in a row: the API quietly stops sending after a few per hour, so say what to do.
+  const showCap = showHelp || state.resends >= 2;
 
   return (
     <AuthCard>
@@ -302,7 +353,7 @@ function CodeStep({
         className="-mt-1 -ml-2 mb-3 inline-flex h-11 items-center gap-1.5 rounded-pill pr-3 pl-2 text-sm font-semibold text-muted hover:text-fg disabled:opacity-50"
       >
         <ArrowLeft aria-hidden className="size-4.5" />
-        {t('code.changeContact')}
+        {fromRegister ? t('code.backToSignUp') : t('code.changeContact')}
       </button>
       <h1 className="font-display text-title font-normal text-fg">{t('code.title')}</h1>
       <p className="mt-1.5 text-[0.9375rem] text-muted">
@@ -329,7 +380,7 @@ function CodeStep({
           onChange={onCode}
           onComplete={onVerify}
           error={error}
-          disabled={verifying}
+          disabled={verifying || locked}
           autoFocus
         />
 
@@ -339,7 +390,7 @@ function CodeStep({
           </p>
         ) : null}
 
-        <Button type="submit" size="lg" fullWidth loading={verifying} disabled={state.code.length !== 6}>
+        <Button type="submit" size="lg" fullWidth loading={verifying} disabled={state.code.length !== 6 || locked}>
           {verifying ? t('code.verifying') : t('code.verify')}
         </Button>
       </form>
@@ -350,7 +401,7 @@ function CodeStep({
             {t('code.resendIn', { time: formatCountdown(wait) })}
           </p>
         ) : (
-          <Button variant="ghost" onClick={onResend} loading={state.status === 'resending'} iconLeft={<RotateCw aria-hidden />}>
+          <Button ref={resendRef} variant="ghost" onClick={onResend} loading={state.status === 'resending'} iconLeft={<RotateCw aria-hidden />}>
             {state.status === 'resending' ? t('code.resending') : t('code.resend')}
           </Button>
         )}
@@ -363,14 +414,42 @@ function CodeStep({
           {t('code.notArriving')}
         </button>
         {showHelp ? (
-          <p className="max-w-sm text-sm text-muted">
-            {t('code.notArrivingBody')}{' '}
-            <Link to="/register" className="font-semibold text-primary hover:underline">
-              {t('signin.createAccount')}
-            </Link>
-          </p>
+          fromRegister ? (
+            <p className="max-w-sm text-sm text-muted">{t('code.notArrivingRegister')}</p>
+          ) : (
+            <p className="max-w-sm text-sm text-muted">
+              {t('code.notArrivingBody')}{' '}
+              <Link to="/register" className="font-semibold text-primary hover:underline">
+                {t('signin.createAccount')}
+              </Link>
+            </p>
+          )
         ) : null}
+        {showCap ? <p className="max-w-sm text-sm text-muted">{t('code.cap', { phone })}</p> : null}
       </div>
+    </AuthCard>
+  );
+}
+
+/** The code was right, but the office closed this account: nothing to sign in to, call us. */
+function ClosedCard() {
+  const t = useAppT();
+  const f = useFormatters();
+  const navigate = useNavigate();
+  return (
+    <AuthCard className="text-center">
+      <span aria-hidden className="mx-auto mb-5 grid size-20 place-items-center rounded-full border border-danger/30 bg-danger/10 text-danger">
+        <ShieldX className="size-9" strokeWidth={1.6} />
+      </span>
+      <h1 className="font-display text-title font-normal text-fg">{t('blocked.title')}</h1>
+      <p className="mx-auto mt-2 max-w-sm text-[0.9375rem] text-muted">{t('blocked.body')}</p>
+      <a href={telHref()} className={buttonClasses({ size: 'lg', fullWidth: true, className: 'mt-6 tabular-nums' })}>
+        <Phone aria-hidden />
+        {t('pending.callOffice')} · {f.phone(COMPANY.phone)}
+      </a>
+      <Button variant="ghost" fullWidth className="mt-3" onClick={() => void navigate('/welcome')}>
+        {t('signin.backToWelcome')}
+      </Button>
     </AuthCard>
   );
 }

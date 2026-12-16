@@ -1,15 +1,22 @@
 import { Phone, ShieldAlert, Siren } from 'lucide-react';
 import { useBusiness } from '../api/business';
-import { cn, useFormatters, useI18n, useNow } from '@ias/ui';
+import { clockToMinutes, cn, useFormatters, useI18n, useNow } from '@ias/ui';
 import { hoursText } from '../lib/billing';
 import { COMPANY, telHref } from '../lib/config';
 import { emergencyDispatchOpen } from '../lib/visits';
 import { useAppT } from '../i18n';
 
 /** Big "call us" button for emergencies. */
+/** "10 PM" from the business setting "22:00". */
+function clockOf(f: ReturnType<typeof useFormatters>, hhmm: string, fallbackMinutes: number): string {
+  return f.clock(clockToMinutes(hhmm) ?? fallbackMinutes);
+}
+
 export function EmergencyCallButton({ className, label }: { className?: string; label?: string }) {
+  const business = useBusiness();
   const t = useAppT();
   const f = useFormatters();
+  const until = clockOf(f, business.emergencyDispatchUntil, 22 * 60);
   return (
     <a
       href={telHref()}
@@ -24,7 +31,7 @@ export function EmergencyCallButton({ className, label }: { className?: string; 
       <span className="min-w-0 flex-1">
         <span className="block text-[0.9375rem] font-bold text-fg">{label ?? t('home.emergency')}</span>
         <span className="block text-caption text-muted tabular-nums">
-          {f.phone(COMPANY.phone)} · {t('home.emergencyHint')}
+          {f.phone(COMPANY.phone)} · {t('home.emergencyHint', { until })}
         </span>
       </span>
     </a>
@@ -40,6 +47,8 @@ export function EmergencyPanel({ className }: { className?: string }) {
   const now = useNow();
   const open = emergencyDispatchOpen(business.emergencyDispatchFrom, business.emergencyDispatchUntil, now);
   const fee = f.money(business.afterHoursFeeCents).replace(/\.00$/, '');
+  const until = clockOf(f, business.emergencyDispatchUntil, 22 * 60);
+  const from = clockOf(f, business.emergencyDispatchFrom, 7 * 60);
 
   return (
     <section
@@ -56,7 +65,7 @@ export function EmergencyPanel({ className }: { className?: string }) {
             <h2 id="emergency-title" className="font-display text-heading font-normal text-fg">
               {t('request.emergency.title')}
             </h2>
-            <p className="mt-1 text-sm leading-relaxed text-muted">{open ? t('request.emergency.body') : t('request.emergency.closed')}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{open ? t('request.emergency.body', { until }) : t('request.emergency.closed', { from })}</p>
           </div>
         </div>
 

@@ -7,7 +7,6 @@ export const membership = defineDictionaries({
     'mem.join.eyebrow': 'Deep Freeze · home membership',
     'mem.join.title': 'Year-round care for your AC',
     'mem.join.subtitle': 'Two tune-ups a year, savings on repairs and priority when the heat hits. Month to month, cancel anytime.',
-    'mem.price': '{price}',
     'mem.perMonth': 'per month',
     'mem.extraSystem': '+{price}/month for each additional system (AC or heat pump) at the same address.',
     'mem.benefits': 'What you get',
@@ -42,7 +41,6 @@ export const membership = defineDictionaries({
     'mem.join.done.body': 'Your membership starts with your first monthly charge. We’ll remind you when your first tune-up is due.',
     'mem.join.done.cta': 'See my membership',
 
-    'mem.status.title': 'Status',
     'mem.since': 'Member since',
     'mem.startsOn': 'First charge',
     'mem.nextCharge': 'Next charge',
@@ -97,7 +95,6 @@ export const membership = defineDictionaries({
     'mem.join.eyebrow': 'Deep Freeze · membresía para hogares',
     'mem.join.title': 'Tu aire cuidado todo el año',
     'mem.join.subtitle': 'Dos mantenimientos al año, ahorro en reparaciones y prioridad cuando aprieta el calor. Mes a mes, cancela cuando quieras.',
-    'mem.price': '{price}',
     'mem.perMonth': 'al mes',
     'mem.extraSystem': '+{price}/mes por cada equipo adicional (AC o bomba de calor) en la misma dirección.',
     'mem.benefits': 'Lo que recibes',
@@ -132,7 +129,6 @@ export const membership = defineDictionaries({
     'mem.join.done.body': 'Tu membresía empieza con tu primer cobro mensual. Te avisaremos cuando te toque el primer mantenimiento.',
     'mem.join.done.cta': 'Ver mi membresía',
 
-    'mem.status.title': 'Estado',
     'mem.since': 'Miembro desde',
     'mem.startsOn': 'Primer cobro',
     'mem.nextCharge': 'Próximo cobro',

@@ -181,7 +181,8 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
         type="button"
         onClick={() => onDismiss(item.id)}
         aria-label={t('ui.dismiss')}
-        className="grid size-9 shrink-0 place-items-center rounded-full text-subtle transition-colors hover:bg-fg/8 hover:text-fg"
+        // 44 px to tap (the app's touch rule), same footprint as before thanks to the negative margin.
+        className="-m-1 grid size-11 shrink-0 place-items-center rounded-full text-subtle transition-colors hover:bg-fg/8 hover:text-fg"
       >
         <X aria-hidden className="size-4" />
       </button>

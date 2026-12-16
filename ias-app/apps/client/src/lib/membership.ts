@@ -26,6 +26,11 @@ export function membershipMissingPayment(
   return m.plan === 'deep_freeze' && !m.paymentMethod && !m.cancelAtPeriodEnd && (m.status === 'active' || m.status === 'pending');
 }
 
+/** The card's price interval. Glacier agreements bill monthly, quarterly or yearly. */
+export function membershipInterval(m: Pick<MembershipDto, 'billingInterval'>): 'month' | 'quarter' | 'year' {
+  return m.billingInterval === 'quarter' || m.billingInterval === 'year' ? m.billingInterval : 'month';
+}
+
 /** When the next charge runs: the first charge while pending, then the end of each paid period. */
 export function membershipChargeDate(m: Pick<MembershipDto, 'status' | 'firstChargeAt' | 'currentPeriodEnd'>): string | null {
   return m.status === 'pending' ? m.firstChargeAt : m.currentPeriodEnd;

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { Hourglass, LogOut, Phone, RefreshCw, ShieldX } from 'lucide-react';
-import { DEFAULT_SETTINGS } from '@ias/shared';
 import { Button, buttonClasses, useFormatters, useI18n } from '@ias/ui';
+import { useBusiness } from '../../api/business';
 import { AuthCard, AuthLayout } from '../../components/AuthLayout';
-import { useSession } from '../../lib/auth';
+import { useErrorMessage } from '../../components/QueryState';
+import { sessionStatusOf, useSession } from '../../lib/auth';
 import { hoursText } from '../../lib/billing';
 import { COMPANY, telHref } from '../../lib/config';
 import { usePageTitle } from '../../lib/title';
@@ -19,8 +20,11 @@ export function PendingScreen() {
   const { language } = useI18n();
   const navigate = useNavigate();
   const session = useSession();
+  const business = useBusiness();
+  const errorMessage = useErrorMessage();
   const [checking, setChecking] = useState(false);
   const [stillPending, setStillPending] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
   usePageTitle(session.status === 'blocked' ? t('blocked.title') : t('pending.title'));
 
   // Look again every minute while this screen is open.
@@ -39,12 +43,12 @@ export function PendingScreen() {
   const check = async () => {
     setChecking(true);
     setStillPending(false);
-    try {
-      await session.refresh();
-    } finally {
-      setChecking(false);
-      setStillPending(true);
-    }
+    setCheckError(null);
+    const result = await session.refresh();
+    setChecking(false);
+    // "Still in review" only when the office really answered that; a failed check says so.
+    if (result.isError) setCheckError(errorMessage(result.error));
+    else if (sessionStatusOf(result.data) === 'pending') setStillPending(true);
   };
 
   const signOut = async () => {
@@ -93,7 +97,7 @@ export function PendingScreen() {
                   ))}
                 </ol>
                 <p className="mt-4 border-t border-border pt-3 text-caption text-subtle">
-                  {t('pending.hours', { hours: hoursText(DEFAULT_SETTINGS.officeHours, language) })}
+                  {t('pending.hours', { hours: hoursText(business.officeHours, language) })}
                 </p>
               </div>
             </>
@@ -108,6 +112,11 @@ export function PendingScreen() {
             {stillPending && !checking && !blocked ? (
               <p role="status" className="text-sm text-muted">
                 {t('pending.stillPending')}
+              </p>
+            ) : null}
+            {checkError && !checking ? (
+              <p role="alert" className="text-sm text-danger">
+                {checkError}
               </p>
             ) : null}
             <a href={telHref()} className={buttonClasses({ variant: blocked ? 'primary' : 'outline', size: 'lg', fullWidth: true })}>

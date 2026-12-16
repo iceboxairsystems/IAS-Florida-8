@@ -8,6 +8,7 @@ import { Rise, Stagger } from '../../components/motion/Reveal';
 import { Page } from '../../components/Page';
 import { CardSkeletons, LoadError, useErrorMessage } from '../../components/QueryState';
 import { VisitCard } from '../../components/VisitCard';
+import { preferredTimesOf } from '../../lib/preferredTimes';
 import { useAppT } from '../../i18n';
 
 const TABS = ['upcoming', 'past', 'requests'] as const;
@@ -138,6 +139,9 @@ function RequestCard({ request }: { request: PortalServiceRequestDto }) {
   const errorMessage = useErrorMessage();
   const cancel = useCancelRequest();
   const [confirming, setConfirming] = useState(false);
+  // Choices are stored as keys and translated here; the note is the person's own words.
+  const times = preferredTimesOf(request);
+  const timesText = [...times.slots.map((slot) => t(`request.time.${slot}`)), ...(times.note ? [times.note] : [])].join(' · ');
 
   return (
     <Rise as="li" className="surface-lift flex flex-col gap-3 rounded-xl border border-border bg-surface-1 p-4 sm:p-5">
@@ -160,10 +164,10 @@ function RequestCard({ request }: { request: PortalServiceRequestDto }) {
             <dd>{request.equipment.name ?? ui(`equipment.type.${request.equipment.type}`)}</dd>
           </div>
         ) : null}
-        {request.preferredTimes ? (
+        {timesText ? (
           <div>
             <dt className="sr-only">{t('request.times')}</dt>
-            <dd>{t('requests.preferred', { times: request.preferredTimes })}</dd>
+            <dd>{t('requests.preferred', { times: timesText })}</dd>
           </div>
         ) : null}
         {request.status === 'declined' && request.declineReason ? (

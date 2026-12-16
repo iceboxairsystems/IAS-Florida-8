@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Check, FileText, Hammer, MapPin, Package, Siren, Sparkles, Wrench } from 'lucide-react';
 import { SERVICE_REQUEST_KINDS, type ServiceRequestKind } from '@ias/shared';
 import { Button, Card, EmptyState, Input, RadioCards, Select, Skeleton, Textarea, addressToString, buttonClasses, cn, useT } from '@ias/ui';
@@ -12,6 +12,8 @@ import { Page } from '../../components/Page';
 import { haptic } from '../../lib/haptics';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { ApiError } from '../../lib/api';
+import { useBackOr } from '../../lib/navigation';
+import { PREFERRED_TIMES_NOTE_MAX, PREFERRED_TIME_SLOTS, encodePreferredTimes, type PreferredTimeSlot } from '../../lib/preferredTimes';
 import { useAppT, type AppKey } from '../../i18n';
 import { askAfterVisitRequest } from '../../push/push';
 
@@ -24,9 +26,6 @@ const KIND_ICON: Record<ServiceRequestKind, typeof Wrench> = {
   estimate: FileText,
   other: Hammer,
 };
-const TIME_CHOICES = ['asap', 'weekdayMorning', 'weekdayAfternoon', 'saturday'] as const;
-type TimeChoice = (typeof TIME_CHOICES)[number];
-
 function isKind(value: string | null): value is ServiceRequestKind {
   return Boolean(value) && (SERVICE_REQUEST_KINDS as readonly string[]).includes(value!);
 }
@@ -34,7 +33,8 @@ function isKind(value: string | null): value is ServiceRequestKind {
 export function RequestVisitScreen() {
   const t = useAppT();
   const ui = useT();
-  const navigate = useNavigate();
+  // "Cancel" opened from a text or a shortcut has nowhere to go back to: Visits then.
+  const back = useBackOr('/visits');
   const [params] = useSearchParams();
   const properties = useProperties();
   const create = useCreateRequest();
@@ -45,7 +45,7 @@ export function RequestVisitScreen() {
   const [propertyId, setPropertyId] = useState<string | null>(params.get('property'));
   const [equipmentId, setEquipmentId] = useState<string>(params.get('equipment') ?? '');
   const [description, setDescription] = useState('');
-  const [times, setTimes] = useState<TimeChoice[]>([]);
+  const [times, setTimes] = useState<PreferredTimeSlot[]>([]);
   const [timeNote, setTimeNote] = useState('');
   const [errors, setErrors] = useState<{ description?: string; form?: string }>({});
   const [sent, setSent] = useState(false);
@@ -58,8 +58,6 @@ export function RequestVisitScreen() {
 
   const property = properties.data?.find((p) => p.id === propertyId) ?? null;
   const equipment = useMemo(() => property?.equipment.filter((e) => e.status === 'active') ?? [], [property]);
-
-  const preferredTimes = [...times.map((c) => t(`request.time.${c}` as AppKey)), timeNote.trim()].filter(Boolean).join(' · ');
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -75,7 +73,10 @@ export function RequestVisitScreen() {
         propertyId: property.id,
         equipmentId: equipmentId && equipment.some((e) => e.id === equipmentId) ? equipmentId : null,
         description: description.trim(),
-        preferredTimes: preferredTimes.slice(0, 500) || undefined,
+        // Stable keys plus the note, so the office and the customer each read them in their own language.
+        preferredTimeSlots: times.length ? PREFERRED_TIME_SLOTS.filter((slot) => times.includes(slot)) : undefined,
+        preferredTimesNote: timeNote.trim() || undefined,
+        preferredTimes: encodePreferredTimes(times, timeNote) ?? undefined,
       });
       setSent(true);
       haptic('success');
@@ -215,7 +216,7 @@ export function RequestVisitScreen() {
           <legend className="text-sm font-semibold text-fg">{t('request.times')}</legend>
           <p className="-mt-1 text-caption text-muted">{t('request.timesHint')}</p>
           <div className="flex flex-wrap gap-2">
-            {TIME_CHOICES.map((choice) => {
+            {PREFERRED_TIME_SLOTS.map((choice) => {
               const on = times.includes(choice);
               return (
                 <button
@@ -239,7 +240,7 @@ export function RequestVisitScreen() {
             placeholder={t('request.timesNotePlaceholder')}
             value={timeNote}
             onChange={(e) => setTimeNote(e.target.value)}
-            maxLength={300}
+            maxLength={PREFERRED_TIMES_NOTE_MAX}
             optional
           />
         </fieldset>
@@ -251,7 +252,7 @@ export function RequestVisitScreen() {
         ) : null}
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="ghost" size="lg" onClick={() => navigate(-1)}>
+          <Button variant="ghost" size="lg" onClick={back}>
             {t('common.cancel')}
           </Button>
           <Button type="submit" size="lg" loading={create.isPending} disabled={!property}>

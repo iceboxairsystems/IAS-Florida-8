@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Phone } from 'lucide-react';
-import { AuroraBackground, LanguageToggle, Logo, ThemeToggle, cn, useFormatters } from '@ias/ui';
+import { AuroraBackground, LanguageToggle, Logo, ThemeToggle, clockToMinutes, cn, useFormatters } from '@ias/ui';
+import { useBusiness } from '../api/business';
 import { COMPANY, telHref } from '../lib/config';
 import { useAppT } from '../i18n';
 
@@ -12,6 +13,8 @@ import { useAppT } from '../i18n';
 export function AuthLayout({ children, wide = false, className }: { children: ReactNode; wide?: boolean; className?: string }) {
   const t = useAppT();
   const f = useFormatters();
+  const business = useBusiness();
+  const until = f.clock(clockToMinutes(business.emergencyDispatchUntil) ?? 22 * 60);
   return (
     // overflow-x-clip: the Welcome card's tilt and glow may poke past the edge on phones; nothing here scrolls sideways.
     <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-bg text-fg">
@@ -32,7 +35,7 @@ export function AuthLayout({ children, wide = false, className }: { children: Re
       </main>
       <footer className="relative z-[1] pb-safe px-safe">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-1 px-4 pb-5 text-center text-caption text-subtle sm:flex-row sm:gap-3">
-          <span>{t('welcome.emergency')}</span>
+          <span>{t('welcome.emergency', { until })}</span>
           <a href={telHref()} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary tabular-nums hover:underline">
             <Phone aria-hidden className="size-4" />
             {f.phone(COMPANY.phone)}
