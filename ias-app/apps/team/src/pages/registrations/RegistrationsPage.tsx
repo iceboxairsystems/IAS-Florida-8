@@ -162,14 +162,19 @@ function RegistrationCard({ registration: r }: { registration: RegistrationDto }
         </div>
 
         <div className="min-w-0">
-          <div className="mb-2 flex items-center gap-2">
-            <Sparkles aria-hidden className="size-4 text-accent" />
-            <h3 className="font-semibold">{r.suggestedMatches.length ? t('registrations.matches') : t('registrations.choose')}</h3>
-          </div>
-          {!r.suggestedMatches.length ? <p className="mb-3 text-sm text-muted">{t('registrations.noMatches')}</p> : null}
+          {/* With matches the heading is "Suggested matches" and the radio group's legend stays for screen readers;
+              without them the legend itself is the visible heading, so "Choose how to approve" appears once. */}
+          {r.suggestedMatches.length ? (
+            <div className="mb-2 flex items-center gap-2">
+              <Sparkles aria-hidden className="size-4 text-accent" />
+              <h3 className="font-semibold">{t('registrations.matches')}</h3>
+            </div>
+          ) : (
+            <p className="mb-3 text-sm text-muted">{t('registrations.noMatches')}</p>
+          )}
           <RadioCards
             legend={t('registrations.choose')}
-            hideLegend
+            hideLegend={r.suggestedMatches.length > 0}
             columns={1}
             value={radioValue}
             onChange={(v) => setChoice(v === 'new' ? { kind: 'new' } : v === 'other' ? { kind: 'other', customer: null } : { kind: 'match', customerId: v })}
