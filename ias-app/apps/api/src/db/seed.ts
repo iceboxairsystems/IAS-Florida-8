@@ -70,6 +70,8 @@ export const DEMO_OWNER_EMAIL = `owner@${DEMO_STAFF_EMAIL_DOMAIN}`;
 
 export interface SeedOptions {
   demo: boolean;
+  /** Password of the demo staff accounts (hosted demo: SEED_DEMO_PASSWORD, never the documented one). Default: DEMO_PASSWORD, local development only. */
+  password?: string;
   nodeEnv?: string;
   now?: Date;
   log?: (line: string) => void;
@@ -101,12 +103,13 @@ export async function seed(db: Database, options: SeedOptions): Promise<SeedResu
   if (!options.demo) return result;
 
   const [existing] = await db.select({ id: staffUsers.id }).from(staffUsers).where(eq(staffUsers.email, DEMO_OWNER_EMAIL));
-  const credentials = DEMO_STAFF.map((s) => ({ role: s.role, email: s.email, password: DEMO_PASSWORD }));
+  const demoPassword = options.password ?? DEMO_PASSWORD;
+  const credentials = DEMO_STAFF.map((s) => ({ role: s.role, email: s.email, password: demoPassword }));
   if (existing) {
     log('Demo data: already present (kept)');
     return { ...result, demo: 'already_present', credentials };
   }
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  const passwordHash = await hashPassword(demoPassword);
   await db.transaction(async (tx) => createDemoData(tx, { passwordHash, now: options.now ?? new Date() }));
   log('Demo data: created');
   return { ...result, demo: 'created', credentials };

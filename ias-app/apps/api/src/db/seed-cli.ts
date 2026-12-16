@@ -19,7 +19,9 @@ async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
     const result = await loadDemoData(url, { env, log });
     if (result.credentials.length) {
       console.log('\nDemo sign-in (development only; owner and dispatcher set up two-step verification at first sign-in unless MFA_ENFORCED=false):');
-      for (const c of result.credentials) console.log(`  ${c.role.padEnd(11)} ${c.email.padEnd(32)} ${c.password}`);
+      // A password that came from the environment (SEED_DEMO_PASSWORD) is never echoed.
+      const fromEnv = Boolean(env.SEED_DEMO_PASSWORD?.trim());
+      for (const c of result.credentials) console.log(`  ${c.role.padEnd(11)} ${c.email.padEnd(32)} ${fromEnv ? '(SEED_DEMO_PASSWORD)' : c.password}`);
     }
     return;
   }

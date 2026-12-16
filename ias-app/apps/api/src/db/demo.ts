@@ -5,8 +5,13 @@
  * tables, and never with NODE_ENV=production unless this is the hosted preview (IAS_PREVIEW=true).
  */
 import type { Pool } from 'pg';
+import { demoPasswordProblem } from '../lib/demo-policy';
+import { DEMO_FILES_TABLE_SQL } from '../lib/storage';
 import { createDb } from './client';
 import { DEMO_STAFF_EMAIL_DOMAIN, seed, type SeedResult } from './seed';
+
+/** Advisory lock held while one process migrates and seeds, so the demo's two services starting together take turns. */
+export const DEMO_MIGRATE_LOCK_KEY = 727_001;
 
 /** Refuses Supabase hosts (direct and pooler) and unparsable URLs. */
 export function assertDemoDatabaseAllowed(url: string): void {
@@ -71,6 +76,20 @@ export interface LoadDemoOptions {
 }
 
 /**
+ * The password the demo accounts get. Hosted preview: SEED_DEMO_PASSWORD from the dashboard, required and
+ * checked against the staff password policy (never the password printed in the docs). Local development:
+ * SEED_DEMO_PASSWORD when given, otherwise the seed's documented development password.
+ */
+export function demoSeedPassword(env: NodeJS.ProcessEnv): string | undefined {
+  const value = env.SEED_DEMO_PASSWORD?.trim() || undefined;
+  if (env.IAS_PREVIEW === 'true') {
+    const problem = demoPasswordProblem(value);
+    if (problem) throw new Error(`Refusing to prepare the hosted demo: ${problem}`);
+  }
+  return value;
+}
+
+/**
  * Loads the demo set once the migrations are applied. Idempotent: creates it only when absent and
  * never touches real rows. Returns the seed result (`demo: 'created' | 'already_present'`).
  */
@@ -79,11 +98,19 @@ export async function loadDemoData(url: string, options: LoadDemoOptions = {}): 
   const preview = env.IAS_PREVIEW === 'true';
   assertDemoEnvironment(env);
   assertDemoDatabaseAllowed(url);
+  const password = demoSeedPassword(env);
   const handle = createDb(url, { max: 2 });
   try {
     await assertNoRealStaff(handle.pool);
+    // Files of the hosted demo live in this database (STORAGE_DRIVER=database, lib/storage.ts).
+    if (env.STORAGE_DRIVER === 'database') await handle.pool.query(DEMO_FILES_TABLE_SQL);
     // seed() keeps its own NODE_ENV=production refusal; the hosted preview is the one sanctioned exception.
-    return await seed(handle.db, { demo: true, nodeEnv: preview ? undefined : env.NODE_ENV, log: options.log });
+    return await seed(handle.db, {
+      demo: true,
+      nodeEnv: preview ? undefined : env.NODE_ENV,
+      ...(password ? { password } : {}),
+      log: options.log,
+    });
   } finally {
     await handle.close();
   }

@@ -25,7 +25,7 @@ const log = pino({
 // WORKER_POOL_MAX / 2 tasks at a time so the lock connections can never starve the queries.
 const handle = createDb(config.DATABASE_URL, { max: config.WORKER_POOL_MAX });
 const providers = createProviders(config, log);
-const storage = createStorage(config);
+const storage = createStorage(config, { db: handle.db });
 
 let cachedZone: { value: string; at: number } | null = null;
 const timeZone = async () => {

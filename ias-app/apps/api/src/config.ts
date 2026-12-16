@@ -3,6 +3,7 @@
  * start in production when a required secret is missing or weak.
  */
 import { z } from 'zod';
+import { demoStartupProblems } from './lib/demo-policy';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -72,6 +73,18 @@ const schema = z.object({
    * Never set it on the real deployment.
    */
   IAS_PREVIEW: bool.prefault('false'),
+  /**
+   * Private hosted demo (IAS_PREVIEW=true; docs/OPERATIONS.md section 3b). The access code of the gate
+   * in front of every page, asset and API route (plugins/demo-gate.ts): 12+ characters, required with
+   * IAS_PREVIEW=true; the server refuses to start without it (lib/demo-policy.ts).
+   */
+  DEMO_GATE_SECRET: optionalEnv(z.string()),
+  /** Password of the four demo staff accounts (db/seed.ts via migrate.js): required where the demo is seeded, staff password policy. */
+  SEED_DEMO_PASSWORD: optionalEnv(z.string()),
+  /** Serve one web app's build at "/" next to the API (plugins/demo-static.ts): "team" or "client". */
+  DEMO_SERVE_APP: optionalEnv(z.enum(['team', 'client'])),
+  /** Folder of that build; default apps/<app>/dist under the working directory. */
+  DEMO_STATIC_DIR: optionalEnv(z.string()),
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
@@ -92,7 +105,8 @@ const schema = z.object({
   EMAIL_FROM: z.string().default('IAS Florida <no-reply@iasflorida.com>'),
 
   /** Files: "local" (development), "s3" (any S3-compatible bucket, e.g. Cloudflare R2) or "supabase" (Supabase Storage). */
-  STORAGE_DRIVER: z.enum(['local', 's3', 'supabase']).default('local'),
+  /** database: hosted demo only (lib/storage.ts); refused outside IAS_PREVIEW. */
+  STORAGE_DRIVER: z.enum(['local', 's3', 'supabase', 'database']).default('local'),
   STORAGE_LOCAL_DIR: z.string().default('./.local/uploads'),
   S3_ENDPOINT: z.string().optional(),
   S3_REGION: z.string().default('auto'),
@@ -166,13 +180,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const production = config.NODE_ENV === 'production';
   // A hosted preview (IAS_PREVIEW) runs without payments, real messages, two-step verification and codes.
   const preview = config.IAS_PREVIEW;
+  if (!preview && config.STORAGE_DRIVER === 'database') {
+    throw new Error('STORAGE_DRIVER=database is only for the private hosted demo (IAS_PREVIEW=true)');
+  }
+  if (preview) {
+    // Never an open demo by accident: the gate code must exist and be long enough (the demo password is
+    // checked where the demo accounts are created: migrate.js on the service that seeds).
+    const problems = demoStartupProblems(config);
+    if (problems.length) throw new Error(`The hosted demo (IAS_PREVIEW=true) cannot start:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  }
   if (production) {
     const missing: string[] = [];
     if (!preview && (!config.STRIPE_SECRET_KEY)) missing.push('STRIPE_SECRET_KEY');
     if (!preview && (!config.STRIPE_WEBHOOK_SECRET)) missing.push('STRIPE_WEBHOOK_SECRET');
     if (!preview && (config.SMS_PROVIDER === 'console')) missing.push('SMS_PROVIDER=twilio');
     if (!preview && (config.EMAIL_PROVIDER === 'console')) missing.push('EMAIL_PROVIDER=smtp');
-    if (!preview && (config.STORAGE_DRIVER === 'local')) missing.push('STORAGE_DRIVER=s3 or supabase');
+    if (!preview && (config.STORAGE_DRIVER === 'local' || config.STORAGE_DRIVER === 'database')) missing.push('STORAGE_DRIVER=s3 or supabase');
     if (config.STORAGE_DRIVER === 'supabase') {
       if (!config.SUPABASE_URL) missing.push('SUPABASE_URL');
       else if (!config.SUPABASE_URL.startsWith('https://')) missing.push('SUPABASE_URL (must be an https:// URL)');

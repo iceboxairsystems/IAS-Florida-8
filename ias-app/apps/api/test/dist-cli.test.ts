@@ -39,6 +39,9 @@ function runEntry(entry: string, args: string[], env: Record<string, string | un
   delete clean.DATABASE_URL;
   delete clean.SEED_DEMO;
   delete clean.IAS_PREVIEW;
+  delete clean.SEED_DEMO_PASSWORD;
+  delete clean.DEMO_MIGRATE_ONLY;
+  delete clean.STORAGE_DRIVER;
   const result = spawnSync(process.execPath, [path.join(outDir, entry), ...args], { env: { ...clean, ...env }, encoding: 'utf8' });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
@@ -92,10 +95,25 @@ describe('compiled dist/db/migrate.js', () => {
     expect(await count(url, `SELECT count(*)::text AS n FROM pg_proc WHERE proname LIKE 'ias\\_%'`)).toBeGreaterThan(0);
     expect(await count(url, `SELECT count(*)::text AS n FROM pg_trigger WHERE NOT tgisinternal AND (tgname LIKE '%\\_guard' OR tgname LIKE '%\\_append\\_only')`)).toBeGreaterThanOrEqual(6);
 
-    const second = runMigrate({ DATABASE_URL: url, IAS_PREVIEW: 'true' });
+    // Hosted preview: refused before anything runs without the dashboard's demo password.
+    const noPassword = runMigrate({ DATABASE_URL: url, IAS_PREVIEW: 'true' });
+    expect(noPassword.status).toBe(1);
+    expect(noPassword.stderr).toMatch(/SEED_DEMO_PASSWORD is missing/);
+    expect(noPassword.stdout).not.toMatch(/Migrations applied/);
+
+    const second = runMigrate({ DATABASE_URL: url, IAS_PREVIEW: 'true', SEED_DEMO_PASSWORD: 'orchid-lantern-river-42', STORAGE_DRIVER: 'database' });
+    expect(second.stderr).toBe('');
     expect(second.status).toBe(0);
     expect(second.stdout).toMatch(/Migrations applied/);
     expect(second.stdout).toMatch(/Demo data: already present/);
+    expect(await count(url, `SELECT count(*)::text AS n FROM staff_users`)).toBe(4);
+    expect(await count(url, `SELECT count(*)::text AS n FROM information_schema.tables WHERE table_name = 'demo_files'`)).toBe(1);
+
+    // The customer service only migrates (no password needed, nothing seeded twice).
+    const migrateOnly = runMigrate({ DATABASE_URL: url, IAS_PREVIEW: 'true', DEMO_MIGRATE_ONLY: 'true' });
+    expect(migrateOnly.status).toBe(0);
+    expect(migrateOnly.stdout).toMatch(/Migrations applied/);
+    expect(migrateOnly.stdout).not.toMatch(/Demo data/);
     expect(await count(url, `SELECT count(*)::text AS n FROM staff_users`)).toBe(4);
   }, 120_000);
 

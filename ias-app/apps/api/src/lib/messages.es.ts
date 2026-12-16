@@ -31,6 +31,8 @@ export const MESSAGES_ES: Record<string, string> = {
   'Two-step verification required': 'Completa la verificación en dos pasos para continuar',
   'You do not have access to this': 'No tienes acceso a esto',
   'Item not found': 'No lo encontramos',
+  // Private hosted demo gate (plugins/demo-gate.ts)
+  'This private demo needs its access code': 'Esta demo privada necesita su código de acceso',
 
   // Fastify's own client errors (passed through by the error handler)
   'Request body is too large': 'La solicitud es demasiado grande',

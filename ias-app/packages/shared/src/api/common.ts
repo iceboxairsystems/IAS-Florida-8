@@ -66,6 +66,8 @@ export const API_ERROR_CODES = [
   'unpriced_lines',
   /** 409: the invoice has no lines, so there is nothing to issue (void the draft instead). */
   'nothing_to_bill',
+  /** 401: private hosted demo without its gate cookie; the apps reload so the gate page shows (plugins/demo-gate.ts). */
+  'demo_gate_required',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

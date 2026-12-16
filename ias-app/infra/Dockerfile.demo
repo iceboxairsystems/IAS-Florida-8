@@ -1,0 +1,72 @@
+# syntax=docker/dockerfile:1.7
+#
+# IAS Florida PRIVATE DEMO image: the API serving one web app's build at "/" (same origin for
+# the app and its requests), behind the access gate. Used only by the Blueprint render.yaml at
+# the repository root for the invited-testers demo (docs/OPERATIONS.md section 3b). The
+# production image is infra/Dockerfile; nothing here touches it.
+#
+# Build from the ias-app/ folder (render.yaml: dockerContext ./ias-app):
+#   docker build -f infra/Dockerfile.demo -t ias-demo .
+# Run (env: see render.yaml at the repository root; DEMO_SERVE_APP=team|client, DEMO_RUN_WORKER=true for the team service):
+#   docker run --env-file demo.env -p 4000:4000 ias-demo
+#
+# Both apps are built with VITE_API_URL="" (requests go to the same origin) and VITE_PREVIEW=true
+# (the "Test version" badge). The image carries both builds; DEMO_SERVE_APP picks one at start.
+# No pg_dump here: the demo keeps no backups (the worker logs "Backups are not configured").
+# Files (photos, signatures) live in the demo database (STORAGE_DRIVER=database), not on this disk.
+
+ARG NODE_VERSION=22
+
+# ---------------------------------------------------------------- build (API bundle + both web apps)
+FROM node:${NODE_VERSION}-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/ui/package.json packages/ui/
+COPY apps/api/package.json apps/api/
+COPY apps/team/package.json apps/team/
+COPY apps/client/package.json apps/client/
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.base.json ./
+COPY packages packages
+COPY apps/api apps/api
+COPY apps/team apps/team
+COPY apps/client apps/client
+ENV VITE_API_URL="" \
+    VITE_PREVIEW=true
+RUN npm run build --workspace @ias/api \
+  && npm run build --workspace @ias/team \
+  && npm run build --workspace @ias/client
+
+# ---------------------------------------------------------------- production dependencies (API only)
+FROM node:${NODE_VERSION}-bookworm-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/ui/package.json packages/ui/
+COPY apps/api/package.json apps/api/
+COPY apps/team/package.json apps/team/
+COPY apps/client/package.json apps/client/
+RUN npm ci --workspace @ias/api --omit=dev --no-audit --no-fund && mkdir -p apps/api/node_modules
+
+# ---------------------------------------------------------------- runtime
+FROM node:${NODE_VERSION}-bookworm-slim
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=4000
+WORKDIR /app
+COPY --from=deps /app/node_modules node_modules
+COPY --from=deps /app/apps/api/node_modules apps/api/node_modules
+COPY --from=build /app/apps/api/package.json apps/api/package.json
+COPY --from=build /app/apps/api/dist apps/api/dist
+# dist/db/migrate.js finds dist/db/sql/guards.sql and apps/api/drizzle (committed migrations).
+COPY --from=build /app/apps/api/src/db/sql/guards.sql apps/api/dist/db/sql/guards.sql
+COPY --from=build /app/apps/api/drizzle apps/api/drizzle
+# The web apps, served by the API (plugins/demo-static.ts) from apps/<app>/dist.
+COPY --from=build /app/apps/team/dist apps/team/dist
+COPY --from=build /app/apps/client/dist apps/client/dist
+COPY infra/start.sh infra/demo-entrypoint.sh infra/demo-derive-key.cjs infra/
+
+USER node
+EXPOSE 4000
+CMD ["bash", "infra/demo-entrypoint.sh"]
