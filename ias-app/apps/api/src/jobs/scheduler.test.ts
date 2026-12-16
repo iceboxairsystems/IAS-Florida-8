@@ -157,6 +157,31 @@ describe('scheduler', () => {
     expect(await s.tick()).toEqual([]);
   });
 
+  it('starts at most maxConcurrent tasks per tick; the rest wait for the following ticks', async () => {
+    const started: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const slow = (name: string): TaskDefinition => ({
+      name,
+      schedule: { every: 60_000 },
+      run: async () => {
+        started.push(name);
+        await gate;
+      },
+    });
+    const s = createScheduler({ db: handle.db, pool: handle.pool, log, tasks: [slow('one'), slow('two'), slow('three')], timeZone: tz, maxConcurrent: 2 });
+    expect(await s.tick()).toEqual(['one', 'two']);
+    // Both slots are busy: nothing else starts until one of them finishes.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await s.tick()).toEqual([]);
+    release();
+    await s.idle();
+    expect(await s.tick()).toEqual(['three']);
+    await s.idle();
+    expect(started).toEqual(['one', 'two', 'three']);
+    expect(() => createScheduler({ db: handle.db, pool: handle.pool, log, tasks: [], timeZone: tz, maxConcurrent: 0 })).toThrow(/at least 1/);
+  });
+
   it('defines the worker tasks with their schedules', () => {
     const tasks = buildWorkerTasks({
       config: t.config,

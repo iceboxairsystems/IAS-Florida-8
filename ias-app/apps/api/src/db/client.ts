@@ -55,7 +55,8 @@ export interface ConnectionSettings {
   host: string;
 }
 
-function decodePem(value: string): string {
+/** DATABASE_SSL_CA as PEM text (it may be given as the PEM itself or base64 of it). */
+export function decodePem(value: string): string {
   const text = value.trim();
   if (text.startsWith('-----BEGIN')) return text;
   return Buffer.from(text, 'base64').toString('utf8');

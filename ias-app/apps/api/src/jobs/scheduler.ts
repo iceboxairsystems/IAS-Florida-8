@@ -55,6 +55,12 @@ export interface SchedulerOptions {
   timeZone: () => Promise<string>;
   tickMs?: number;
   now?: () => Date;
+  /**
+   * Tasks started at once by the scheduler (default: no limit). Each running task holds a pool
+   * connection for its advisory lock and needs another for its queries, so the worker sets this to
+   * half its pool size: the due tasks beyond it start on the following ticks.
+   */
+  maxConcurrent?: number;
 }
 
 export function isDue(schedule: TaskSchedule, state: TaskState | undefined, now: Date, timeZone: string): boolean {
@@ -85,6 +91,8 @@ export async function requestTaskRun(db: Database, name: string, at: Date = new 
 export function createScheduler(options: SchedulerOptions) {
   const { db, pool, log, tasks } = options;
   const tickMs = options.tickMs ?? 5_000;
+  const maxConcurrent = options.maxConcurrent ?? Number.POSITIVE_INFINITY;
+  if (!(maxConcurrent >= 1)) throw new Error(`maxConcurrent must be at least 1, got ${String(options.maxConcurrent)}`);
   const now = options.now ?? (() => new Date());
   const running = new Map<string, Promise<RunOutcome>>();
   const abort = new AbortController();
@@ -161,6 +169,7 @@ export function createScheduler(options: SchedulerOptions) {
       const at = now();
       const started: string[] = [];
       for (const task of tasks) {
+        if (running.size >= maxConcurrent) break;
         if (running.has(task.name) || !isDue(task.schedule, states.get(task.name), at, tz)) continue;
         const p = runTask(task).finally(() => running.delete(task.name));
         running.set(task.name, p);

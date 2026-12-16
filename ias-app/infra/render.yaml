@@ -31,6 +31,11 @@ services:
         value: production
       - key: TRUST_PROXY
         value: "1"
+      # Connection budget (docs/OPERATIONS.md section 3): the Supabase session pooler gives 15 server
+      # connections per user/database on Nano/Micro. API 5 + worker 4 = 9; a deploy overlap
+      # (old API 5 + new API 5 + worker 4 + migration 1) still fits.
+      - key: DATABASE_POOL_MAX
+        value: "5"
       - fromGroup: ias-config
       - fromGroup: ias-secrets
 
@@ -47,6 +52,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Two tasks at a time, each holding its lock connection plus one for queries (see above).
+      - key: WORKER_POOL_MAX
+        value: "4"
       - fromGroup: ias-config
       - fromGroup: ias-secrets
 

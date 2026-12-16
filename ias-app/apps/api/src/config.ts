@@ -8,6 +8,15 @@ const bool = z
   .enum(['true', 'false', '1', '0'])
   .transform((v) => v === 'true' || v === '1');
 
+/**
+ * Connection budget on Supabase's session pooler (Supavisor, port 5432): every client connection holds
+ * one server connection, and the pool per user/database is 15 on the Nano and Micro tiers. API 5 +
+ * worker 4 = 9 in steady state; a deploy overlap (old API 5 + new API 5 + worker 4 + migration 1 = 15)
+ * still fits, and a `db:provision --via pg` run (2) fits next to the steady state.
+ */
+export const DEFAULT_API_POOL_MAX = 5;
+export const DEFAULT_WORKER_POOL_MAX = 4;
+
 /** 32 random bytes, base64. Generate with: openssl rand -base64 32 */
 const key32 = z
   .string()
@@ -22,7 +31,10 @@ const schema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 
   DATABASE_URL: z.string().url(),
-  DATABASE_POOL_MAX: z.coerce.number().int().min(1).default(10),
+  /** API connections (DEFAULT_API_POOL_MAX); see docs/OPERATIONS.md, "Connection budget". */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).default(DEFAULT_API_POOL_MAX),
+  /** Worker connections (DEFAULT_WORKER_POOL_MAX): two tasks at a time, each with its lock connection plus one for queries. */
+  WORKER_POOL_MAX: z.coerce.number().int().min(2).default(DEFAULT_WORKER_POOL_MAX),
 
   /** AES-256-GCM key for secrets stored in the database (TOTP secrets). */
   APP_ENCRYPTION_KEY: key32,

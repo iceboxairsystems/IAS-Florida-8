@@ -9,9 +9,12 @@
  *                  as drizzle-orm's migrator does (same table, hash = sha256 of the file, created_at = the
  *                  journal's "when"), so a later `npm run db:migrate` is a no-op. One migration = one transaction.
  *   2. guards      src/db/sql/guards.sql (append-only audit log, sealed estimates, frozen invoice lines...).
- *   3. supabase    on a Supabase database: row level security on every public table, no privileges for the
- *                  Data API roles (anon, authenticated, service_role) now or by default, the private storage
- *                  buckets, and a report of the Data API setting (which only the owner can change).
+ *   3. supabase    on a Supabase database: row level security on every public table (plus an event trigger that
+ *                  turns it on for tables created later), no privileges for PUBLIC or the Data API roles (anon,
+ *                  authenticated, service_role) on the schemas, tables, sequences and functions, now or by default,
+ *                  leftover probe schemas dropped, the private storage buckets; and, through the Management API
+ *                  (--via supabase), the Data API turned off and SSL enforcement turned on, with a report of the
+ *                  network restrictions and the connection pooler.
  *   4. data        business settings defaults and the price book (the seed functions the modules export);
  *                  --refresh-pricebook also re-imports every Housecall Pro item from the export files (force).
  *   5. owners      --owner "Name <email>" (repeatable): active owner accounts (English by default) without a password plus a
@@ -37,6 +40,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { drizzle as drizzleProxy } from 'drizzle-orm/pg-proxy';
 import { emailSchema, STAFF_ACCEPT_INVITE_PATH, type Language } from '@ias/shared';
+import { DEFAULT_API_POOL_MAX, DEFAULT_WORKER_POOL_MAX } from '../config';
 import { auditAuth, createActionToken } from '../modules/auth/common';
 import { seedPriceBookFromHousecall, type HousecallSeedResult } from '../modules/pricebook/seed';
 import { connectionSettings, createDb, schema, type Database } from './client';
@@ -186,6 +190,41 @@ export interface DataApiState {
   note: string;
 }
 
+export interface SslEnforcementState {
+  /** True when the database refuses unencrypted connections; null when the setting could not be read. */
+  enforced: boolean | null;
+  note: string;
+}
+
+export interface NetworkRestrictionsState {
+  /** True when any address may open a database connection (no restrictions); null when unknown. */
+  openToAll: boolean | null;
+  cidrs: string[];
+  note: string;
+}
+
+export interface PoolerState {
+  /** Supavisor server connections per user/database pair (`default_pool_size`); null = the compute tier's default (15 on Nano and Micro). */
+  poolSize: number | null;
+  maxClientConn: number | null;
+  note: string;
+}
+
+/**
+ * Project settings that only the Supabase Management API can read or change (not SQL).
+ * GET /postgrest also returns the project's JWT secret: only `db_schema` is ever kept, and
+ * errors on that route never quote the response.
+ */
+export interface ProjectSettingsApi {
+  dataApi(): Promise<DataApiState>;
+  /** Exposes exactly these schemas; an empty list turns the Data API off (what the dashboard toggle and the Supabase CLI do). */
+  setDataApiSchemas(schemas: string[]): Promise<DataApiState>;
+  sslEnforcement(): Promise<SslEnforcementState>;
+  setSslEnforcement(enforced: boolean): Promise<SslEnforcementState>;
+  networkRestrictions(): Promise<NetworkRestrictionsState>;
+  pooler(): Promise<PoolerState>;
+}
+
 export interface SupabaseTransportOptions {
   projectRef: string;
   /** Personal access token. Omit (or set to "proxy-injected") when a proxy adds the Authorization header. */
@@ -196,12 +235,14 @@ export interface SupabaseTransportOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-export interface SupabaseTransport extends SqlTransport {
+export interface SupabaseTransport extends SqlTransport, ProjectSettingsApi {
   readonly projectRef: string;
-  dataApi(): Promise<DataApiState>;
 }
 
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
+/** Supavisor's pool size when the project keeps the compute tier's default (Nano and Micro). */
+export const DEFAULT_POOLER_POOL_SIZE = 15;
+const OPEN_CIDRS = new Set(['0.0.0.0/0', '::/0']);
 
 export function createSupabaseTransport(options: SupabaseTransportOptions): SupabaseTransport {
   if (!/^[a-z]{20}$/.test(options.projectRef)) throw new Error(`"${options.projectRef}" is not a Supabase project ref (20 lower-case letters)`);
@@ -212,7 +253,12 @@ export function createSupabaseTransport(options: SupabaseTransportOptions): Supa
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  async function call(method: 'GET' | 'POST', route: string, body?: unknown): Promise<{ status: number; json: unknown }> {
+  type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
+  /**
+   * `sensitive`: the response may carry a secret or connection details, so a failure never quotes
+   * the body (callers extract the one field they need from a successful response).
+   */
+  async function call(method: Method, route: string, body?: unknown, opts: { sensitive?: boolean } = {}): Promise<{ status: number; json: unknown }> {
     for (let attempt = 1; ; attempt++) {
       let res: Response;
       try {
@@ -245,10 +291,8 @@ export function createSupabaseTransport(options: SupabaseTransportOptions): Supa
       }
       if (!res.ok) {
         const message = (json as { message?: unknown } | null)?.message;
-        throw new ManagementApiError(
-          res.status,
-          `Supabase Management API ${method} ${route} failed (HTTP ${res.status}): ${typeof message === 'string' ? message.trim() : text.slice(0, 500)}`,
-        );
+        const detail = opts.sensitive ? 'response not shown' : typeof message === 'string' ? message.trim() : text.slice(0, 500);
+        throw new ManagementApiError(res.status, `Supabase Management API ${method} ${route} failed (HTTP ${res.status}): ${detail}`);
       }
       return { status: res.status, json };
     }
@@ -261,6 +305,20 @@ export function createSupabaseTransport(options: SupabaseTransportOptions): Supa
     return [];
   }
   const query = (sql: string, params: unknown[] = []) => batch(params.length ? inlineParams(sql, params) : sql);
+  const failed = (err: unknown) => (err as Error).message;
+
+  /** Keeps `db_schema` only: the rest of a /postgrest response (JWT secret included) is dropped here. */
+  function dataApiState(json: unknown, verb: string): DataApiState {
+    const dbSchema = (json as { db_schema?: unknown } | null)?.db_schema;
+    if (typeof dbSchema !== 'string') return { exposedSchemas: null, note: `Data API setting not readable (no db_schema in the ${verb} response)` };
+    const schemas = dbSchema.split(',').map((x) => x.trim()).filter(Boolean);
+    return { exposedSchemas: schemas, note: schemas.length ? `Data API enabled, exposed schemas: ${schemas.join(', ')}` : 'Data API off (no exposed schema)' };
+  }
+  function sslState(json: unknown): SslEnforcementState {
+    const database = (json as { currentConfig?: { database?: unknown } } | null)?.currentConfig?.database;
+    if (typeof database !== 'boolean') return { enforced: null, note: 'SSL enforcement setting not readable (no currentConfig.database in the response)' };
+    return { enforced: database, note: database ? 'SSL enforced on database connections' : 'SSL NOT enforced on database connections (unencrypted connections accepted)' };
+  }
 
   return {
     label: `supabase project ${options.projectRef} (Management API)`,
@@ -270,13 +328,56 @@ export function createSupabaseTransport(options: SupabaseTransportOptions): Supa
     db: createProxyDb(query),
     async dataApi() {
       try {
-        const { json } = await call('GET', '/postgrest');
-        const dbSchema = (json as { db_schema?: unknown } | null)?.db_schema;
-        if (typeof dbSchema !== 'string') return { exposedSchemas: null, note: 'Data API setting not readable (no db_schema in the response)' };
-        const schemas = dbSchema.split(',').map((s) => s.trim()).filter(Boolean);
-        return { exposedSchemas: schemas, note: schemas.length ? `Data API enabled, exposed schemas: ${schemas.join(', ')}` : 'Data API exposes no schema' };
+        return dataApiState((await call('GET', '/postgrest', undefined, { sensitive: true })).json, 'GET');
       } catch (err) {
-        return { exposedSchemas: null, note: `Data API setting not readable: ${(err as Error).message}` };
+        return { exposedSchemas: null, note: `Data API setting not readable: ${failed(err)}` };
+      }
+    },
+    async setDataApiSchemas(schemas) {
+      return dataApiState((await call('PATCH', '/postgrest', { db_schema: schemas.join(', ') }, { sensitive: true })).json, 'PATCH');
+    },
+    async sslEnforcement() {
+      try {
+        return sslState((await call('GET', '/ssl-enforcement')).json);
+      } catch (err) {
+        return { enforced: null, note: `SSL enforcement setting not readable: ${failed(err)}` };
+      }
+    },
+    async setSslEnforcement(enforced) {
+      return sslState((await call('PUT', '/ssl-enforcement', { requestedConfig: { database: enforced } })).json);
+    },
+    async networkRestrictions() {
+      try {
+        const { json } = await call('GET', '/network-restrictions');
+        const config = (json as { config?: { dbAllowedCidrs?: unknown; dbAllowedCidrsV6?: unknown } } | null)?.config;
+        if (!config || typeof config !== 'object') return { openToAll: null, cidrs: [], note: 'network restrictions not readable (no config in the response)' };
+        const cidrs = [config.dbAllowedCidrs, config.dbAllowedCidrsV6].flatMap((v) => (Array.isArray(v) ? v.map(String) : []));
+        const openToAll = cidrs.some((c) => OPEN_CIDRS.has(c));
+        return {
+          openToAll,
+          cidrs,
+          note: openToAll ? 'database reachable from any IP address (no network restrictions)' : `database reachable only from ${cidrs.join(', ') || 'no address'}`,
+        };
+      } catch (err) {
+        return { openToAll: null, cidrs: [], note: `network restrictions not readable: ${failed(err)}` };
+      }
+    },
+    async pooler() {
+      try {
+        // The response also carries connection strings and the database host: sensitive, and only two numbers are kept.
+        const { json } = await call('GET', '/config/database/pooler', undefined, { sensitive: true });
+        const entries = (Array.isArray(json) ? json : [json]) as { database_type?: unknown; default_pool_size?: unknown; max_client_conn?: unknown }[];
+        const primary = entries.find((e) => e?.database_type === 'PRIMARY') ?? entries[0];
+        if (!primary) return { poolSize: null, maxClientConn: null, note: 'connection pooler settings not readable (empty response)' };
+        const poolSize = typeof primary.default_pool_size === 'number' ? primary.default_pool_size : null;
+        const maxClientConn = typeof primary.max_client_conn === 'number' ? primary.max_client_conn : null;
+        return {
+          poolSize,
+          maxClientConn,
+          note: `connection pooler: ${poolSize ?? `${DEFAULT_POOLER_POOL_SIZE} (compute default)`} server connections per user and database in session mode, ${maxClientConn ?? '200 (compute default)'} client connections`,
+        };
+      } catch (err) {
+        return { poolSize: null, maxClientConn: null, note: `connection pooler settings not readable: ${failed(err)}` };
       }
     },
     close: async () => undefined,
@@ -345,19 +446,103 @@ export const DATA_API_ROLES = ['anon', 'authenticated', 'service_role'] as const
 export const FILES_BUCKET_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 export const FILES_BUCKET_SIZE_LIMIT = 15 * 1024 * 1024;
 const BUCKET_NAME = /^[a-z0-9][a-z0-9-]{1,62}$/;
+/** Schemas that are not in the repository and get dropped: the wave 3 QA probe (tables t, u, function f; December 2026). */
+export const LEFTOVER_SCHEMAS = ['ias_probe'] as const;
+/** The event trigger that turns row level security on for tables created outside provisioning (Supabase lets `postgres` own one). */
+export const RLS_EVENT_TRIGGER = 'ias_ensure_rls';
 
 export interface HardeningOptions {
   filesBucket: string;
   backupsBucket: string;
+  /** Data API (PostgREST): 'off' turns it off through the Management API (default); 'keep' only reports it. */
+  dataApi?: 'off' | 'keep';
+  /** SSL enforcement on database connections: 'on' enables it through the Management API (default); 'keep' only reports it. */
+  sslEnforcement?: 'on' | 'keep';
 }
 
 export interface HardeningResult {
   rlsTables: number;
+  /** Roles stripped of every privilege (PUBLIC always; the Data API roles when the server has them). */
   revokedFrom: string[];
   buckets: string[];
+  /** Whether the RLS event trigger exists after this run (plain Postgres without superuser: unavailable). */
+  rlsEventTrigger: 'present' | 'unavailable';
+  droppedSchemas: string[];
 }
 
-/** Supabase-specific: RLS everywhere, nothing for the Data API roles, private buckets. Harmless on plain Postgres. */
+/**
+ * Statements that leave the application schemas closed to everyone but their owner: PUBLIC (whose
+ * USAGE on `public` Supabase grants by default, and whose EXECUTE every new function gets) and the
+ * Data API roles lose schema usage, table, sequence and routine privileges, now and by default for
+ * what the owner creates later. All idempotent.
+ */
+export function revokeStatements(grantees: readonly string[]): string[] {
+  const list = grantees.join(', ');
+  return [
+    `CREATE SCHEMA IF NOT EXISTS "drizzle";`,
+    `REVOKE ALL ON SCHEMA public FROM ${list};`,
+    `REVOKE ALL ON SCHEMA "drizzle" FROM ${list};`,
+    `REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${list};`,
+    `REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${list};`,
+    `REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM ${list};`,
+    `REVOKE ALL ON ALL TABLES IN SCHEMA "drizzle" FROM ${list};`,
+    `REVOKE ALL ON ALL SEQUENCES IN SCHEMA "drizzle" FROM ${list};`,
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM ${list};`,
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM ${list};`,
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON ROUTINES FROM ${list};`,
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA "drizzle" REVOKE ALL ON TABLES FROM ${list};`,
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA "drizzle" REVOKE ALL ON SEQUENCES FROM ${list};`,
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA "drizzle" REVOKE ALL ON ROUTINES FROM ${list};`,
+  ];
+}
+
+/**
+ * Creates (or refreshes) the event trigger that enables row level security on every table created
+ * in `public` from now on, so a table added by hand (dashboard, a future migration path) is never
+ * readable through the Data API roles. Replaces the hand-made `ensure_rls`/`rls_auto_enable` pair
+ * of the first deployment. Needs Supabase (where `postgres` may own event triggers) or a superuser:
+ * elsewhere the block gives up cleanly and leaves nothing behind.
+ */
+export const RLS_EVENT_TRIGGER_SQL = `DO $ias$
+BEGIN
+  BEGIN
+    EXECUTE 'DROP EVENT TRIGGER IF EXISTS ensure_rls';
+    EXECUTE 'DROP FUNCTION IF EXISTS public.rls_auto_enable()';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'legacy ensure_rls kept: %', SQLERRM;
+  END;
+  BEGIN
+    EXECUTE $fn$
+      CREATE OR REPLACE FUNCTION public.ias_rls_auto_enable() RETURNS event_trigger
+      LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $body$
+      DECLARE cmd record;
+      BEGIN
+        FOR cmd IN
+          SELECT * FROM pg_event_trigger_ddl_commands()
+          WHERE object_type IN ('table', 'partitioned table') AND schema_name = 'public'
+        LOOP
+          BEGIN
+            EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', cmd.objid::regclass);
+          EXCEPTION WHEN OTHERS THEN
+            RAISE WARNING 'ias_rls_auto_enable: could not enable row level security on %: %', cmd.object_identity, SQLERRM;
+          END;
+        END LOOP;
+      END
+      $body$
+    $fn$;
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ias_rls_auto_enable() FROM PUBLIC';
+    IF NOT EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtname = '${RLS_EVENT_TRIGGER}') THEN
+      EXECUTE $et$CREATE EVENT TRIGGER ${RLS_EVENT_TRIGGER} ON ddl_command_end
+        WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+        EXECUTE FUNCTION public.ias_rls_auto_enable()$et$;
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN
+    EXECUTE 'DROP FUNCTION IF EXISTS public.ias_rls_auto_enable()';
+    RAISE NOTICE '${RLS_EVENT_TRIGGER} not created: %', SQLERRM;
+  END;
+END $ias$;`;
+
+/** Supabase-specific: RLS everywhere, nothing for PUBLIC or the Data API roles, private buckets. Harmless on plain Postgres. */
 export async function hardenSupabase(t: SqlTransport, options: HardeningOptions, log: Log): Promise<HardeningResult> {
   for (const name of [options.filesBucket, options.backupsBucket]) {
     if (!BUCKET_NAME.test(name)) throw new Error(`"${name}" is not a valid bucket name (lower-case letters, digits and dashes)`);
@@ -373,26 +558,37 @@ END $ias$;`);
   );
   log(`  row level security on ${Number(rls?.n ?? 0)} table(s)`);
 
+  // The event trigger keeps it that way for tables created outside provisioning.
+  await t.batch(`SET LOCAL client_min_messages = warning;\n${RLS_EVENT_TRIGGER_SQL}`);
+  const [trigger] = await t.query(`SELECT EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtname = ${literal(RLS_EVENT_TRIGGER)}) AS present`);
+  const rlsEventTrigger: HardeningResult['rlsEventTrigger'] = trigger?.present === true ? 'present' : 'unavailable';
+  log(
+    rlsEventTrigger === 'present'
+      ? `  event trigger ${RLS_EVENT_TRIGGER}: new tables in public get row level security automatically`
+      : `  event trigger ${RLS_EVENT_TRIGGER}: not available on this server (needs Supabase or a superuser); not Supabase, so nothing is exposed`,
+  );
+
   const roles = (await t.query(`SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role') ORDER BY 1`)).map((r) =>
     String(r.rolname),
   );
-  if (roles.length) {
-    const list = roles.join(', ');
-    // Existing objects, then the defaults for whatever this role creates later (migrations run as the same role).
-    await t.batch(
-      [
-        `REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${list};`,
-        `REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${list};`,
-        `REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM ${list};`,
-        `ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM ${list};`,
-        `ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM ${list};`,
-        `ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON ROUTINES FROM ${list};`,
-      ].join('\n'),
-    );
-    log(`  revoked every privilege on public from ${list} (and by default for new objects)`);
-  } else {
-    log('  no Data API roles on this server (not Supabase): nothing to revoke');
+  // PUBLIC first: Supabase grants USAGE on public to everyone, and Postgres gives every new function EXECUTE for PUBLIC.
+  const grantees = ['PUBLIC', ...roles];
+  await t.batch(`SET LOCAL client_min_messages = warning;\n${revokeStatements(grantees).join('\n')}`);
+  log(
+    roles.length
+      ? `  revoked every privilege on the public and drizzle schemas, tables, sequences and functions from ${grantees.join(', ')} (and by default for new objects)`
+      : '  revoked every privilege on the public and drizzle schemas from PUBLIC (no Data API roles on this server: not Supabase)',
+  );
+
+  const droppedSchemas: string[] = [];
+  for (const name of LEFTOVER_SCHEMAS) {
+    const [row] = await t.query(`SELECT to_regnamespace(${literal(name)}) IS NOT NULL AS present`);
+    if (row?.present === true) {
+      await t.batch(`DROP SCHEMA "${name}" CASCADE;`);
+      droppedSchemas.push(name);
+    }
   }
+  if (droppedSchemas.length) log(`  dropped leftover schema(s) not in the repository: ${droppedSchemas.join(', ')}`);
 
   const [storage] = await t.query(`SELECT to_regclass('storage.buckets') IS NOT NULL AS present`);
   const buckets: string[] = [];
@@ -412,7 +608,55 @@ END $ias$;`);
   } else {
     log('  no storage schema on this server (not Supabase): no buckets created');
   }
-  return { rlsTables: Number(rls?.n ?? 0), revokedFrom: roles, buckets };
+  return { rlsTables: Number(rls?.n ?? 0), revokedFrom: grantees, buckets, rlsEventTrigger, droppedSchemas };
+}
+
+export interface ProjectSettingsReport {
+  dataApi: DataApiState;
+  sslEnforcement: SslEnforcementState;
+  networkRestrictions: NetworkRestrictionsState;
+  pooler: PoolerState;
+}
+
+/**
+ * The part of the hardening that lives outside SQL: turns the Data API off and SSL enforcement on
+ * (unless told to keep them), and reads the network restrictions and pooler settings for the report.
+ * A Management API refusal is reported (and fails the verification), never thrown.
+ */
+export async function applyProjectSettings(api: ProjectSettingsApi, options: HardeningOptions, log: Log): Promise<ProjectSettingsReport> {
+  const message = (err: unknown) => (err as Error).message;
+  let dataApi: DataApiState;
+  if ((options.dataApi ?? 'off') === 'off') {
+    try {
+      dataApi = await api.setDataApiSchemas([]);
+      log(`  Data API turned off: ${dataApi.note}`);
+    } catch (err) {
+      dataApi = { exposedSchemas: null, note: `Data API could not be turned off: ${message(err)}` };
+      log(`  ${dataApi.note}`);
+    }
+  } else {
+    dataApi = await api.dataApi();
+    log(`  ${dataApi.note} (kept as is: --data-api keep)`);
+  }
+
+  let ssl = await api.sslEnforcement();
+  if ((options.sslEnforcement ?? 'on') === 'on' && ssl.enforced !== true) {
+    try {
+      ssl = await api.setSslEnforcement(true);
+      log(`  SSL enforcement turned on: ${ssl.note}`);
+    } catch (err) {
+      ssl = { enforced: ssl.enforced, note: `SSL enforcement could not be turned on: ${message(err)}` };
+      log(`  ${ssl.note}`);
+    }
+  } else {
+    log(`  ${ssl.note}`);
+  }
+
+  const networkRestrictions = await api.networkRestrictions();
+  log(`  ${networkRestrictions.note}`);
+  const pooler = await api.pooler();
+  log(`  ${pooler.note}`);
+  return { dataApi, sslEnforcement: ssl, networkRestrictions, pooler };
 }
 
 export interface OwnerSpec {
@@ -536,8 +780,19 @@ export interface VerifyOptions {
   migrationsFolder: string;
   owners: OwnerSpec[];
   supabase: HardeningOptions | null;
-  dataApi?: DataApiState | null;
+  /** Project settings read through the Management API (null with --via pg). */
+  project?: ProjectSettingsReport | null;
 }
+
+/** Schemas a Supabase project (or plain Postgres) has besides ours; anything else is reported as not in the repository. */
+export const PLATFORM_SCHEMAS = [
+  'public', 'drizzle', 'auth', 'storage', 'realtime', 'extensions', 'graphql', 'graphql_public', 'vault', 'pgbouncer', 'pgsodium',
+  'pgsodium_masks', 'net', 'supabase_functions', 'supabase_migrations', 'cron', 'pgtle', '_realtime', '_analytics', 'dbdev', 'pgmq',
+  'topology', 'tiger', 'tiger_data',
+];
+
+/** Server connections the application needs at once (see docs/OPERATIONS.md, "Connection budget"). */
+export const CONNECTION_BUDGET = { api: DEFAULT_API_POOL_MAX, worker: DEFAULT_WORKER_POOL_MAX, migration: 1 } as const;
 
 /** Table names of the Drizzle schema (what a complete database must have). */
 export function schemaTableNames(): string[] {
@@ -570,15 +825,57 @@ export async function verify(t: SqlTransport, options: VerifyOptions): Promise<C
   const missingConstraints = options.guards.constraints.filter((name) => !constraints.has(name));
   check('guard checks', missingConstraints.length === 0, `${options.guards.constraints.length - missingConstraints.length}/${options.guards.constraints.length}${missingConstraints.length ? `; missing: ${missingConstraints.join(', ')}` : ''}`);
 
+  const extraSchemas = (
+    await t.query(
+      `SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema' AND nspname NOT IN (${PLATFORM_SCHEMAS.map(literal).join(', ')}) ORDER BY 1`,
+    )
+  ).map((r) => String(r.nspname));
+  check('schemas', extraSchemas.length === 0, extraSchemas.length ? `not in the repository: ${extraSchemas.join(', ')}` : 'public and drizzle (plus the platform schemas)', true);
+
   if (options.supabase) {
     const [rls] = await t.query(
       `SELECT count(*)::int AS total, (count(*) FILTER (WHERE c.relrowsecurity))::int AS enabled FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`,
     );
     check('row level security', Number(rls?.enabled) === Number(rls?.total) && Number(rls?.total) > 0, `${Number(rls?.enabled)}/${Number(rls?.total)} tables`);
-    const [grants] = await t.query(
-      `SELECT count(*)::int AS n FROM information_schema.role_table_grants WHERE table_schema = 'public' AND grantee IN ('anon', 'authenticated', 'service_role')`,
+    const [trigger] = await t.query(`SELECT EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtname = ${literal(RLS_EVENT_TRIGGER)}) AS present`);
+    check(
+      'RLS event trigger',
+      trigger?.present === true,
+      trigger?.present === true ? `${RLS_EVENT_TRIGGER} enables row level security on new tables` : `${RLS_EVENT_TRIGGER} missing (plain Postgres without superuser: expected)`,
+      true,
     );
-    check('Data API roles without privileges', Number(grants?.n) === 0, `${Number(grants?.n)} table grant(s) to anon/authenticated/service_role`);
+    const roles = (await t.query(`SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role') ORDER BY 1`)).map((r) => String(r.rolname));
+    if (roles.length) {
+      // has_*_privilege sees grants from any grantor, PUBLIC's included (information_schema only shows the caller's).
+      const list = roles.map(literal).join(', ');
+      const [p] = await t.query(
+        `SELECT
+           (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN pg_roles r
+             WHERE n.nspname IN ('public', 'drizzle') AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND r.rolname IN (${list})
+               AND has_table_privilege(r.rolname, c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))::int AS tables,
+           (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN pg_roles r
+             WHERE n.nspname IN ('public', 'drizzle') AND c.relkind = 'S' AND r.rolname IN (${list})
+               AND has_sequence_privilege(r.rolname, c.oid, 'USAGE, SELECT, UPDATE'))::int AS sequences,
+           (SELECT count(*) FROM pg_roles r WHERE r.rolname IN (${list})
+               AND (has_schema_privilege(r.rolname, 'public', 'USAGE, CREATE') OR has_schema_privilege(r.rolname, 'drizzle', 'USAGE, CREATE')))::int AS schemas,
+           (SELECT count(*) FROM pg_proc f JOIN pg_namespace n ON n.oid = f.pronamespace CROSS JOIN pg_roles r
+             WHERE n.nspname IN ('public', 'drizzle') AND r.rolname IN (${list}) AND has_function_privilege(r.rolname, f.oid, 'EXECUTE'))::int AS functions`,
+      );
+      const left = [
+        [Number(p?.schemas), 'schema usage'],
+        [Number(p?.tables), 'table'],
+        [Number(p?.sequences), 'sequence'],
+        [Number(p?.functions), 'function'],
+      ] as const;
+      const remaining = left.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what} privilege(s)`);
+      check(
+        'Data API roles without privileges',
+        remaining.length === 0,
+        remaining.length ? `${roles.join('/')} still hold ${remaining.join(', ')}` : `${roles.join('/')} hold no schema, table, sequence or function privilege in public or drizzle`,
+      );
+    } else {
+      check('Data API roles without privileges', true, 'no Data API roles on this server (not Supabase)');
+    }
     const [storage] = await t.query(`SELECT to_regclass('storage.buckets') IS NOT NULL AS present`);
     if (storage?.present === true) {
       const wanted = [options.supabase.filesBucket, options.supabase.backupsBucket];
@@ -589,14 +886,33 @@ export async function verify(t: SqlTransport, options: VerifyOptions): Promise<C
     } else {
       check('buckets', false, 'storage schema not found');
     }
-    if (options.dataApi) {
-      const exposesPublic = options.dataApi.exposedSchemas?.includes('public') ?? false;
+    if (options.project) {
+      const { dataApi, sslEnforcement, networkRestrictions, pooler } = options.project;
+      const wantOff = (options.supabase.dataApi ?? 'off') === 'off';
+      const off = dataApi.exposedSchemas !== null && dataApi.exposedSchemas.length === 0;
+      const exposesPublic = dataApi.exposedSchemas?.includes('public') ?? true;
       check(
         'Data API',
-        !exposesPublic,
-        exposesPublic
-          ? `${options.dataApi.note}. The roles have no privileges and RLS is on, so it returns nothing; still, the owner should turn the Data API off (Project Settings → Data API) or remove "public" from the exposed schemas`
-          : options.dataApi.note,
+        wantOff ? off : !exposesPublic,
+        off || !exposesPublic
+          ? dataApi.note
+          : `${dataApi.note}. RLS is on and the roles have no privileges, so it returns nothing; turn it off with db:provision (default) or in Project Settings → Data API`,
+        !wantOff,
+      );
+      const wantSsl = (options.supabase.sslEnforcement ?? 'on') === 'on';
+      check('SSL enforcement', sslEnforcement.enforced === true, sslEnforcement.note, !wantSsl);
+      check(
+        'network restrictions',
+        networkRestrictions.openToAll === false,
+        networkRestrictions.openToAll === false ? networkRestrictions.note : `${networkRestrictions.note}; restrict to Render's outbound IPs at go-live (docs/OPERATIONS.md section 3)`,
+        true,
+      );
+      const poolSize = pooler.poolSize ?? DEFAULT_POOLER_POOL_SIZE;
+      const needed = CONNECTION_BUDGET.api + CONNECTION_BUDGET.worker + CONNECTION_BUDGET.migration;
+      check(
+        'connection pooler',
+        pooler.poolSize !== null || pooler.note.includes('compute default') ? poolSize >= needed : false,
+        `${pooler.note}; the API (${CONNECTION_BUDGET.api}) + worker (${CONNECTION_BUDGET.worker}) + a pre-deploy migration (${CONNECTION_BUDGET.migration}) need ${needed}`,
         true,
       );
     }
@@ -641,8 +957,8 @@ export interface ProvisionOptions {
   teamAppUrl: string;
   /** Supabase hardening + buckets; null skips the step (plain Postgres). */
   supabase: HardeningOptions | null;
-  /** Reads the Data API setting (Management API transport only). */
-  dataApi?: () => Promise<DataApiState>;
+  /** Data API / SSL enforcement / network / pooler settings (Management API transport only). */
+  projectSettings?: ProjectSettingsApi;
   reissueInvites?: boolean;
   /** Extra data seeders run after the built-in ones (e.g. the full price book import). */
   extraSeeds?: { name: string; run: (db: Database) => Promise<string | void> }[];
@@ -657,7 +973,8 @@ export interface ProvisionReport {
   migrations: MigrationsResult;
   guards: GuardsResult;
   hardening: HardeningResult | null;
-  dataApi: DataApiState | null;
+  /** Project settings after the run (null without the Management API). */
+  project: ProjectSettingsReport | null;
   settingsCreated: boolean;
   /** Result of the forced Housecall refresh (`refreshPriceBook`), null when not requested. */
   priceBookRefresh: HousecallSeedResult | null;
@@ -682,13 +999,14 @@ export async function provision(options: ProvisionOptions): Promise<ProvisionRep
   log(`  ${guards.triggers.length} triggers, ${guards.constraints.length} checks (re)applied`);
 
   let hardening: HardeningResult | null = null;
-  let dataApi: DataApiState | null = null;
+  let project: ProjectSettingsReport | null = null;
   if (options.supabase) {
     log('3. Supabase hardening');
     hardening = await hardenSupabase(t, options.supabase, log);
-    if (options.dataApi) {
-      dataApi = await options.dataApi();
-      log(`  ${dataApi.note}`);
+    if (options.projectSettings) {
+      project = await applyProjectSettings(options.projectSettings, options.supabase, log);
+    } else {
+      log('  project settings (Data API, SSL enforcement, network restrictions, pooler): only through --via supabase; see docs/OPERATIONS.md section 3');
     }
   } else {
     log('3. Supabase hardening: skipped (not a Supabase database)');
@@ -728,11 +1046,11 @@ export async function provision(options: ProvisionOptions): Promise<ProvisionRep
   if (!options.owners.length) log('  none requested (--owner "Name <email>")');
 
   log('6. Verification');
-  const checks = await verify(t, { guards, migrationsFolder: folder, owners: options.owners, supabase: options.supabase, dataApi });
+  const checks = await verify(t, { guards, migrationsFolder: folder, owners: options.owners, supabase: options.supabase, project });
   for (const c of checks) log(`  [${c.ok ? 'ok' : c.warning ? 'warn' : 'MISSING'}] ${c.name}: ${c.detail}`);
   const ok = checks.every((c) => c.ok || c.warning);
   log(ok ? 'Database ready.' : 'Database NOT ready: see the items marked MISSING.');
-  return { transport: t.label, migrations, guards, hardening, dataApi, settingsCreated: seeded.settingsCreated, priceBookRefresh, owners, checks, ok };
+  return { transport: t.label, migrations, guards, hardening, project, settingsCreated: seeded.settingsCreated, priceBookRefresh, owners, checks, ok };
 }
 
 // ---------------------------------------------------------------------------
@@ -756,6 +1074,9 @@ Options:
                             (services.csv, materials.csv in src/db/seed-data/housecall or PRICEBOOK_DIR); overwrites
                             prices, costs, texts and active flags edited in the app. Default: only add missing items.
   --hardening <auto|on|off> Supabase hardening (default auto: on for --via supabase or a *.supabase.co/.com host)
+  --data-api <off|keep>     --via supabase only: turn the Data API off (default) or leave it and only report it
+  --ssl-enforcement <on|keep>
+                            --via supabase only: enforce SSL on database connections (default) or only report it
   --files-bucket <name>     storage bucket for files (default: SUPABASE_FILES_BUCKET or ias-files)
   --backups-bucket <name>   storage bucket for backups (default: SUPABASE_BACKUPS_BUCKET or ias-backups)
   -h, --help`;
@@ -778,6 +1099,8 @@ export async function main(argv: string[], io: CliIo = { out: (l) => process.std
     'reissue-invites'?: boolean;
     'refresh-pricebook'?: boolean;
     hardening?: string;
+    'data-api'?: string;
+    'ssl-enforcement'?: string;
     'files-bucket'?: string;
     'backups-bucket'?: string;
     help?: boolean;
@@ -796,6 +1119,8 @@ export async function main(argv: string[], io: CliIo = { out: (l) => process.std
         'reissue-invites': { type: 'boolean' },
         'refresh-pricebook': { type: 'boolean' },
         hardening: { type: 'string' },
+        'data-api': { type: 'string' },
+        'ssl-enforcement': { type: 'string' },
         'files-bucket': { type: 'string' },
         'backups-bucket': { type: 'string' },
         help: { type: 'boolean', short: 'h' },
@@ -820,18 +1145,24 @@ export async function main(argv: string[], io: CliIo = { out: (l) => process.std
     const via = values.via ?? (projectRef ? 'supabase' : 'pg');
     const hardeningMode = values.hardening ?? 'auto';
     if (!['auto', 'on', 'off'].includes(hardeningMode)) throw new Error('--hardening must be auto, on or off');
+    const dataApiMode = values['data-api'] ?? 'off';
+    if (dataApiMode !== 'off' && dataApiMode !== 'keep') throw new Error('--data-api must be off or keep');
+    const sslMode = values['ssl-enforcement'] ?? 'on';
+    if (sslMode !== 'on' && sslMode !== 'keep') throw new Error('--ssl-enforcement must be on or keep');
     const buckets: HardeningOptions = {
       filesBucket: values['files-bucket'] ?? io.env.SUPABASE_FILES_BUCKET ?? 'ias-files',
       backupsBucket: values['backups-bucket'] ?? io.env.SUPABASE_BACKUPS_BUCKET ?? 'ias-backups',
+      dataApi: dataApiMode,
+      sslEnforcement: sslMode,
     };
 
     let supabase: HardeningOptions | null;
-    let dataApi: (() => Promise<DataApiState>) | undefined;
+    let projectSettings: ProjectSettingsApi | undefined;
     if (via === 'supabase') {
       if (!projectRef) throw new Error('--via supabase needs --project <ref> (or SUPABASE_PROJECT_REF)');
       const sb = createSupabaseTransport({ projectRef, accessToken: io.env.SUPABASE_ACCESS_TOKEN });
       transport = sb;
-      dataApi = () => sb.dataApi();
+      projectSettings = sb;
       supabase = hardeningMode === 'off' ? null : buckets;
     } else if (via === 'pg') {
       const url = values['database-url'] ?? io.env.DATABASE_URL;
@@ -849,7 +1180,7 @@ export async function main(argv: string[], io: CliIo = { out: (l) => process.std
       language,
       teamAppUrl: values['team-app-url'] ?? io.env.PUBLIC_TEAM_APP_URL ?? 'https://team.iasflorida.com',
       supabase,
-      ...(dataApi ? { dataApi } : {}),
+      ...(projectSettings ? { projectSettings } : {}),
       reissueInvites: values['reissue-invites'] ?? false,
       refreshPriceBook: values['refresh-pricebook'] ?? false,
       log: io.out,
