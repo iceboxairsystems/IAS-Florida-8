@@ -3,6 +3,7 @@
  * conversion to and from the API's finding.
  */
 import {
+  DEFAULT_GENERAL_CHECKLIST,
   DEFAULT_MAINTENANCE_CHECKLIST,
   DEFAULT_READINGS,
   worstFindingResult,
@@ -16,7 +17,12 @@ export interface ChecklistEntry {
   note?: string;
 }
 
+/** One piece of equipment, or the visit's general findings (ducts, drains, thermostat…). */
+export type InspectionScope = 'unit' | 'general';
+
 export interface InspectionForm {
+  /** Which default checklist applies. Drafts saved before this field existed are unit inspections. */
+  scope?: InspectionScope;
   /** Item key (default checklist key or free text) → result and note. */
   checklist: Record<string, ChecklistEntry>;
   /** Items typed by the technician, in the order they were added. */
@@ -30,9 +36,16 @@ export interface InspectionForm {
 }
 
 export const DEFAULT_KEYS = DEFAULT_MAINTENANCE_CHECKLIST.map((c) => c.key);
+export const GENERAL_KEYS = DEFAULT_GENERAL_CHECKLIST.map((c) => c.key);
 
-export function emptyInspection(): InspectionForm {
+/** The default checklist keys for a form's scope. */
+export function defaultKeys(form: Pick<InspectionForm, 'scope'>): readonly string[] {
+  return form.scope === 'general' ? GENERAL_KEYS : DEFAULT_KEYS;
+}
+
+export function emptyInspection(scope: InspectionScope = 'unit'): InspectionForm {
   return {
+    scope,
     checklist: {},
     extraItems: [],
     readings: {},
@@ -42,19 +55,25 @@ export function emptyInspection(): InspectionForm {
   };
 }
 
-export function inspectionFromFinding(finding: FindingDto | undefined): InspectionForm {
-  if (!finding) return emptyInspection();
+/** Form for a saved finding (its scope follows the finding), or an empty one for the given scope. */
+export function inspectionFromFinding(
+  finding: FindingDto | undefined,
+  scope: InspectionScope = finding ? (finding.equipmentId ? 'unit' : 'general') : 'unit',
+): InspectionForm {
+  if (!finding) return emptyInspection(scope);
+  const defaults = defaultKeys({ scope });
   const checklist: Record<string, ChecklistEntry> = {};
   const extraItems: string[] = [];
   for (const c of finding.checklist) {
     checklist[c.item] = { result: c.result, ...(c.note ? { note: c.note } : {}) };
-    if (!DEFAULT_KEYS.includes(c.item)) extraItems.push(c.item);
+    if (!defaults.includes(c.item)) extraItems.push(c.item);
   }
   const readings: Record<string, string> = {};
   for (const [key, value] of Object.entries(finding.readings)) readings[key] = String(value);
   const results = finding.checklist.map((c) => c.result);
   const auto = results.length ? worstFindingResult(results) : 'ok';
   return {
+    scope,
     checklist,
     extraItems,
     readings,
@@ -64,9 +83,10 @@ export function inspectionFromFinding(finding: FindingDto | undefined): Inspecti
   };
 }
 
-/** Every item in display order: the default list, then the technician's own. */
+/** Every item in display order: the scope's default list, then the technician's own. */
 export function itemOrder(form: InspectionForm): string[] {
-  return [...DEFAULT_KEYS, ...form.extraItems.filter((i) => !DEFAULT_KEYS.includes(i))];
+  const defaults = defaultKeys(form);
+  return [...defaults, ...form.extraItems.filter((i) => !defaults.includes(i))];
 }
 
 export function checkedCount(form: InspectionForm): number {

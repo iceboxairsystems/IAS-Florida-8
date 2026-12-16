@@ -2,16 +2,19 @@ import { describe, expect, it } from 'vitest';
 import type { EquipmentDto, FindingDto } from '@ias/shared';
 import {
   DEFAULT_KEYS,
+  GENERAL_KEYS,
   checkedCount,
   emptyInspection,
   inspectionFromFinding,
   inspectionPayload,
   isInspectionEmpty,
+  itemOrder,
   markRestOk,
   overallResult,
   readingsPayload,
 } from './inspection';
 import { summaryFromFindings } from './workSummary';
+import { checklistItemLabel } from '@ias/shared';
 
 const finding = (over: Partial<FindingDto> = {}): FindingDto => ({
   id: 'f1',
@@ -78,6 +81,30 @@ describe('inspection form', () => {
       notes: 'Replace the capacitor.',
       visibleToCustomer: true,
     });
+  });
+
+  it('gives general findings their own short checklist instead of the unit items', () => {
+    const general = emptyInspection('general');
+    expect(GENERAL_KEYS).toEqual(['thermostat', 'ductwork_insulation', 'drain_line_pan', 'electrical_connections', 'vents_registers', 'air_quality']);
+    expect(itemOrder(general)).toEqual(GENERAL_KEYS);
+    expect(itemOrder(general)).not.toContain('compressor_amps');
+    expect(checkedCount(markRestOk(general))).toBe(GENERAL_KEYS.length);
+    // Every key has a label in both languages (the customer app shows them too).
+    for (const key of GENERAL_KEYS) {
+      expect(checklistItemLabel(key, 'en')).not.toBe(key);
+      expect(checklistItemLabel(key, 'es')).not.toBe(key);
+    }
+    expect(checklistItemLabel('air_quality', 'es')).toBe('Calidad del aire y humedad');
+  });
+
+  it('reads the scope from a saved finding and keeps old unit drafts as unit inspections', () => {
+    const saved = inspectionFromFinding(finding({ equipmentId: null, checklist: [{ item: 'thermostat', result: 'ok' }, { item: 'Attic hatch', result: 'attention' }] }));
+    expect(saved.scope).toBe('general');
+    expect(saved.extraItems).toEqual(['Attic hatch']);
+    expect(itemOrder(saved)).toEqual([...GENERAL_KEYS, 'Attic hatch']);
+    expect(inspectionFromFinding(finding()).scope).toBe('unit');
+    const legacy = { ...emptyInspection(), scope: undefined };
+    expect(itemOrder(legacy)).toEqual(DEFAULT_KEYS);
   });
 
   it('keeps a manual overall that differs from the worst item', () => {

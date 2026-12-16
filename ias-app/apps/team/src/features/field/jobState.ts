@@ -12,6 +12,7 @@
  * answers (optimistic UI, rolled back on error).
  */
 import type { JobStatus } from '@ias/shared';
+import { localDate } from '../../lib/time';
 
 export type JobAction = 'en_route' | 'start' | 'pause' | 'resume' | 'complete';
 
@@ -179,8 +180,9 @@ export function pickNextJob<T extends JobStateLike & { window: { start: string }
 export interface UnsignedEstimateWarning {
   /** - `diagnosticOnly`: nothing is signed, so the invoice is just the diagnostic visit (plus any after-hours fee).
    *  - `notBilled`: nothing is signed and no diagnostic fee applies: the estimate's work isn't billed.
-   *  - `partly`: another estimate is signed; only that one is billed. */
-  kind: 'diagnosticOnly' | 'notBilled' | 'partly';
+   *  - `partly`: another estimate is signed; only that one is billed.
+   *  - `draft`: an estimate was built on site but never sent or signed: its work isn't billed. */
+  kind: 'diagnosticOnly' | 'notBilled' | 'partly' | 'draft';
   /** "E-1002, E-1003" */
   numbers: string;
   /** The first unsigned estimate, to let the customer sign it now. */
@@ -188,19 +190,31 @@ export interface UnsignedEstimateWarning {
 }
 
 /**
- * Estimates sent to the customer (or still being viewed) that nobody signed.
- * Completing the job bills only signed work, so the technician is warned first.
+ * Estimates the customer hasn't signed: drafts built on site (the common case: never sent) and
+ * estimates sent or being viewed. Completing the job bills only signed work, so the technician
+ * is warned first.
  */
 export function unsignedEstimateWarning(job: {
   estimates: { id: string; displayNumber: string; status: string }[];
   diagnosticVisit: boolean;
   membership: { plan: string; status: string } | null;
 }): UnsignedEstimateWarning | null {
-  const unsigned = job.estimates.filter((e) => e.status === 'sent' || e.status === 'viewed');
+  const unsigned = job.estimates.filter(
+    (e) => e.status === 'draft' || e.status === 'sent' || e.status === 'viewed',
+  );
   if (!unsigned.length) return null;
   const numbers = unsigned.map((e) => e.displayNumber).join(', ');
   const estimateId = unsigned[0]!.id;
   if (job.estimates.some((e) => e.status === 'approved')) return { kind: 'partly', numbers, estimateId };
+  if (unsigned.some((e) => e.status === 'draft')) return { kind: 'draft', numbers, estimateId };
   const member = job.membership?.plan === 'deep_freeze' && job.membership.status === 'active';
   return { kind: job.diagnosticVisit && !member ? 'diagnosticOnly' : 'notBilled', numbers, estimateId };
+}
+
+/**
+ * True when the arrival window starts on a later Miami day than `today` (YYYY-MM-DD): "on my way"
+ * and "start" then need a confirmation, because they message the customer right away.
+ */
+export function startsOnLaterDay(job: { window: { start: string } | null }, today: string): boolean {
+  return Boolean(job.window) && localDate(job.window!.start) > today;
 }

@@ -193,6 +193,9 @@ export function useJobAction(jobId: string) {
       mergeJob(qc, job);
     },
     onSettled: () => {
+      // The job itself too: after a 409 ("already in progress" from another phone) the rolled-back
+      // snapshot is stale, and the buttons must follow the server's state.
+      void qc.invalidateQueries({ queryKey: fieldKeys.job(jobId), exact: true });
       void qc.invalidateQueries({ queryKey: fieldKeys.myJobsAll });
       void qc.invalidateQueries({ queryKey: fieldKeys.timeline(jobId) });
       void qc.invalidateQueries({ queryKey: fieldKeys.invoices(jobId) });

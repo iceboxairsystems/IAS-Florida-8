@@ -39,6 +39,12 @@ export const fieldDictionaries = defineDictionaries({
     'field.day.jobs': 'Jobs',
     'field.day.finished': 'Finished',
     'field.day.allDone': 'All done for the day. Nice work!',
+    'field.day.canceled': 'Canceled',
+    'field.day.offlineTitle': 'No connection right now',
+    'field.day.offlineHint': 'This day has not been loaded on this phone yet. It appears as soon as you are back online.',
+    'field.day.tryAgain': 'Try again',
+    'field.day.refreshing': 'Refreshing…',
+    'field.day.releaseToRefresh': 'Release to refresh',
 
     'field.next.upNext': 'Up next',
     'field.next.now': 'Happening now',
@@ -66,6 +72,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.action.call': 'Call',
     'field.action.text': 'Text',
     'field.action.failed': "Couldn't update the job",
+    'field.action.laterDayTitle': 'This visit is on {date}',
+    'field.action.laterDayBody': '{name} gets the message right away. Only continue if you are really going there now.',
     'field.action.enRouteDone': 'On your way',
     'field.action.enRouteDoneHint': '{name} got a message that you are on the way.',
     'field.action.startDone': 'Job started',
@@ -213,6 +221,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.invoice.notYetHint':
       'Complete the job and the invoice is made for you, with fees and member discounts applied.',
     'field.invoice.none': 'Nothing to bill',
+    'field.invoice.approvedPending': 'Signed work not invoiced yet',
+    'field.invoice.approvedPendingHint': '{number} was signed after the job was completed. Ask the office to create the invoice.',
     'field.invoice.noneHint':
       'No charges apply to this visit (for example a member visit with no extra work).',
 
@@ -232,15 +242,16 @@ export const fieldDictionaries = defineDictionaries({
     'field.complete.unsignedNotBilled':
       "Only signed work is billed: this estimate's work won't be on the invoice.",
     'field.complete.unsignedPartly': 'Only the signed estimate is billed.',
+    'field.complete.unsignedDraft': 'It was never sent or signed, so its work is not billed. If the customer agrees to it, let them sign first.',
     'field.complete.signFirst': 'Let the customer sign first',
     'field.complete.nextTitle': 'When you complete it',
-    'field.complete.nextInvoice': 'The invoice is created automatically.',
+    'field.complete.nextInvoice': 'If there is anything to bill, the invoice is created automatically.',
     'field.complete.nextInvoiceEstimate':
       'The invoice is created from the signed estimate {number}.',
     'field.complete.nextRules':
       'Diagnostic fee, after-hours fee and member discount are applied for you.',
     'field.complete.nextNotify': 'The customer gets a message that the job is done.',
-    'field.complete.confirm': 'Complete & create invoice',
+    'field.complete.confirm': 'Complete the job',
     'field.complete.done': 'Job completed',
     'field.complete.doneInvoice': 'The invoice is ready to collect.',
     'field.complete.doneNoInvoice': 'Nothing to bill on this visit.',
@@ -284,6 +295,12 @@ export const fieldDictionaries = defineDictionaries({
     'field.day.jobs': 'Trabajos',
     'field.day.finished': 'Terminados',
     'field.day.allDone': 'Terminaste todo por hoy. ¡Buen trabajo!',
+    'field.day.canceled': 'Cancelados',
+    'field.day.offlineTitle': 'Sin conexión ahora mismo',
+    'field.day.offlineHint': 'Este día aún no se ha cargado en este teléfono. Aparece en cuanto vuelvas a tener señal.',
+    'field.day.tryAgain': 'Reintentar',
+    'field.day.refreshing': 'Actualizando…',
+    'field.day.releaseToRefresh': 'Suelta para actualizar',
 
     'field.next.upNext': 'Siguiente',
     'field.next.now': 'En curso',
@@ -311,6 +328,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.action.call': 'Llamar',
     'field.action.text': 'Mensaje',
     'field.action.failed': 'No se pudo actualizar el trabajo',
+    'field.action.laterDayTitle': 'Esta visita es el {date}',
+    'field.action.laterDayBody': '{name} recibe el aviso de inmediato. Continúa solo si de verdad vas ahora.',
     'field.action.enRouteDone': 'En camino',
     'field.action.enRouteDoneHint': '{name} recibió un aviso de que vas en camino.',
     'field.action.startDone': 'Trabajo empezado',
@@ -459,6 +478,8 @@ export const fieldDictionaries = defineDictionaries({
     'field.invoice.notYetHint':
       'Termina el trabajo y la factura se hace sola, con cargos y descuentos de miembro aplicados.',
     'field.invoice.none': 'No hay nada que cobrar',
+    'field.invoice.approvedPending': 'Trabajo firmado sin facturar',
+    'field.invoice.approvedPendingHint': '{number} se firmó después de terminar el trabajo. Pide a la oficina que cree la factura.',
     'field.invoice.noneHint':
       'Esta visita no tiene cargos (por ejemplo, una visita de miembro sin trabajo extra).',
 
@@ -478,14 +499,15 @@ export const fieldDictionaries = defineDictionaries({
     'field.complete.unsignedNotBilled':
       'Solo se cobra lo firmado: el trabajo de este presupuesto no estará en la factura.',
     'field.complete.unsignedPartly': 'Solo se cobra el presupuesto firmado.',
+    'field.complete.unsignedDraft': 'Nunca se envió ni se firmó, así que su trabajo no se cobra. Si el cliente lo acepta, que firme primero.',
     'field.complete.signFirst': 'Que el cliente firme primero',
     'field.complete.nextTitle': 'Al terminar',
-    'field.complete.nextInvoice': 'La factura se crea automáticamente.',
+    'field.complete.nextInvoice': 'Si hay algo que cobrar, la factura se crea automáticamente.',
     'field.complete.nextInvoiceEstimate': 'La factura se crea con el presupuesto firmado {number}.',
     'field.complete.nextRules':
       'Se aplican solos el diagnóstico, el cargo fuera de horario y el descuento de miembro.',
     'field.complete.nextNotify': 'El cliente recibe un aviso de que el trabajo terminó.',
-    'field.complete.confirm': 'Terminar y crear factura',
+    'field.complete.confirm': 'Terminar el trabajo',
     'field.complete.done': 'Trabajo terminado',
     'field.complete.doneInvoice': 'La factura está lista para cobrar.',
     'field.complete.doneNoInvoice': 'No hay nada que cobrar en esta visita.',

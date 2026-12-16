@@ -405,9 +405,24 @@ export const DEFAULT_READINGS: readonly ReadingTemplateItem[] = [
   { key: 'capacitor_uf', unit: 'µF', label: { en: 'Capacitor', es: 'Capacitor' } },
 ];
 
+/**
+ * Checklist for the "general findings" of a visit: ductwork, drains, thermostat, electrical, air
+ * quality — anything not tied to one unit. Shares keys with the unit checklist where they overlap.
+ */
+export const DEFAULT_GENERAL_CHECKLIST: readonly ChecklistTemplateItem[] = [
+  ...['thermostat', 'ductwork_insulation', 'drain_line_pan', 'electrical_connections'].map(
+    (key) => DEFAULT_MAINTENANCE_CHECKLIST.find((c) => c.key === key) as ChecklistTemplateItem,
+  ),
+  { key: 'vents_registers', label: { en: 'Vents & registers', es: 'Rejillas y difusores' } },
+  { key: 'air_quality', label: { en: 'Air quality & humidity', es: 'Calidad del aire y humedad' } },
+];
+
 /** Label for a checklist item key in the given language (free-text items are returned as typed). */
 export function checklistItemLabel(item: string, language: Language): string {
-  return DEFAULT_MAINTENANCE_CHECKLIST.find((c) => c.key === item)?.label[language] ?? item;
+  return (
+    (DEFAULT_MAINTENANCE_CHECKLIST.find((c) => c.key === item) ?? DEFAULT_GENERAL_CHECKLIST.find((c) => c.key === item))
+      ?.label[language] ?? item
+  );
 }
 
 // ---------------------------------------------------------------------------
