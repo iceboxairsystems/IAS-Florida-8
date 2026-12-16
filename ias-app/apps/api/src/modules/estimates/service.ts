@@ -43,6 +43,7 @@ import {
   type StaffRole,
 } from '@ias/shared';
 import type { z } from 'zod';
+import type { FastifyRequest } from 'fastify';
 import type { DbOrTx } from '../../db/client';
 import {
   attachments,
@@ -55,7 +56,8 @@ import {
   priceBookItems,
   properties,
 } from '../../db/schema';
-import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
+import { audit } from '../../lib/audit';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { getSettings } from '../../lib/settings';
 import type { Storage } from '../../lib/storage';
 import { renderEstimatePdf, type EstimatePdfData } from '../../lib/pdf';
@@ -663,12 +665,22 @@ export async function reorderOptions(
 type LineInput = z.output<typeof createEstimateLineSchema>;
 type LinePatch = z.output<typeof updateEstimateLineSchema>;
 
+/** "Compressor Replacement (quote on site)" -> "Compressor Replacement": the customer never sees the catalog hint. */
+export function lineDescriptionFromItemName(name: string): string {
+  return name.replace(/\s*\((?:quote on site|cotizar en sitio|precio en sitio|cotización en sitio)\)\s*$/i, '').trim() || name;
+}
+
+/**
+ * Adds a line. `request` attributes the audit entries written when a price
+ * book price is overridden or a discount is added (the office reviews those).
+ */
 export async function addLine(
   db: DbOrTx,
   estimateId: string,
   optionId: string,
   scope: EstimateScope,
   input: LineInput,
+  request: FastifyRequest | null = null,
 ): Promise<string> {
   const canSetCost = scope.kind === 'staff' && scope.includeCosts;
   return db.transaction(async (tx) => {
@@ -703,7 +715,9 @@ export async function addLine(
         .select({ language: customers.language })
         .from(customers)
         .where(eq(customers.id, estimate.customerId));
-      const name = customer?.language === 'es' && item.nameEs ? item.nameEs : item.name;
+      const name = lineDescriptionFromItemName(
+        customer?.language === 'es' && item.nameEs ? item.nameEs : item.name,
+      );
       values = {
         optionId,
         priceBookItemId: item.id,
@@ -736,7 +750,47 @@ export async function addLine(
       };
     }
     const [row] = await tx.insert(estimateLines).values(values).returning({ id: estimateLines.id });
-    return row!.id;
+    const lineId = row!.id;
+    // Who priced what: overrides of the price book and discounts are visible to the office later.
+    if (input.priceBookItemId && input.unitPriceCents !== undefined) {
+      const [item] = await tx
+        .select({ code: priceBookItems.code, unitPriceCents: priceBookItems.unitPriceCents })
+        .from(priceBookItems)
+        .where(eq(priceBookItems.id, input.priceBookItemId));
+      if (item && item.unitPriceCents !== input.unitPriceCents) {
+        await audit(tx, request, {
+          action: 'estimate.line_price_overridden',
+          entityType: 'estimate',
+          entityId: estimateId,
+          metadata: {
+            lineId,
+            optionId,
+            priceBookItemId: input.priceBookItemId,
+            itemCode: item.code,
+            description: values.description,
+            quantity: values.quantity,
+            listPriceCents: item.unitPriceCents,
+            unitPriceCents: input.unitPriceCents,
+          },
+        });
+      }
+    }
+    if (values.kind === 'discount') {
+      await audit(tx, request, {
+        action: 'estimate.discount_added',
+        entityType: 'estimate',
+        entityId: estimateId,
+        metadata: {
+          lineId,
+          optionId,
+          description: values.description,
+          quantity: values.quantity,
+          unitPriceCents: values.unitPriceCents,
+          amountCents: Math.round(Number(values.quantity) * values.unitPriceCents),
+        },
+      });
+    }
+    return lineId;
   });
 }
 
@@ -756,11 +810,12 @@ export async function updateLine(
   lineId: string,
   scope: EstimateScope,
   input: LinePatch,
+  request: FastifyRequest | null = null,
 ): Promise<void> {
   const canSetCost = scope.kind === 'staff' && scope.includeCosts;
   await db.transaction(async (tx) => {
     assertDraft(await lockForWrite(tx, estimateId, scope));
-    await lineOf(tx, estimateId, lineId);
+    const line = await lineOf(tx, estimateId, lineId);
     const patch: Partial<typeof estimateLines.$inferInsert> = {};
     if (input.kind !== undefined) patch.kind = input.kind;
     if (input.description !== undefined) patch.description = input.description;
@@ -772,7 +827,70 @@ export async function updateLine(
       patch.memberDiscountEligible = input.memberDiscountEligible;
     if (Object.keys(patch).length)
       await tx.update(estimateLines).set(patch).where(eq(estimateLines.id, lineId));
+    const kind = input.kind ?? line.kind;
+    const priceChanged = input.unitPriceCents !== undefined && input.unitPriceCents !== line.unitPriceCents;
+    const becameDiscount = kind === 'discount' && line.kind !== 'discount';
+    if (priceChanged || becameDiscount) {
+      const [item] = line.priceBookItemId
+        ? await tx
+            .select({ code: priceBookItems.code, unitPriceCents: priceBookItems.unitPriceCents })
+            .from(priceBookItems)
+            .where(eq(priceBookItems.id, line.priceBookItemId))
+        : [];
+      await audit(tx, request, {
+        action: kind === 'discount' ? 'estimate.discount_changed' : 'estimate.line_price_changed',
+        entityType: 'estimate',
+        entityId: estimateId,
+        metadata: {
+          lineId,
+          optionId: line.optionId,
+          kind,
+          priceBookItemId: line.priceBookItemId,
+          itemCode: item?.code ?? null,
+          listPriceCents: item?.unitPriceCents ?? null,
+          description: input.description ?? line.description,
+          quantity: input.quantity ?? line.quantity,
+          fromUnitPriceCents: line.unitPriceCents,
+          toUnitPriceCents: input.unitPriceCents ?? line.unitPriceCents,
+        },
+      });
+    }
   });
+}
+
+/**
+ * Lines added from a "quote on site" item (price $0 in the price book) must
+ * carry a real price before the estimate goes to the customer: refuses with
+ * `unpriced_lines` (409) otherwise. Manual $0 lines ("included") are fine.
+ */
+export async function assertLinesPriced(
+  tx: DbOrTx,
+  estimateId: string,
+  when: 'sending' | 'signing',
+): Promise<void> {
+  const unpriced = await tx
+    .select({ description: estimateLines.description })
+    .from(estimateLines)
+    .innerJoin(estimateOptions, eq(estimateOptions.id, estimateLines.optionId))
+    .innerJoin(priceBookItems, eq(priceBookItems.id, estimateLines.priceBookItemId))
+    .where(
+      and(
+        eq(estimateOptions.estimateId, estimateId),
+        eq(priceBookItems.unitPriceCents, 0),
+        eq(estimateLines.unitPriceCents, 0),
+        sql`${estimateLines.kind} <> 'discount'`,
+      ),
+    )
+    .limit(1);
+  if (unpriced.length) {
+    throw new AppError(
+      409,
+      'unpriced_lines',
+      when === 'sending'
+        ? 'Price the quote-on-site items before sending the estimate'
+        : 'Price the quote-on-site items before the customer signs',
+    );
+  }
 }
 
 export async function deleteLine(
@@ -920,6 +1038,7 @@ export async function sendEstimate(
       .groupBy(estimateLines.optionId);
     const empty = options.find((o) => !lineCounts.some((c) => c.optionId === o.id && c.count > 0));
     if (empty) throw conflict(`Add at least one item to "${empty.name}" before sending`);
+    await assertLinesPriced(tx, id, 'sending');
 
     const settings = await getSettings(tx);
     let validUntil = estimate.validUntil;

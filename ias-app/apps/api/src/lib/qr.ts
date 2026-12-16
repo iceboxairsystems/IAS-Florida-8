@@ -5,7 +5,7 @@
  * then the development default.
  */
 import { randomInt } from 'node:crypto';
-import { QR_TOKEN_ALPHABET, QR_TOKEN_LENGTH, qrPagePath } from '@ias/shared';
+import { QR_TOKEN_ALPHABET, QR_TOKEN_LENGTH, qrPagePath, qrStaffPagePath } from '@ias/shared';
 
 /** 12 symbols from a 31-symbol alphabet: about 59 bits, uniformly random (crypto.randomInt). */
 export function generateQrToken(): string {
@@ -28,3 +28,15 @@ export function equipmentQrUrl(token: string): string {
 
 /** The link for a row's token, or null when the unit has no sticker yet. */
 export const qrUrlOrNull = (token: string | null): string | null => (token ? equipmentQrUrl(token) : null);
+
+let configuredTeamBaseUrl: string | null = null;
+
+export function setTeamQrBaseUrl(url: string): void {
+  configuredTeamBaseUrl = url.replace(/\/+$/, '');
+}
+
+/** PUBLIC_TEAM_APP_URL + "/q/" + token: where a technician opens a scanned sticker. */
+export function equipmentQrStaffUrl(token: string): string {
+  const base = (configuredTeamBaseUrl ?? process.env.PUBLIC_TEAM_APP_URL ?? 'http://localhost:5174').replace(/\/+$/, '');
+  return `${base}${qrStaffPagePath(token)}`;
+}

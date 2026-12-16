@@ -31,6 +31,7 @@ import {
 } from '@ias/shared';
 import { requireStaff, staffOf } from '../../plugins/auth';
 import { parse } from '../../lib/validate';
+import { forgetStripeCustomer } from '../payments/stripe-customer';
 import { routeRateLimit } from '../../lib/rate-limit';
 import { toContactDto, toEquipmentDto, toEquipmentQrDto, toPortalUserAdminDto, toPropertyDto } from './dto';
 import { getCustomerHistory } from './history.service';
@@ -151,10 +152,10 @@ export const customersTeamRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: requireStaff('customers.delete') },
     async (request, reply) => {
       const { id } = parse(idParams, request.params);
-      const files = await db.transaction((tx) => deleteCustomer(tx, request, id));
+      const cleanup = await db.transaction((tx) => deleteCustomer(tx, request, id));
       const { storage } = app.deps;
       await Promise.all(
-        files.map((key) =>
+        cleanup.files.map((key) =>
           storage
             .remove(key)
             .catch((err: unknown) =>
@@ -162,6 +163,8 @@ export const customersTeamRoutes: FastifyPluginAsync = async (app) => {
             ),
         ),
       );
+      // Saved cards and the Stripe customer must not outlive the record (logged, never fails the request).
+      await forgetStripeCustomer(app.deps, request.log, cleanup);
       return reply.status(204).send();
     },
   );

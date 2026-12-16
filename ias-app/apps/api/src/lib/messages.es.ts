@@ -437,6 +437,29 @@ export const MESSAGES_ES: Record<string, string> = {
   'Invalid base64url-encoded string': 'El formato no es válido',
   'Invalid JSON string': 'El formato no es válido',
   'Invalid JWT': 'El formato no es válido',
+
+  // -------------------------------------------------------------------------
+  // Wave 3 fixes (idempotency, field rules, memberships, invoices, estimates)
+  // -------------------------------------------------------------------------
+  'Idempotency-Key must be 1 to 128 printable characters': 'Idempotency-Key debe tener entre 1 y 128 caracteres imprimibles',
+  'A request with this Idempotency-Key is still being processed. Please wait a moment.':
+    'Una solicitud con este Idempotency-Key todavía se está procesando. Espera un momento.',
+  'This Idempotency-Key was already used for a different request': 'Este Idempotency-Key ya se usó para otra solicitud',
+  'Choose an invoice to see its payments': 'Elige una factura para ver sus pagos',
+  'Price the quote-on-site items before sending the estimate': 'Ponle precio a los artículos "cotizar en sitio" antes de enviar el presupuesto',
+  'Price the quote-on-site items before the customer signs': 'Ponle precio a los artículos "cotizar en sitio" antes de que el cliente firme',
+  'This visit was already invoiced. Ask our office to add this work to a new visit.':
+    'Esta visita ya se facturó. Pide a nuestra oficina que agregue este trabajo a una nueva visita.',
+  'This invoice has nothing to bill. Void the draft instead.': 'Esta factura no tiene nada que cobrar. Anula el borrador.',
+  'This invoice is paid in full. There is nothing to send.': 'Esta factura está pagada por completo. No hay nada que enviar.',
+  'Only a canceled job can be reopened': 'Solo se puede reabrir un trabajo cancelado',
+  'This job already has an invoice. Void the invoice before reopening the job.':
+    'Este trabajo ya tiene una factura. Anula la factura antes de reabrir el trabajo.',
+  'This visit is booked for another day. You can start it on the day of the visit.':
+    'Esta visita está agendada para otro día. Podrás iniciarla el día de la visita.',
+  'Assign a technician before starting the job': 'Asigna un técnico antes de iniciar el trabajo',
+  'Only the owner can change the price or billing of an agreement': 'Solo el dueño puede cambiar el precio o la facturación de un contrato',
+  'Enter the check number': 'Escribe el número del cheque',
 };
 
 // Password policy messages: @ias/shared already has them in both languages.
@@ -505,6 +528,11 @@ const COLLECTIONS = new Set(['array', 'set', 'map']);
 /** Ordered: the first pattern that matches wins, so specific shapes go first. */
 export const DYNAMIC_MESSAGES_ES: DynamicMessage[] = [
   // --- API modules -----------------------------------------------------------
+  {
+    en: 'Too many failed attempts. Try again in {minutes} minutes or reset your password.',
+    match: { minutes: '\\d+' },
+    es: 'Demasiados intentos fallidos. Inténtalo de nuevo en {minutes} minutos o cambia tu contraseña.',
+  },
   { en: 'Upload up to {count} photos at a time', es: 'Sube hasta {count} fotos a la vez' },
   { en: 'Each photo must be {size} MB or smaller', es: 'Cada foto debe pesar {size} MB o menos' },
   {

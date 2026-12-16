@@ -22,6 +22,7 @@ import {
   type EstimateScope,
 } from './service';
 import { tokenFileUrl } from '../files/service';
+import { buildInvoiceForSignedEstimate } from '../invoices/service';
 import { signEstimate } from './sign';
 
 type PortalScope = Extract<EstimateScope, { kind: 'portal' }>;
@@ -71,6 +72,8 @@ export const estimatesPortalRoutes: FastifyPluginAsync = async (app) => {
       ip: request.ip ?? null,
       userAgent: request.headers['user-agent']?.slice(0, 500) ?? null,
     });
+    // Signed after the visit was completed: bill the approved work now instead of losing it.
+    await buildInvoiceForSignedEstimate(db, id, null);
     return getEstimateDto(db, id, scope);
   });
 

@@ -53,7 +53,10 @@ RUN apt-get update \
   && apt-get purge -y gnupg && apt-get autoremove -y \
   && rm -rf /var/lib/apt/lists/*
 
+# HOST=0.0.0.0: the API must listen on the container's network interface (outside containers the API
+# defaults to 127.0.0.1 unless NODE_ENV=production).
 ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
     PORT=4000 \
     PG_BIN_DIR=/usr/lib/postgresql/17/bin
 WORKDIR /app

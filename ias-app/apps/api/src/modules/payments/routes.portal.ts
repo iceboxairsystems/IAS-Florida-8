@@ -7,8 +7,8 @@ import {
   autopaySchema,
   confirmSetupSchema,
   idParams,
-  pageQuerySchema,
   portalPaymentIntentSchema,
+  portalPaymentListQuerySchema,
 } from '@ias/shared';
 import { assertPortalApprover, portalOf, requirePortal } from '../../plugins/auth';
 import { parse } from '../../lib/validate';
@@ -40,8 +40,9 @@ export const paymentsPortalRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
+  /** The customer's payments; `invoiceId` narrows them to one invoice (another customer's invoice yields an empty page). */
   app.get('/payments', guard, async (request) => {
-    const query = parse(pageQuerySchema, request.query);
+    const query = parse(portalPaymentListQuerySchema, request.query);
     return listPortalPayments(app.deps.db, portalOf(request).customerId, query);
   });
 

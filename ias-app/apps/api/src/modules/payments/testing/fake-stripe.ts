@@ -262,6 +262,10 @@ export class FakeStripe {
         metadata: params.metadata ?? {},
       })) as unknown as Stripe.Customer;
     },
+    del: async (id: string) => {
+      this.call('customers.del', { id });
+      return { id, object: 'customer', deleted: true } as unknown as Stripe.DeletedCustomer;
+    },
   };
 
   paymentIntents = {

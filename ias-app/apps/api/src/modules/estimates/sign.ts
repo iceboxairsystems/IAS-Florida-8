@@ -8,12 +8,12 @@
  *   5. lock the estimate (database triggers then refuse any change) and audit.
  */
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import sharp from 'sharp';
 import { SIGNATURE_MAX_BYTES, type SignEstimateInput } from '@ias/shared';
 import type { DbOrTx } from '../../db/client';
-import { attachments, estimates } from '../../db/schema';
+import { attachments, estimates, invoices } from '../../db/schema';
 import { audit } from '../../lib/audit';
 import { sha256Hex } from '../../lib/crypto';
 import { badRequest, conflict } from '../../lib/errors';
@@ -28,7 +28,7 @@ import {
   snapshotSha256,
   type EstimateSnapshot,
 } from './document';
-import { loadEstimateBundle, type EstimateScope } from './service';
+import { assertLinesPriced, loadEstimateBundle, type EstimateScope } from './service';
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const DATA_URL_PREFIX = 'data:image/png;base64,';
@@ -121,6 +121,17 @@ export async function signEstimate(
           optionId: ['Choose one of the options on this estimate'],
         });
       if (option.lines.length === 0) throw conflict('This option has no items');
+      await assertLinesPriced(tx, estimate.id, 'signing');
+      if (job?.status === 'completed') {
+        // The visit is over. Signing is still fine when nothing was invoiced (the invoice is built
+        // from this signature right after); once an invoice exists the work needs a new visit.
+        const [billed] = await tx
+          .select({ id: invoices.id })
+          .from(invoices)
+          .where(and(eq(invoices.jobId, job.id), ne(invoices.status, 'void')))
+          .limit(1);
+        if (billed) throw conflict('This visit was already invoiced. Ask our office to add this work to a new visit.');
+      }
 
       const settings = await getSettings(tx);
       const membership = await getPricingMembership(tx, customer.id, serviceDateFor(job, now));

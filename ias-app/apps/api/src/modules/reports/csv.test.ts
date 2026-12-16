@@ -47,7 +47,10 @@ describe('toCsv', () => {
 
   it('neutralizes formulas but leaves plain numbers alone', () => {
     expect(escapeFormula('=1+1')).toBe("'=1+1");
-    expect(escapeFormula('+13055551234')).toBe("'+13055551234");
+    // Phone numbers and signed numbers are not formulas.
+    expect(escapeFormula('+13055551234')).toBe('+13055551234');
+    expect(escapeFormula('+1 (305) 555-1234')).toBe('+1 (305) 555-1234');
+    expect(escapeFormula('+cmd')).toBe("'+cmd");
     expect(escapeFormula('-2+3')).toBe("'-2+3");
     expect(escapeFormula('@SUM(A1)')).toBe("'@SUM(A1)");
     expect(escapeFormula('\t=cmd')).toBe("'\t=cmd");

@@ -9,9 +9,11 @@ import type { AppConfig } from './config';
 import type { Database } from './db/client';
 import { AppError } from './lib/errors';
 import { localizeErrorPayload, reportOnce, requestLanguage } from './lib/i18n';
+import { requestSerializer } from './lib/log-redaction';
 import { rateLimitKey } from './lib/rate-limit';
 import { createStorage, type Storage } from './lib/storage';
 import authPlugin from './plugins/auth';
+import idempotencyPlugin from './plugins/idempotency';
 import { modules } from './modules';
 import { setMfaEnforced } from './modules/auth/dto';
 
@@ -20,6 +22,22 @@ export interface BuildAppOptions {
   db: Database;
   storage?: Storage;
   logger?: FastifyServerOptions['logger'];
+  /** Tests: write the standard logger (redaction included) to this stream instead of stdout. */
+  logStream?: NodeJS.WritableStream;
+}
+
+/** The production logger settings: level, redaction of credentials in headers, bodies and URLs. */
+export function loggerOptions(config: Pick<AppConfig, 'LOG_LEVEL'>, stream?: NodeJS.WritableStream) {
+  return {
+    level: config.LOG_LEVEL,
+    redact: {
+      paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]', '*.password', '*.code', '*.token'],
+      censor: '[redacted]',
+    },
+    // Tokens that travel in URLs (file links, QR codes, push-device tokens) never reach the log (lib/log-redaction.ts).
+    serializers: { req: requestSerializer },
+    ...(stream ? { stream } : {}),
+  };
 }
 
 /** Postgres error codes we translate into friendly API errors. */
@@ -35,20 +53,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   // Role-based two-step verification is a process-wide policy (false only in the local demo).
   setMfaEnforced(config.MFA_ENFORCED);
   const app = Fastify({
-    logger: options.logger ?? {
-      level: config.LOG_LEVEL,
-      redact: {
-        paths: [
-          'req.headers.authorization',
-          'req.headers.cookie',
-          'res.headers["set-cookie"]',
-          '*.password',
-          '*.code',
-          '*.token',
-        ],
-        censor: '[redacted]',
-      },
-    },
+    logger: options.logStream ? loggerOptions(config, options.logStream) : (options.logger ?? loggerOptions(config)),
     // Hop count of trusted proxies in front of the API (proxy-addr accepts a number).
     trustProxy: (config.TRUST_PROXY > 0 ? config.TRUST_PROXY : false) as boolean,
     bodyLimit: 1024 * 1024,
@@ -93,6 +98,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     limits: { fileSize: 15 * 1024 * 1024, files: 10, fields: 20, fieldSize: 64 * 1024 },
   });
   await app.register(authPlugin);
+  await app.register(idempotencyPlugin);
 
   // Every error body ({ error: { code, message, fields } }) leaves in the caller's language
   // (Accept-Language: es → Spanish, see lib/i18n.ts). As a hook it also covers the 404 handler,

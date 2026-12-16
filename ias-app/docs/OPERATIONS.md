@@ -54,7 +54,7 @@ real values. `apps/api/.env.example` is the development template. Empty values
 | `DATABASE_SSL_CA` | no | The provider's CA certificate (PEM text, or base64 of it) for `sslmode=verify-full`. Supabase: Project Settings → Database → SSL configuration → Download certificate. |
 | `DATABASE_POOL_MAX` | no | Default 10 (the worker uses 10 of its own) |
 | `APP_ENCRYPTION_KEY`, `APP_HMAC_KEY` | yes | `openssl rand -base64 32` each, different. **Back them up with the backup key**: a restored database needs the same keys (two-step secrets, codes). |
-| `PORT`, `HOST`, `LOG_LEVEL`, `TRUST_PROXY` | no | `TRUST_PROXY=1` behind Render's load balancer |
+| `PORT`, `HOST`, `LOG_LEVEL`, `TRUST_PROXY` | no | `TRUST_PROXY=1` behind Render's load balancer. `HOST` defaults to `127.0.0.1` outside production (a developer or demo machine never exposes the API to its network); the Docker image sets `HOST=0.0.0.0`, and production defaults to it. |
 | `CORS_ORIGINS`, `PUBLIC_CLIENT_APP_URL`, `PUBLIC_TEAM_APP_URL` | yes | App URLs; Capacitor apps add `capacitor://localhost,https://localhost` |
 | `STRIPE_*` | yes | See the payments module |
 | `STORAGE_DRIVER=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | yes | Supabase Storage for photos, signatures and PDFs (private bucket `SUPABASE_FILES_BUCKET`, default `ias-files`, created by `db:provision`). `SUPABASE_URL` = `https://<ref>.supabase.co`; the service_role key is in Project Settings → API (server only, never in the apps). Backups go to `SUPABASE_BACKUPS_BUCKET` (default `ias-backups`). |

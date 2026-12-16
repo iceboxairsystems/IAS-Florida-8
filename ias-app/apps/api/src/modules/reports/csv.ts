@@ -7,8 +7,8 @@
  *
  * Writing produces UTF-8 with a byte order mark (so Excel shows accents), CRLF
  * line endings, and neutralizes spreadsheet formulas: any text cell starting
- * with = + - @ (or a tab / carriage return) gets a leading apostrophe.
- * Plain numbers such as -12.50 are left alone.
+ * with = + - @ (or a tab / carriage return) gets a leading apostrophe, except
+ * plain numbers such as -12.50 and phone numbers such as +13055551234.
  */
 
 export class CsvParseError extends Error {
@@ -132,10 +132,16 @@ export type CsvCell = string | number | boolean | Date | null | undefined;
 
 const FORMULA_START = /^[=+\-@\t\r]/;
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+/** "+13055551234", "-12.50", "+1 (305) 555-0110": a sign followed only by digits and phone punctuation. */
+const SIGNED_NUMBER_OR_PHONE = /^[+-][\d\s().-]+$/;
 
-/** Neutralizes a text cell that a spreadsheet would run as a formula. */
+/**
+ * Neutralizes a text cell that a spreadsheet would run as a formula ("=", "@",
+ * or "+"/"-" followed by anything that could be an expression). Phone numbers
+ * and plain signed numbers are left alone so they read normally.
+ */
 export function escapeFormula(value: string): string {
-  if (PLAIN_NUMBER.test(value)) return value;
+  if (PLAIN_NUMBER.test(value) || SIGNED_NUMBER_OR_PHONE.test(value)) return value;
   return FORMULA_START.test(value) ? `'${value}` : value;
 }
 

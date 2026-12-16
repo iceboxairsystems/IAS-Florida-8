@@ -3,7 +3,9 @@
  * (owner); internal notes and pricing inputs only with `includeInternal` (staff).
  */
 import {
+  DEFAULT_SETTINGS,
   invoiceNumberLabel,
+  toLocal,
   type AppliedRule,
   type AppliedRuleCode,
   type InvoiceDto,
@@ -18,6 +20,8 @@ export interface InvoiceDtoOptions {
   includeCosts: boolean;
   includeInternal: boolean;
   now: Date;
+  /** Business time zone: "days overdue" counts local calendar days (defaults to the business default). */
+  timeZone?: string;
 }
 
 export interface InvoiceBundle {
@@ -41,19 +45,38 @@ export function balanceOf(
   return Math.max(0, invoice.totalCents - invoice.amountPaidCents);
 }
 
-/** Invoices are due on receipt; they count as overdue one full day after the due date. */
-export const OVERDUE_GRACE_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whole calendar days from `a` to `b` in `timeZone` (YYYY-MM-DD arithmetic, so DST never adds a day). */
+function localDaysBetween(a: Date, b: Date, timeZone: string): number {
+  const toUtcMidnight = (d: Date) => {
+    const [y, m, day] = toLocal(d, timeZone).date.split('-').map(Number);
+    return Date.UTC(y!, m! - 1, day!);
+  };
+  return Math.round((toUtcMidnight(b) - toUtcMidnight(a)) / DAY_MS);
+}
+
+/**
+ * Invoices are due on receipt. The day after the due date (business time zone) an unpaid balance is
+ * one day overdue; this number is the single source for the "Overdue" badge, "N days overdue" and
+ * the aging buckets in every app. 0 when paid, void, draft or not yet past due.
+ */
+export function overdueDays(
+  invoice: Pick<InvoiceRow, 'status' | 'dueAt' | 'totalCents' | 'amountPaidCents'>,
+  now: Date,
+  timeZone: string = DEFAULT_SETTINGS.timezone,
+): number {
+  if (invoice.status !== 'open' && invoice.status !== 'partially_paid') return 0;
+  if (invoice.dueAt === null || balanceOf(invoice) <= 0) return 0;
+  return Math.max(0, localDaysBetween(invoice.dueAt, now, timeZone));
+}
 
 export function isOverdue(
   invoice: Pick<InvoiceRow, 'status' | 'dueAt' | 'totalCents' | 'amountPaidCents'>,
   now: Date,
+  timeZone: string = DEFAULT_SETTINGS.timezone,
 ): boolean {
-  return (
-    (invoice.status === 'open' || invoice.status === 'partially_paid') &&
-    invoice.dueAt !== null &&
-    invoice.dueAt.getTime() + OVERDUE_GRACE_MS < now.getTime() &&
-    balanceOf(invoice) > 0
-  );
+  return overdueDays(invoice, now, timeZone) > 0;
 }
 
 function rulesOf(value: unknown): AppliedRule[] {
@@ -100,7 +123,8 @@ export function toInvoiceDto(bundle: InvoiceBundle, options: InvoiceDtoOptions):
     issuedAt: iso(invoice.issuedAt),
     dueAt: iso(invoice.dueAt),
     paidAt: iso(invoice.paidAt),
-    overdue: isOverdue(invoice, options.now),
+    overdue: isOverdue(invoice, options.now, options.timeZone),
+    daysOverdue: overdueDays(invoice, options.now, options.timeZone),
     itemsCents: invoice.itemsCents,
     feesCents: invoice.feesCents,
     discountCents: invoice.discountCents,
@@ -149,6 +173,7 @@ export function toInvoiceDto(bundle: InvoiceBundle, options: InvoiceDtoOptions):
 export function toInvoiceSummaryDto(
   row: { invoice: InvoiceRow; customerName: string; jobNumber: number | null },
   now: Date,
+  timeZone: string = DEFAULT_SETTINGS.timezone,
 ): InvoiceSummaryDto {
   const { invoice } = row;
   return {
@@ -163,7 +188,8 @@ export function toInvoiceSummaryDto(
     issuedAt: iso(invoice.issuedAt),
     dueAt: iso(invoice.dueAt),
     paidAt: iso(invoice.paidAt),
-    overdue: isOverdue(invoice, now),
+    overdue: isOverdue(invoice, now, timeZone),
+    daysOverdue: overdueDays(invoice, now, timeZone),
     totalCents: invoice.totalCents,
     amountPaidCents: invoice.amountPaidCents,
     balanceCents: balanceOf(invoice),

@@ -39,7 +39,7 @@ import {
   payments,
   properties,
 } from '../../db/schema';
-import { conflict, notFound } from '../../lib/errors';
+import { AppError, conflict, notFound } from '../../lib/errors';
 import { getSettings } from '../../lib/settings';
 import { renderInvoicePdf } from '../../lib/pdf';
 import { asSnapshot, contextToDoc, snapshotSha256 } from '../estimates/document';
@@ -271,8 +271,12 @@ function formatLocalDate(d: Date, language: Language, timeZone: string): string 
   }).format(d);
 }
 
-/** Queues invoice_sent with a link to the invoice in the client app. */
+/**
+ * Queues invoice_sent with a link to the invoice in the client app. Nothing is
+ * sent for an invoice with no balance due: "view and pay $0.00" helps nobody.
+ */
 async function notifyInvoiceSent(tx: DbOrTx, invoice: InvoiceRow, now: Date): Promise<void> {
+  if (balanceOf(invoice) <= 0) return;
   const [customer] = await tx.select().from(customers).where(eq(customers.id, invoice.customerId));
   const language: Language = customer?.language ?? 'en';
   const settings = await getSettings(tx);
@@ -524,10 +528,12 @@ export async function getInvoiceDto(
   now = new Date(),
 ): Promise<InvoiceDto> {
   const bundle = await loadInvoiceBundle(db, id, scope);
+  const { timezone } = await getSettings(db);
   return toInvoiceDto(bundle, {
     includeCosts: scope.kind === 'staff' && scope.includeCosts,
     includeInternal: scope.kind === 'staff',
     now,
+    timeZone: timezone,
   });
 }
 
@@ -586,8 +592,9 @@ export async function listInvoices(
     .limit(query.limit + 1);
   const page = rows.slice(0, query.limit);
   const last = page[page.length - 1];
+  const { timezone } = await getSettings(db);
   return {
-    items: page.map((r) => toInvoiceSummaryDto(r, now)),
+    items: page.map((r) => toInvoiceSummaryDto(r, now, timezone)),
     nextCursor: rows.length > query.limit && last ? String(last.invoice.number) : null,
   };
 }
@@ -640,8 +647,46 @@ export async function issueInvoice(
   await db.transaction(async (tx) => {
     const invoice = await selectInvoice(tx, id, scope, true);
     if (invoice.status !== 'draft') throw conflict('This invoice was already issued');
+    // Same rule as the automatic invoice: no lines means nothing to bill (a $0 draft with lines, e.g. a
+    // warranty repair fully discounted, may be issued as a paid record; no payment message goes out).
+    const [line] = await tx
+      .select({ id: invoiceLines.id })
+      .from(invoiceLines)
+      .where(eq(invoiceLines.invoiceId, id))
+      .limit(1);
+    if (!line) {
+      throw new AppError(409, 'nothing_to_bill', 'This invoice has nothing to bill. Void the draft instead.');
+    }
     await issueInTx(tx, id, now);
   });
+}
+
+/**
+ * The approved work of an estimate signed after its visit was completed:
+ * builds and issues the job's invoice right away (idempotent: an existing
+ * non-void invoice is returned instead). Nothing happens while the job is
+ * still open; the invoice then comes with the completion as usual.
+ */
+export async function buildInvoiceForSignedEstimate(
+  db: DbOrTx,
+  estimateId: string,
+  actorStaffId: string | null,
+  now = new Date(),
+): Promise<{ invoiceId: string | null; created: boolean }> {
+  const [row] = await db
+    .select({ jobId: estimates.jobId, status: jobs.status })
+    .from(estimates)
+    .leftJoin(jobs, eq(jobs.id, estimates.jobId))
+    .where(eq(estimates.id, estimateId));
+  if (!row?.jobId || row.status !== 'completed') return { invoiceId: null, created: false };
+  const result = await buildInvoiceForJob(db, row.jobId, actorStaffId, { issue: true, now });
+  if (result.created && result.invoiceId) {
+    await auditAs(db, actorStaffId, 'invoice.created_after_signature', result.invoiceId, {
+      estimateId,
+      jobId: row.jobId,
+    });
+  }
+  return result;
 }
 
 /** Owner only. Not allowed while the invoice still holds money (refund first). */
@@ -690,6 +735,7 @@ export async function resendInvoice(
     const invoice = await selectInvoice(tx, id, scope, true);
     if (invoice.status === 'draft') throw conflict('Issue the invoice before sending it');
     if (invoice.status === 'void') throw conflict('A void invoice cannot be sent');
+    if (balanceOf(invoice) <= 0) throw conflict('This invoice is paid in full. There is nothing to send.');
     await notifyInvoiceSent(tx, invoice, now);
   });
 }

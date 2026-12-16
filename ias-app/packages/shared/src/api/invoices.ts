@@ -104,7 +104,10 @@ export interface InvoiceDto {
   issuedAt: string | null;
   dueAt: string | null;
   paidAt: string | null;
+  /** True from the day after the due date (business time zone) while a balance is open. */
   overdue: boolean;
+  /** Calendar days past the due date in the business time zone; 0 when not overdue. The apps show this number. */
+  daysOverdue: number;
   itemsCents: number;
   feesCents: number;
   discountCents: number;
@@ -145,6 +148,8 @@ export interface InvoiceSummaryDto {
   dueAt: string | null;
   paidAt: string | null;
   overdue: boolean;
+  /** Same rule as InvoiceDto.daysOverdue. */
+  daysOverdue: number;
   totalCents: number;
   amountPaidCents: number;
   balanceCents: number;
