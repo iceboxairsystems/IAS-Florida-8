@@ -15,7 +15,7 @@ export interface LoadMoreProps {
   className?: string;
 }
 
-/** "Load more" button with a count; shows "You're all caught up" at the end. */
+/** "Load more" button with a count; marks the end of the list (not "all done": the rows may still need work). */
 export function LoadMore({ onLoadMore, hasMore, loading, shown, total, className }: LoadMoreProps) {
   const t = useT();
   return (
