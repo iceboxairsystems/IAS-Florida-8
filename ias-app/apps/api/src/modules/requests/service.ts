@@ -10,6 +10,7 @@ import { and, desc, eq, gt, sql, type SQL } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import {
+  encodePreferredTimes,
   PORTAL_REQUESTS_PER_DAY,
   type Page,
   type PageQuery,
@@ -196,7 +197,8 @@ export async function createPortalRequest(
       equipmentId: unit?.id ?? null,
       kind: input.kind,
       description: input.description,
-      preferredTimes: input.preferredTimes ?? null,
+      // Stable keys (translated when shown) plus the person's note; older apps send one free text.
+      preferredTimes: encodePreferredTimes(input.preferredTimeSlots ?? [], input.preferredTimesNote ?? input.preferredTimes),
     })
     .returning();
   await audit(tx, request, {

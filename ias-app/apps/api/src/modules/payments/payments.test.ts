@@ -379,7 +379,7 @@ describe('POST /team/invoices/:id/payments/offline', () => {
       method: 'POST',
       url,
       headers: owner.headers,
-      payload: { method: 'check', amountCents: 25001 },
+      payload: { method: 'check', amountCents: 25001, reference: '1041' },
     });
     expect(tooMuch.statusCode).toBe(400);
     expect(tooMuch.json().error.fields.amountCents[0]).toContain('$250.00');
@@ -662,10 +662,11 @@ describe('payment lists', () => {
     expect(page2.json().items).toHaveLength(1);
     expect(page2.json().nextCursor).toBeNull();
 
+    // A technician must say which invoice: nothing is "not found", the request is incomplete.
     expect(
       (await t.app.inject({ method: 'GET', url: '/api/v1/team/payments', headers: tech.headers }))
         .statusCode,
-    ).toBe(404);
+    ).toBe(400);
     expect(
       (
         await t.app.inject({

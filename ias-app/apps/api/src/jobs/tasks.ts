@@ -6,6 +6,7 @@
  *   visit-reminders        hourly       day-before reminders, queued 9 AM–8 PM
  *   expire-estimates       hourly       sent estimates past their validity (estimates module)
  *   maintenance-reminders  daily 09:10  membership maintenance due (memberships module)
+ *   end-memberships        hourly       memberships billed by invoice whose scheduled cancellation date came
  *   backup                 daily 03:00  encrypted database backup (+ "Back up now")
  *   cleanup                daily 04:30  expired sessions, codes and tokens
  */
@@ -14,6 +15,7 @@ import type { AppDeps } from '../context';
 import type { Database } from '../db/client';
 import type { Storage } from '../lib/storage';
 import { expireEstimates } from '../modules/estimates/service';
+import { endMembershipsAtPeriodEnd } from '../modules/memberships/billing';
 import { generateMaintenanceReminders } from '../modules/memberships/service';
 import type { Logger, Providers } from '../modules/notifications/providers';
 import { processAutopayQueue } from '../modules/payments/service';
@@ -32,6 +34,7 @@ export const TASK_NAMES = {
   visitReminders: 'visit-reminders',
   expireEstimates: 'expire-estimates',
   maintenanceReminders: 'maintenance-reminders',
+  endMemberships: 'end-memberships',
   backup: 'backup',
   cleanup: 'cleanup',
 } as const;
@@ -75,6 +78,11 @@ export function buildWorkerTasks(deps: WorkerTaskDeps): TaskDefinition[] {
       name: TASK_NAMES.maintenanceReminders,
       schedule: { dailyAt: '09:10' },
       run: async ({ now }) => `queued ${await generateMaintenanceReminders(db, now)}`,
+    },
+    {
+      name: TASK_NAMES.endMemberships,
+      schedule: { every: HOUR },
+      run: async ({ now }) => `ended ${await endMembershipsAtPeriodEnd(db, now)}`,
     },
     {
       name: TASK_NAMES.backup,

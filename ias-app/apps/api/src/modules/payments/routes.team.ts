@@ -15,7 +15,8 @@ import {
   teamPaymentIntentSchema,
 } from '@ias/shared';
 import { requireStaff, staffOf } from '../../plugins/auth';
-import { notFound } from '../../lib/errors';
+import { idempotentRoute } from '../../plugins/idempotency';
+import { badRequest } from '../../lib/errors';
 import { parse } from '../../lib/validate';
 import { loadInvoiceForStaff } from './core';
 import {
@@ -42,9 +43,10 @@ export const paymentsTeamRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
+  // Cash/check and refunds honour Idempotency-Key: a double tap or a retried request records once.
   app.post(
     '/invoices/:id/payments/offline',
-    { preHandler: requireStaff('payments.record_offline') },
+    idempotentRoute({ preHandler: requireStaff('payments.record_offline') }),
     async (request, reply) => {
       const { id } = parse(idParams, request.params);
       const body = parse(offlinePaymentSchema, request.body ?? {});
@@ -57,7 +59,7 @@ export const paymentsTeamRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/payments/:id/refund',
-    { preHandler: requireStaff('payments.refund') },
+    idempotentRoute({ preHandler: requireStaff('payments.refund') }),
     async (request) => {
       const { id } = parse(idParams, request.params);
       const body = parse(refundSchema, request.body ?? {});
@@ -70,7 +72,7 @@ export const paymentsTeamRoutes: FastifyPluginAsync = async (app) => {
     const query = parse(paymentListQuerySchema, request.query);
     const staff = staffOf(request);
     if (!can(staff.role, 'jobs.read_all')) {
-      if (!query.invoiceId) throw notFound('Invoice');
+      if (!query.invoiceId) throw badRequest('Choose an invoice to see its payments');
       await loadInvoiceForStaff(app.deps.db, query.invoiceId, staff);
       return listTeamPayments(app.deps.db, {
         ...query,

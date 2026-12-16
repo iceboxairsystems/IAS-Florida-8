@@ -16,7 +16,7 @@ import type { DbOrTx } from '../../db/client';
 import { equipment, jobAssignments, jobs, properties } from '../../db/schema';
 import { audit } from '../../lib/audit';
 import { forbidden, notFound } from '../../lib/errors';
-import { generateQrToken } from '../../lib/qr';
+import { equipmentQrStaffUrl, generateQrToken } from '../../lib/qr';
 import type { EquipmentRow } from './dto';
 
 /** The signed-in staff member asking. */
@@ -148,6 +148,6 @@ export async function lookupQrForPortal(db: DbOrTx, customerId: string, rawToken
     .where(and(eq(equipment.qrToken, token), eq(properties.customerId, customerId)))
     .limit(1);
   if (!row) throw notFound('Equipment');
-  return { equipmentId: row.equipmentId };
+  return { equipmentId: row.equipmentId, staffUrl: equipmentQrStaffUrl(token) };
 }
 

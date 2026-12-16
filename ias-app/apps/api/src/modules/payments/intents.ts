@@ -438,13 +438,14 @@ async function pagePayments(
 export async function listPortalPayments(
   db: Database,
   customerId: string,
-  query: { cursor?: string | undefined; limit: number },
+  query: { cursor?: string | undefined; limit: number; invoiceId?: string | undefined },
 ): Promise<Page<PaymentDto>> {
   const { rows, nextCursor } = await pagePayments(
     db,
     [
       eq(payments.customerId, customerId),
       inArray(payments.status, ['succeeded', 'processing', 'failed', 'refunded']),
+      ...(query.invoiceId ? [eq(payments.invoiceId, query.invoiceId)] : []),
     ],
     query,
   );

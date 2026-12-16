@@ -81,11 +81,19 @@ export const offlinePaymentSchema = z
     method: z.enum(OFFLINE_PAYMENT_METHODS),
     /** At most the invoice balance. */
     amountCents: centsSchema.min(1, 'Enter an amount'),
-    /** Check number or a short note. */
+    /** Check number (required for checks) or a short note. */
     reference: z.string().trim().max(120).optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.method !== 'check' || Boolean(v.reference), {
+    message: 'Enter the check number',
+    path: ['reference'],
+  });
 export type OfflinePaymentInput = z.infer<typeof offlinePaymentSchema>;
+
+/** GET /portal/payments: the customer's payments, optionally those of one invoice. */
+export const portalPaymentListQuerySchema = pageQuerySchema.extend({ invoiceId: idSchema.optional() });
+export type PortalPaymentListQuery = z.infer<typeof portalPaymentListQuerySchema>;
 
 export const refundSchema = z
   .object({

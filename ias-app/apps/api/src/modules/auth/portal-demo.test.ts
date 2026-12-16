@@ -71,6 +71,8 @@ describe('DEMO_SIGN_IN_WITHOUT_CODE=true', () => {
 
   it('is off by default and refused in production', () => {
     expect(testConfig().DEMO_SIGN_IN_WITHOUT_CODE).toBe(false);
-    expect(() => testConfig({ NODE_ENV: 'production', DEMO_SIGN_IN_WITHOUT_CODE: 'true' })).toThrow(/DEMO_SIGN_IN_WITHOUT_CODE/);
+    expect(() => testConfig({ NODE_ENV: 'production', DEMO_SIGN_IN_WITHOUT_CODE: 'true' })).toThrow(
+      /DEMO_SIGN_IN_WITHOUT_CODE \(cannot be true in production/,
+    );
   });
 });

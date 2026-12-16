@@ -41,15 +41,20 @@ export function fileSubjectOf(request: FastifyRequest): FileSubject {
     : { type: 'portal', id: auth.portalUser.id, sessionId: auth.sessionId };
 }
 
-/** `/api/v1/files/<token>` for this resource and the signed-in person. */
+/**
+ * `/api/v1/files/<token>` for this resource and the signed-in person: absolute
+ * (`https://api…`) when PUBLIC_API_URL is set, so the native apps can hand it
+ * to the system browser; relative in development, where the Vite proxy serves it.
+ */
 export function tokenFileUrl(
-  config: Pick<AppConfig, 'APP_HMAC_KEY'>,
+  config: Pick<AppConfig, 'APP_HMAC_KEY' | 'PUBLIC_API_URL'>,
   request: FastifyRequest,
   resource: FileResource,
   now = new Date(),
 ): FileUrlDto {
   const { token, expiresAt } = signFileToken(config.APP_HMAC_KEY, resource, fileSubjectOf(request), now);
-  return { url: `${API_PREFIX}/files/${token}`, expiresAt: expiresAt.toISOString() };
+  const base = config.PUBLIC_API_URL ? config.PUBLIC_API_URL.replace(/\/+$/, '') : '';
+  return { url: `${base}${API_PREFIX}/files/${token}`, expiresAt: expiresAt.toISOString() };
 }
 
 /** Link to a photo the caller was already allowed to open: presigned on S3/R2, else a file token. */

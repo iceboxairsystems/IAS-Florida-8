@@ -8,7 +8,7 @@ import {
   RECOVERY_CODE_COUNT,
   STAFF_INVITE_TTL_HOURS,
   STAFF_RESET_TTL_MINUTES,
-  type AuthNextStep,
+  type SessionNextStep,
   type StaffWho,
 } from '@ias/shared';
 import type { AppConfig } from '../../config';
@@ -63,7 +63,7 @@ export interface StaffSignInResult {
   staff: StaffRow;
   session: IssuedSession;
   who: StaffWho;
-  next: AuthNextStep;
+  next: SessionNextStep;
 }
 
 async function loadStaff(db: DbOrTx, id: string): Promise<StaffRow> {
@@ -111,13 +111,16 @@ export async function staffLogin(
 
   if (!staff) {
     // Same work and same answers as for a real account: a full argon2 check and an emulated lockout.
-    const allowed = ctx.throttle.reserve(sha256Hex(`login:${input.email}`));
+    const emulated = ctx.throttle.reserve(sha256Hex(`login:${input.email}`));
     await verifyPassword(null, input.password);
     await auditAuth(db, request, {
       action: 'auth.login_failed',
       metadata: { reason: 'unknown_account' },
     });
-    throw allowed ? invalidCredentials() : accountLocked();
+    // The attempt that "locks" answers locked too, exactly like a real account does.
+    throw !emulated.allowed || emulated.locksOnFailure
+      ? accountLocked(emulated.lockedUntil)
+      : invalidCredentials();
   }
 
   const reservation = await reserveStaffAttempt(db, staff.id);
@@ -129,7 +132,7 @@ export async function staffLogin(
       entityId: staff.id,
       metadata: { reason: 'locked' },
     });
-    throw accountLocked();
+    throw accountLocked(reservation.lockedUntil);
   }
 
   const passwordOk = await verifyPassword(staff.passwordHash, input.password);
@@ -152,6 +155,8 @@ export async function staffLogin(
         entityId: staff.id,
         metadata: { stage: 'password' },
       });
+      // Tell the person now that the account is locked, so a right password is not wasted on it.
+      throw accountLocked(reservation.lockedUntil);
     }
     throw invalidCredentials();
   }
@@ -239,7 +244,7 @@ async function confirmPassword(
   if (!password)
     throw badRequest('Enter your password to continue', { password: ['Enter your password'] });
   const reservation = await reserveStaffAttempt(ctx.db, staff.id);
-  if (!reservation.allowed) throw accountLocked();
+  if (!reservation.allowed) throw accountLocked(reservation.lockedUntil);
   const ok = await verifyPassword(staff.passwordHash, password);
   if (!ok) {
     await auditAuth(ctx.db, ctx.request, {
@@ -255,7 +260,7 @@ async function confirmPassword(
         entityId: staff.id,
         metadata: { stage: 'password_confirmation' },
       });
-      throw accountLocked();
+      throw accountLocked(reservation.lockedUntil);
     }
     throw badRequest('Your password is incorrect', { password: ['Your password is incorrect'] });
   }
@@ -394,7 +399,7 @@ export async function mfaVerify(
   const reservation = await reserveStaffAttempt(db, staff.id);
   if (!reservation.allowed) {
     await revokeSession(db, auth.sessionId);
-    throw accountLocked();
+    throw accountLocked(reservation.lockedUntil);
   }
 
   let ok = false;
@@ -426,7 +431,7 @@ export async function mfaVerify(
         entityId: staff.id,
         metadata: { stage: 'mfa' },
       });
-      throw accountLocked();
+      throw accountLocked(reservation.lockedUntil);
     }
     throw invalidMfaCode();
   }
@@ -471,7 +476,7 @@ export async function regenerateRecoveryCodes(
   const staff = await loadStaff(db, auth.staff.id);
   if (!staff.totpEnabled) throw conflict('Turn on two-step verification first');
   const reservation = await reserveStaffAttempt(db, staff.id);
-  if (!reservation.allowed) throw accountLocked();
+  if (!reservation.allowed) throw accountLocked(reservation.lockedUntil);
   if (!(await checkTotp(ctx, staff, input.code))) {
     await auditAuth(db, request, {
       action: 'auth.mfa_failed',
@@ -487,7 +492,7 @@ export async function regenerateRecoveryCodes(
         entityId: staff.id,
         metadata: { stage: 'recovery_codes' },
       });
-      throw accountLocked();
+      throw accountLocked(reservation.lockedUntil);
     }
     throw invalidMfaCode();
   }
@@ -717,7 +722,7 @@ export async function changeOwnPassword(
   const { db, request } = ctx;
   const staff = await loadStaff(db, auth.staff.id);
   const reservation = await reserveStaffAttempt(db, staff.id);
-  if (!reservation.allowed) throw accountLocked();
+  if (!reservation.allowed) throw accountLocked(reservation.lockedUntil);
   if (!(await verifyPassword(staff.passwordHash, input.currentPassword))) {
     await auditAuth(db, request, {
       action: 'auth.password_check_failed',
@@ -732,7 +737,7 @@ export async function changeOwnPassword(
         entityId: staff.id,
         metadata: { stage: 'password_change' },
       });
-      throw accountLocked();
+      throw accountLocked(reservation.lockedUntil);
     }
     throw badRequest('Your current password is incorrect', {
       currentPassword: ['Your current password is incorrect'],

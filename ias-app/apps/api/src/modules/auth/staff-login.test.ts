@@ -186,10 +186,14 @@ describe('POST /auth/staff/login', () => {
   it('locks the account for 15 minutes after 5 failed attempts, even for the right password', async () => {
     const tech = await staffWithPassword(t, 'technician');
     const attacker = client(t);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const res = await attacker.post(LOGIN, { email: tech.email, password: `guess number ${i}` });
       expect(res.statusCode).toBe(401);
     }
+    // The attempt that locks the account already says so (no wasted right password afterwards).
+    const fifth = await attacker.post(LOGIN, { email: tech.email, password: 'guess number 4' });
+    expect(fifth.statusCode).toBe(429);
+    expect(fifth.json().error.message).toMatch(/15 minutes/);
     const locked = await client(t).post(LOGIN, { email: tech.email, password: tech.password });
     expect(locked.statusCode).toBe(429);
     expect(locked.json().error.code).toBe('rate_limited');
@@ -220,8 +224,9 @@ describe('POST /auth/staff/login', () => {
       ),
     );
     const statuses = results.map((r) => r.statusCode).sort();
-    expect(statuses.filter((s) => s === 401)).toHaveLength(5);
-    expect(statuses.filter((s) => s === 429)).toHaveLength(3);
+    // Five are checked; the fifth is the one that locks and answers 429 like the three that never ran.
+    expect(statuses.filter((s) => s === 401)).toHaveLength(4);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(4);
   });
 
   it('also "locks" unknown emails, so a lock does not reveal that an account exists', async () => {

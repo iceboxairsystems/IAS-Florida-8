@@ -45,6 +45,7 @@ const SAMPLE_VARS: Record<Language, Record<string, string>> = {
     endDate: 'Dec 31, 2026',
     reason: 'The card was declined',
     expiresText: '7 days',
+    billingNote: "You'll find the details and your invoice in the IAS Florida app.",
   },
   es: {
     customerName: 'María',
@@ -74,6 +75,7 @@ const SAMPLE_VARS: Record<Language, Record<string, string>> = {
     endDate: '31 dic 2026',
     reason: 'El banco rechazó la tarjeta',
     expiresText: '7 días',
+    billingNote: 'Encontrarás los detalles y tu factura en la app de IAS Florida.',
   },
 };
 

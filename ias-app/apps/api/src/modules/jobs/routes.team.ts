@@ -73,6 +73,7 @@ import {
   ScheduleConflictError,
   addTechnician,
   cancelJob,
+  reopenJob,
   checkConflicts,
   completeJob,
   createJob,
@@ -187,6 +188,13 @@ export const jobsTeamRoutes: FastifyPluginAsync = async (app) => {
     const { id } = parse(idParams, request.params);
     const { reason } = parse(cancelJobSchema, request.body);
     const result = await cancelJob(db, request, actorOf(request), id, reason);
+    return toJobDto(result.job, result.technicians);
+  });
+
+  /** Canceled by mistake, or the customer called back: back to scheduled/unscheduled, history kept. */
+  app.post('/jobs/:id/reopen', { preHandler: requireStaff('jobs.schedule') }, async (request) => {
+    const { id } = parse(idParams, request.params);
+    const result = await reopenJob(db, request, actorOf(request), id);
     return toJobDto(result.job, result.technicians);
   });
 

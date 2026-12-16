@@ -276,7 +276,7 @@ describe('spreadsheet exports', () => {
 
     const customerRows = await exportCsv('customers.csv');
     expect(customerRows[0]).toContain('sms_consent');
-    expect(customerRows[1]).toEqual(expect.arrayContaining(['Pérez, José', "'+13055550101"]));
+    expect(customerRows[1]).toEqual(expect.arrayContaining(['Pérez, José', '(305) 555-0101']));
 
     const jobRows = await exportCsv('jobs');
     expect(jobRows[1]).toEqual(expect.arrayContaining(['completed', 'Tomás Tech', 'Pérez, José']));

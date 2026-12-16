@@ -4,6 +4,7 @@
  */
 import type { FastifyPluginAsync } from 'fastify';
 import {
+  can,
   glacierCreateSchema,
   glacierUpdateSchema,
   idParams,
@@ -12,6 +13,7 @@ import {
   teamCancelMembershipSchema,
   teamDeepFreezeSignupSchema,
 } from '@ias/shared';
+import { forbidden } from '../../lib/errors';
 import { parse } from '../../lib/validate';
 import { requireStaff, staffOf } from '../../plugins/auth';
 import { cancelMembership, createGlacier, signUpDeepFreeze, updateGlacier } from './billing';
@@ -25,6 +27,8 @@ import {
 export const membershipsTeamRoutes: FastifyPluginAsync = async (app) => {
   const read = { preHandler: requireStaff('customers.read') };
   const manage = { preHandler: requireStaff('memberships.manage') };
+  /** Re-pricing an agreement or ending a membership: owner only. */
+  const terms = { preHandler: requireStaff('memberships.manage', 'memberships.terms') };
 
   app.get('/memberships', read, async (request) => {
     const query = parse(membershipListQuerySchema, request.query);
@@ -63,6 +67,9 @@ export const membershipsTeamRoutes: FastifyPluginAsync = async (app) => {
   app.patch('/memberships/:id', manage, async (request) => {
     const { id } = parse(idParams, request.params);
     const body = parse(glacierUpdateSchema, request.body ?? {});
+    if ((body.priceCents !== undefined || body.billingInterval !== undefined) && !can(staffOf(request).role, 'memberships.terms')) {
+      throw forbidden('Only the owner can change the price or billing of an agreement');
+    }
     const row = await updateGlacier(
       app.deps.db,
       request,
@@ -72,7 +79,7 @@ export const membershipsTeamRoutes: FastifyPluginAsync = async (app) => {
     return teamMembershipDto(app.deps.db, row);
   });
 
-  app.post('/memberships/:id/cancel', manage, async (request) => {
+  app.post('/memberships/:id/cancel', terms, async (request) => {
     const { id } = parse(idParams, request.params);
     const body = parse(teamCancelMembershipSchema, request.body ?? {});
     const row = await cancelMembership(app.deps, request, await getMembershipRow(app.deps.db, id), {

@@ -4,6 +4,8 @@
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { vi } from 'vitest';
+import { DEFAULT_SETTINGS, toLocal } from '@ias/shared';
+import { addDays, localMidnight } from './time';
 import type { Database } from '../../db/client';
 import { equipment, jobAssignments, jobs } from '../../db/schema';
 
@@ -67,6 +69,17 @@ export async function seedEquipment(
     .returning();
   if (!row) throw new Error('seedEquipment failed');
   return row;
+}
+
+/**
+ * An instant on Miami's local date `daysFromToday` days from now, `minutes` past
+ * local midnight (ISO). "On my way" and "Start" only work on the day of the
+ * visit, so tests that walk the workflow book the job for today.
+ */
+export function localDayInstant(daysFromToday: number, minutes: number): string {
+  const timeZone = DEFAULT_SETTINGS.timezone;
+  const date = addDays(toLocal(new Date(), timeZone).date, daysFromToday);
+  return new Date(localMidnight(date, timeZone).getTime() + minutes * 60_000).toISOString();
 }
 
 /** Freezes `Date` (only) at `iso`. Use past dates: sessions created in real time must not look idle. */

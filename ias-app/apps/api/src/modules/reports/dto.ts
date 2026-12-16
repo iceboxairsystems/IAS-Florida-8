@@ -4,6 +4,7 @@
  * Cost and margin columns exist only when the caller may see costs.
  */
 import {
+  formatUsPhone,
   APPLIED_RULE_LABELS,
   estimateNumberLabel,
   invoiceNumberLabel,
@@ -77,7 +78,7 @@ export function customersCsv(
       c.companyName,
       c.firstName,
       c.lastName,
-      c.phone,
+      c.phone ? formatUsPhone(c.phone) : null,
       c.email,
       c.language,
       c.smsConsent,
@@ -218,7 +219,7 @@ export function invoicesCsv(
     jobNumber: number | null;
     estimateNumber: number | null;
   }[],
-  options: { includeCosts: boolean; now: Date },
+  options: { includeCosts: boolean; now: Date; timeZone?: string },
 ): CsvTable {
   const header = [
     'invoice',
@@ -267,7 +268,7 @@ export function invoicesCsv(
         centsToDollars(i.totalCents),
         centsToDollars(i.amountPaidCents),
         centsToDollars(balanceOf(i)),
-        isOverdue(i, options.now),
+        isOverdue(i, options.now, options.timeZone),
         rulesText(i.appliedRules),
         ...(options.includeCosts
           ? [

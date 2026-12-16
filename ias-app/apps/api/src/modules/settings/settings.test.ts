@@ -16,11 +16,17 @@ const url = '/api/v1/team/settings';
 const clone = (): BusinessSettings => structuredClone(DEFAULT_SETTINGS);
 
 describe('GET /team/settings', () => {
-  it('returns the defaults to any signed-in staff member', async () => {
-    const tech = await t.staff('technician');
-    const res = await t.app.inject({ method: 'GET', url, headers: tech.headers });
+  it('returns the defaults to the office; technicians only get the field subset', async () => {
+    const dispatcher = await t.staff('dispatcher');
+    const res = await t.app.inject({ method: 'GET', url, headers: dispatcher.headers });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ settings: DEFAULT_SETTINGS, updatedAt: null, updatedBy: null });
+    const tech = await t.staff('technician');
+    expect((await t.app.inject({ method: 'GET', url, headers: tech.headers })).statusCode).toBe(403);
+    const field = await t.app.inject({ method: 'GET', url: `${url}/field`, headers: tech.headers });
+    expect(field.statusCode).toBe(200);
+    expect(field.json()).toMatchObject({ timezone: DEFAULT_SETTINGS.timezone, regularHours: DEFAULT_SETTINGS.regularHours });
+    expect(field.json()).not.toHaveProperty('deepFreezeMonthlyCents');
   });
 
   it('requires a session', async () => {
@@ -119,7 +125,8 @@ describe('GET /business-info (public)', () => {
     });
     const body = (await t.app.inject({ method: 'GET', url: '/api/v1/business-info' })).json();
     expect(body.deepFreezeMonthlyCents).toBe(5900);
-    expect(body).not.toHaveProperty('holidays');
+    expect(body.holidays).toEqual(['2026-12-25']);
     expect(body).not.toHaveProperty('membershipGraceDays');
+    expect(body).not.toHaveProperty('commercialDiagnosticFeeCents');
   });
 });

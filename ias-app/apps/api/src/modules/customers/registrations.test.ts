@@ -83,16 +83,27 @@ describe('GET /team/registrations', () => {
     const page: Page<RegistrationDto> = res.json();
     expect(page.items.map((r) => r.id)).toEqual([first.id, second.id]);
     const matches = page.items[0]!.suggestedMatches;
-    expect(matches.map((m) => [m.customerId, m.matchedOn])).toEqual(
+    // The phone is this sign-up's sign-in contact; the email next to it was never verified by anyone,
+    // so "Mendez Rentals" (matched only through that email) is not suggested.
+    expect(matches.map((m) => [m.customerId, m.matchedOn, m.verified])).toEqual(
       expect.arrayContaining([
-        [byPhone.id, ['phone']],
-        [byName.id, ['name']],
-        [byContact.id, ['email']],
+        [byPhone.id, ['phone'], false],
+        [byName.id, ['name'], false],
       ]),
     );
-    expect(matches).toHaveLength(3);
+    expect(matches.map((m) => m.customerId)).not.toContain(byContact.id);
+    expect(matches).toHaveLength(2);
     expect(matches[0]!.primaryAddress).toMatch(/Ocean Dr, Miami, FL 33139/);
+    expect(page.items[0]).toMatchObject({ verifiedChannel: null, verifiedAt: null });
     expect(page.items[1]!.suggestedMatches).toEqual([]);
+
+    // Once the person signs in with that phone, the phone match counts as verified.
+    await t.db.update(portalUsers).set({ lastLoginAt: new Date() }).where(eq(portalUsers.id, first.id));
+    const verifiedPage: Page<RegistrationDto> = (await api('GET', '/registrations', dispatcher)).json();
+    const verifiedItem = verifiedPage.items.find((r) => r.id === first.id)!;
+    expect(verifiedItem.verifiedChannel).toBe('phone');
+    expect(verifiedItem.suggestedMatches.find((m) => m.customerId === byPhone.id)!.verified).toBe(true);
+    expect(verifiedItem.suggestedMatches.find((m) => m.customerId === byName.id)!.verified).toBe(false);
 
     const paged = (
       await api('GET', '/registrations?limit=1', dispatcher)

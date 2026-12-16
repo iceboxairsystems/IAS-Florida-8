@@ -47,6 +47,7 @@ import {
   type registrationApproveSchema,
   type RegistrationDto,
   type RegistrationMatchDto,
+  type RegistrationVerifiedChannel,
   type SmsConsentSource,
 } from '@ias/shared';
 import type { DbOrTx } from '../../db/client';
@@ -62,6 +63,7 @@ import {
   payments,
   portalUsers,
   properties,
+  savedPaymentMethods,
   serviceRequests,
   sessions,
 } from '../../db/schema';
@@ -734,11 +736,19 @@ export async function setCustomerStatus(
  * memberships (409 otherwise: archive it instead). Returns the storage keys of
  * its files so the caller can remove them after the transaction commits.
  */
+export interface DeletedCustomerCleanup {
+  /** Storage keys of the customer's files (photos, PDFs, signatures). */
+  files: string[];
+  /** The Stripe customer and its saved payment methods, to delete at Stripe after commit (payments module). */
+  stripeCustomerId: string | null;
+  stripePaymentMethodIds: string[];
+}
+
 export async function deleteCustomer(
   tx: DbOrTx,
   request: FastifyRequest | null,
   id: string,
-): Promise<string[]> {
+): Promise<DeletedCustomerCleanup> {
   const current = await getCustomerRow(tx, id);
   const [linked] = await tx
     .select({
@@ -785,6 +795,11 @@ export async function deleteCustomer(
     .select({ key: attachments.storageKey })
     .from(attachments)
     .where(eq(attachments.customerId, id));
+  // The cascade removes the saved-method rows; remember the Stripe ids so the route can detach them.
+  const stripeMethods = await tx
+    .select({ id: savedPaymentMethods.stripePaymentMethodId })
+    .from(savedPaymentMethods)
+    .where(and(eq(savedPaymentMethods.customerId, id), isNull(savedPaymentMethods.detachedAt)));
 
   const linkedUsers = await tx
     .update(portalUsers)
@@ -802,9 +817,15 @@ export async function deleteCustomer(
       displayName: current.displayName,
       type: current.type,
       portalUsersDisabled: linkedUsers.length,
+      stripeCustomerId: current.stripeCustomerId,
+      savedPaymentMethods: stripeMethods.length,
     },
   });
-  return files.map((f) => f.key);
+  return {
+    files: files.map((f) => f.key),
+    stripeCustomerId: current.stripeCustomerId,
+    stripePaymentMethodIds: stripeMethods.map((m) => m.id),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1035,8 +1056,19 @@ export async function updatePortalUser(
 // Registrations (new sign-ups from the client app)
 // ---------------------------------------------------------------------------
 
+/** Which contact of a sign-up can be trusted: the one a code went to, once the person confirmed it. */
+export function registrationVerification(
+  user: Pick<PortalUserRow, 'phone' | 'email' | 'lastLoginAt'>,
+): { channel: RegistrationVerifiedChannel | null; signInChannel: RegistrationVerifiedChannel | null } {
+  const signInChannel: RegistrationVerifiedChannel | null = user.phone ? 'phone' : user.email ? 'email' : null;
+  return { signInChannel, channel: user.lastLoginAt ? signInChannel : null };
+}
+
 async function suggestMatches(db: DbOrTx, user: PortalUserRow): Promise<RegistrationMatchDto[]> {
-  const phoneMatch = user.phone
+  // Only the sign-in contact is matched: a second contact typed at sign-up (older rows keep it in the
+  // other column) was never confirmed by anyone and must not point the office at another customer.
+  const { signInChannel, channel: verifiedChannel } = registrationVerification(user);
+  const phoneMatch = user.phone && signInChannel === 'phone'
     ? or(
         eq(customers.phone, user.phone),
         exists(
@@ -1052,7 +1084,7 @@ async function suggestMatches(db: DbOrTx, user: PortalUserRow): Promise<Registra
         ),
       )!
     : sql`false`;
-  const emailMatch = user.email
+  const emailMatch = user.email && signInChannel === 'email'
     ? or(
         eq(customers.email, user.email),
         exists(
@@ -1127,6 +1159,7 @@ async function suggestMatches(db: DbOrTx, user: PortalUserRow): Promise<Registra
       email: c.email,
       primaryAddress: p ? formatAddress(p) : null,
       matchedOn,
+      verified: (byPhone && verifiedChannel === 'phone') || (byEmail && verifiedChannel === 'email'),
     };
   });
 }
@@ -1160,6 +1193,7 @@ export async function listRegistrations(
   const page = rows.slice(0, query.limit);
   const items: RegistrationDto[] = [];
   for (const { user } of page) {
+    const verification = registrationVerification(user);
     items.push({
       id: user.id,
       name: user.name,
@@ -1168,6 +1202,8 @@ export async function listRegistrations(
       language: user.language,
       signupDetails: user.signupDetails,
       smsConsent: user.smsConsent,
+      verifiedChannel: verification.channel,
+      verifiedAt: user.lastLoginAt?.toISOString() ?? null,
       createdAt: user.createdAt.toISOString(),
       suggestedMatches: await suggestMatches(db, user),
     });

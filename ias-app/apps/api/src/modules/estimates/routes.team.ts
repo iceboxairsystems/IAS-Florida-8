@@ -17,6 +17,8 @@ import {
   voidEstimateSchema,
 } from '@ias/shared';
 import { audit } from '../../lib/audit';
+import { idempotentRoute } from '../../plugins/idempotency';
+import { buildInvoiceForSignedEstimate } from '../invoices/service';
 import { sendPdf } from '../../lib/pdf';
 import { parse } from '../../lib/validate';
 import { routeRateLimit } from '../../lib/rate-limit';
@@ -168,7 +170,7 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
       const { id, optionId } = parse(optionParams, request.params);
       const input = parse(createEstimateLineSchema, request.body);
       const scope = scopeOf(request);
-      await addLine(db, id, optionId, scope, input);
+      await addLine(db, id, optionId, scope, input, request);
       return reply.status(201).send(await getEstimateDto(db, id, scope));
     },
   );
@@ -189,7 +191,7 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
     const { id, lineId } = parse(lineParams, request.params);
     const input = parse(updateEstimateLineSchema, request.body);
     const scope = scopeOf(request);
-    await updateLine(db, id, lineId, scope, input);
+    await updateLine(db, id, lineId, scope, input, request);
     return getEstimateDto(db, id, scope);
   });
 
@@ -202,9 +204,10 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
 
   // Status ------------------------------------------------------------------
 
+  // Sending honours Idempotency-Key, so a retried tap does not queue the message twice.
   app.post(
     '/estimates/:id/send',
-    { preHandler: requireStaff('estimates.send') },
+    idempotentRoute({ preHandler: requireStaff('estimates.send') }),
     async (request) => {
       const { id } = parse(idParams, request.params);
       const scope = scopeOf(request);
@@ -258,6 +261,8 @@ export const estimatesTeamRoutes: FastifyPluginAsync = async (app) => {
       ip: request.ip ?? null,
       userAgent: request.headers['user-agent']?.slice(0, 500) ?? null,
     });
+    // Signed after the visit was completed: bill the approved work now instead of losing it.
+    await buildInvoiceForSignedEstimate(db, id, scope.staffId);
     return getEstimateDto(db, id, scope);
   });
 

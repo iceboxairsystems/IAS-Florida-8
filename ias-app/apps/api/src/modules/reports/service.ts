@@ -43,10 +43,10 @@ import {
 } from '../../db/schema';
 import { getSettings } from '../../lib/settings';
 import { asSnapshot } from '../estimates/document';
-import { balanceOf } from '../invoices/dto';
+import { balanceOf, overdueDays } from '../invoices/dto';
 import { exportPriceBookCsv } from '../pricebook/service';
 import { toCsv } from './csv';
-import { daysBetween, localRange, startOfLocalDay, addDays, type UtcRange } from './dates';
+import { localRange, startOfLocalDay, addDays, type UtcRange } from './dates';
 import {
   customersCsv,
   estimatesCsv,
@@ -101,7 +101,8 @@ export async function reportSummary(
     .from(invoices)
     .where(and(notInArray(invoices.status, ['draft', 'void']), inRange(invoices.issuedAt)));
 
-  // Collections: money received in the range, net of refunds.
+  // Collections: money received in the range, net of refunds. A payment refunded in full no longer
+  // counts as money collected (same rule as the "net" column of the payments export).
   const receivedAt = sql`coalesce(${payments.receivedAt}, ${payments.createdAt})`;
   const collectedRows = await db
     .select({
@@ -113,6 +114,7 @@ export async function reportSummary(
     .where(
       and(
         inArray(payments.status, ['succeeded', 'refunded']),
+        sql`${payments.amountCents} - ${payments.refundedCents} > 0`,
         gte(receivedAt, range.start),
         lt(receivedAt, range.end),
       ),
@@ -140,9 +142,8 @@ export async function reportSummary(
   for (const inv of unpaid) {
     const balance = balanceOf(inv);
     if (balance <= 0) continue;
-    const bucket = aging.get(
-      agingBucket(daysBetween(inv.dueAt ?? inv.issuedAt ?? inv.createdAt, now)),
-    )!;
+    // Calendar days past due in the business time zone: the same number the invoice DTOs carry.
+    const bucket = aging.get(agingBucket(overdueDays(inv, now, settings.timezone)))!;
     bucket.count += 1;
     bucket.balanceCents += balance;
     outstandingCount += 1;
@@ -421,7 +422,8 @@ async function invoicesTable(
     .leftJoin(estimates, eq(estimates.id, invoices.estimateId))
     .where(invoiceConditions(range, options.unpaid))
     .orderBy(asc(invoices.number));
-  return invoicesCsv(rows, { includeCosts: options.includeCosts, now });
+  const { timezone } = await getSettings(db);
+  return invoicesCsv(rows, { includeCosts: options.includeCosts, now, timeZone: timezone });
 }
 
 async function invoiceLinesTable(

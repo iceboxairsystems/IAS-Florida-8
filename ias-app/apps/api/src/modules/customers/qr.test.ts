@@ -136,7 +136,7 @@ describe('POST /team/equipment/:id/qr', () => {
 
     const me = await t.portalUser(customerId);
     expect((await portal(`/qr/${old}`, me)).statusCode).toBe(404);
-    expect((await portal(`/qr/${fresh}`, me)).json()).toEqual({ equipmentId: unit.id });
+    expect((await portal(`/qr/${fresh}`, me)).json()).toMatchObject({ equipmentId: unit.id });
     const audits = await t.db
       .select()
       .from(auditLog)
@@ -254,8 +254,8 @@ describe('GET /portal/qr/:token', () => {
 
     const res = await portal(`/qr/${own}`, me);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ equipmentId: mine.unit.id });
-    expect((await portal(`/qr/${formatQrToken(own).toLowerCase()}`, me)).json()).toEqual({ equipmentId: mine.unit.id });
+    expect(res.json()).toEqual({ equipmentId: mine.unit.id, staffUrl: `${t.config.PUBLIC_TEAM_APP_URL}/q/${own}` });
+    expect((await portal(`/qr/${formatQrToken(own).toLowerCase()}`, me)).json()).toMatchObject({ equipmentId: mine.unit.id });
 
     // Another customer's sticker and a code that doesn't exist look exactly the same.
     const foreign = await portal(`/qr/${other}`, me);

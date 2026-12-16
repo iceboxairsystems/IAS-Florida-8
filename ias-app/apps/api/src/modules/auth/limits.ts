@@ -102,16 +102,23 @@ export class UnknownAccountThrottle {
 
   constructor(private readonly maxEntries = 10_000) {}
 
-  /** Mirrors the database reservation: returns false when "locked". */
-  reserve(key: string, now = Date.now()): boolean {
+  /**
+   * Mirrors the database reservation: `allowed` is false while "locked";
+   * `locksOnFailure` marks the attempt that starts the "lock", so the answer
+   * (locked, with the time left) matches a real account's attempt by attempt.
+   */
+  reserve(key: string, now = Date.now()): { allowed: boolean; locksOnFailure: boolean; lockedUntil: Date | null } {
     let entry = this.entries.get(key);
-    if (entry && entry.lockedUntil > now) return false;
+    if (entry && entry.lockedUntil > now)
+      return { allowed: false, locksOnFailure: false, lockedUntil: new Date(entry.lockedUntil) };
     if (!entry || (entry.lockedUntil !== 0 && entry.lockedUntil <= now))
       entry = { count: 0, lockedUntil: 0 };
     entry.count += 1;
+    let locksOnFailure = false;
     if (entry.count >= LOCKOUT_THRESHOLD) {
       entry.lockedUntil = now + LOCKOUT_MS;
       entry.count = 0;
+      locksOnFailure = true;
     }
     this.entries.delete(key);
     this.entries.set(key, entry);
@@ -119,7 +126,7 @@ export class UnknownAccountThrottle {
       const oldest = this.entries.keys().next().value;
       if (oldest !== undefined) this.entries.delete(oldest);
     }
-    return true;
+    return { allowed: true, locksOnFailure, lockedUntil: locksOnFailure ? new Date(entry.lockedUntil) : null };
   }
 }
 

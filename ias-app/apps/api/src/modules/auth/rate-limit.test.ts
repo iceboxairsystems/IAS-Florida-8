@@ -150,10 +150,12 @@ describe('UnknownAccountThrottle', () => {
   it('mirrors the account lockout: 5 attempts, then 15 minutes', () => {
     const throttle = new UnknownAccountThrottle();
     const now = 1_000_000;
-    for (let i = 0; i < 5; i++) expect(throttle.reserve('k', now)).toBe(true);
-    expect(throttle.reserve('k', now + 1000)).toBe(false);
-    expect(throttle.reserve('other', now)).toBe(true);
-    expect(throttle.reserve('k', now + LOCKOUT_MS + 1)).toBe(true);
+    for (let i = 0; i < 4; i++) expect(throttle.reserve('k', now)).toMatchObject({ allowed: true, locksOnFailure: false });
+    // The fifth attempt is the one that "locks": it already answers with the lock end.
+    expect(throttle.reserve('k', now)).toMatchObject({ allowed: true, locksOnFailure: true, lockedUntil: new Date(now + LOCKOUT_MS) });
+    expect(throttle.reserve('k', now + 1000)).toMatchObject({ allowed: false, lockedUntil: new Date(now + LOCKOUT_MS) });
+    expect(throttle.reserve('other', now).allowed).toBe(true);
+    expect(throttle.reserve('k', now + LOCKOUT_MS + 1)).toMatchObject({ allowed: true, locksOnFailure: false });
   });
 
   it('stays bounded in memory', () => {

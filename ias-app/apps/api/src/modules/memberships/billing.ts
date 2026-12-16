@@ -12,7 +12,7 @@
  * creates them from the written agreement and bills them with regular
  * invoices (invoices.membershipId), which autopay can pay like any invoice.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import {
   BILLING_CLIENT_PATHS,
@@ -46,7 +46,7 @@ import { notify } from '../notifications/service';
 import { ensureStripeCustomer, idOf, sendPaymentFailed, sendReceipt } from '../payments/core';
 import { clientLink, dateText, messageContext, money, planName } from '../payments/messages';
 import type { MembershipRow } from './dto';
-import { deepFreezeFirstChargeAt, localDate, localDateTimeToUtc } from './schedule';
+import { addMonths, deepFreezeFirstChargeAt, localDate, localDateTimeToUtc } from './schedule';
 import { dropOpenVisits, ensureVisitSchedule } from './service';
 
 /** Stripe Product used when STRIPE_PRICE_DEEP_FREEZE isn't set (created on first sign-up). */
@@ -441,11 +441,33 @@ async function finalizeCancellation(
   return fresh ?? row ?? m;
 }
 
+const INTERVAL_MONTHS: Record<string, number> = { month: 1, quarter: 3, year: 12 };
+
 /**
- * Cancels a membership. Deep Freeze: at the end of the paid period by
- * default (benefits continue until then, no refund); at once while still
- * pending (nothing was charged) or when staff choose `immediate`.
- * Glacier: ends at once (the agreement's terms are handled by the office).
+ * End of the paid period of an agreement billed by invoice (Glacier): periods
+ * run in billing intervals from the start date, so this is the first interval
+ * boundary after `now`, at local midnight.
+ */
+export function glacierPeriodEnd(
+  m: Pick<MembershipRow, 'startedAt' | 'billingInterval'>,
+  now: Date,
+  timeZone: string,
+): Date {
+  const months = INTERVAL_MONTHS[m.billingInterval] ?? 1;
+  const start = localDate(m.startedAt ?? now, timeZone);
+  // Always counted from the start date (Jan 31 + 3 months = Apr 30, + 6 = Jul 31), never from the clamped previous boundary.
+  for (let k = 1; ; k++) {
+    const instant = localDateTimeToUtc(addMonths(start, months * k), 0, timeZone);
+    if (instant.getTime() > now.getTime()) return instant;
+  }
+}
+
+/**
+ * Cancels a membership. At the end of the paid period by default (benefits
+ * continue until then, no refund): Stripe schedules it for Deep Freeze, and
+ * for Glacier (billed by invoice) the period end is computed from the
+ * agreement's start and billing interval and the worker ends it on that day.
+ * At once while still pending (nothing was charged) or when staff choose `immediate`.
  */
 export async function cancelMembership(
   deps: AppDeps,
@@ -457,11 +479,7 @@ export async function cancelMembership(
   if (m.status === 'canceled') throw conflict('This membership is already canceled');
   const now = new Date();
   // Never started (first charge not paid yet): nothing to wait for, end it now at no cost.
-  const immediate =
-    options.mode === 'immediate' ||
-    m.status === 'pending' ||
-    !m.startedAt ||
-    !m.stripeSubscriptionId;
+  const immediate = options.mode === 'immediate' || m.status === 'pending' || !m.startedAt;
 
   if (m.stripeSubscriptionId) {
     const stripe = getStripe(deps.config);
@@ -486,12 +504,17 @@ export async function cancelMembership(
     if (immediate) {
       row = await finalizeCancellation(tx, m, now, options.reason);
     } else {
+      // Glacier has no Stripe period: the agreement's own billing interval says when the paid time ends.
+      const periodEnd = m.stripeSubscriptionId
+        ? m.currentPeriodEnd
+        : glacierPeriodEnd(m, now, (await getSettings(tx)).timezone);
       const [updated] = await tx
         .update(memberships)
         .set({
           cancelAtPeriodEnd: true,
           cancelRequestedAt: m.cancelRequestedAt ?? now,
           cancelReason: options.reason ?? m.cancelReason,
+          ...(periodEnd ? { currentPeriodEnd: periodEnd } : {}),
         })
         .where(eq(memberships.id, m.id))
         .returning();
@@ -510,6 +533,39 @@ export async function cancelMembership(
     });
     return row;
   });
+}
+
+/**
+ * Worker: ends memberships billed by invoice (no Stripe subscription) whose
+ * scheduled cancellation date has come. Stripe-billed ones end through the
+ * `customer.subscription.deleted` webhook. Returns how many ended.
+ */
+export async function endMembershipsAtPeriodEnd(db: Database, now: Date = new Date()): Promise<number> {
+  const due = await db
+    .select()
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.cancelAtPeriodEnd, true),
+        isNull(memberships.stripeSubscriptionId),
+        ne(memberships.status, 'canceled'),
+        lte(memberships.currentPeriodEnd, now),
+      ),
+    );
+  let ended = 0;
+  for (const m of due) {
+    await db.transaction(async (tx) => {
+      const row = await finalizeCancellation(tx, m, m.currentPeriodEnd ?? now, null);
+      await auditSystem(tx, 'system', {
+        action: 'membership.canceled',
+        entityType: 'membership',
+        entityId: row.id,
+        metadata: { plan: row.plan, mode: 'period_end_reached', endedAt: (row.canceledAt ?? now).toISOString() },
+      });
+    });
+    ended += 1;
+  }
+  return ended;
 }
 
 /** Switches the card/bank that pays a Deep Freeze membership. */

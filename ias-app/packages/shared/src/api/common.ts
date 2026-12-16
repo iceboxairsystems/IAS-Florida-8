@@ -62,6 +62,10 @@ export const API_ERROR_CODES = [
   'payment_failed',
   'service_unavailable',
   'internal',
+  /** 409: an estimate has a "quote on site" line still at $0 (price it before sending or signing). */
+  'unpriced_lines',
+  /** 409: the invoice has no lines, so there is nothing to issue (void the draft instead). */
+  'nothing_to_bill',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

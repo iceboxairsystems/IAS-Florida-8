@@ -11,6 +11,7 @@
  *   POST /team/properties/:id/equipment-qr  tokens for every active unit at an address (a sheet of stickers)
  *   GET  /team/qr/:token                    which unit a sticker belongs to
  *   GET  /portal/qr/:token                  the signed-in customer's unit, or 404
+ *   GET  /qr/:token/landing                 public: the team-app link for a scanned sticker
  */
 import { z } from 'zod';
 import type { EquipmentType } from '../enums';
@@ -79,4 +80,20 @@ export interface QrLookupDto {
 /** GET /portal/qr/:token */
 export interface PortalQrLookupDto {
   equipmentId: string;
+  /** Where a team member who scanned the sticker with the phone camera should go: PUBLIC_TEAM_APP_URL + "/q/" + token. */
+  staffUrl: string;
 }
+
+/**
+ * GET /qr/:token/landing (public, no session): the links a sticker's landing
+ * page offers before anyone signs in. Says nothing about the unit or whether
+ * the code exists; the customer app resolves the unit after sign-in.
+ */
+export interface QrLandingDto {
+  token: string;
+  /** "Open in IAS Team" for technicians. */
+  staffUrl: string;
+}
+
+/** Path of a sticker's page in the team app (GET /team/qr/:token resolves it). */
+export const qrStaffPagePath = (token: string): string => `/q/${token}`;

@@ -18,6 +18,7 @@ import {
   staffLoginSchema,
   type AcceptedResponse,
   type PortalCodeRequestedResponse,
+  type PortalVerifyCodeResponse,
   type AccountDeletedResponse,
   type AuthSessionResponse,
   type MeResponse,
@@ -228,9 +229,12 @@ export const authPublicRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     '/auth/portal/verify-code',
     { config: perIp(limits.rate.portalVerifyCode), preHandler: requireAppRequest },
-    async (request, reply): Promise<AuthSessionResponse> => {
+    async (request, reply): Promise<PortalVerifyCodeResponse> => {
       const input = parse(portalVerifyCodeSchema, request.body);
       const { user, session } = await verifyPortalCode(ctx(request), input);
+      // Rejected or disabled: the person proved the contact is theirs, so they may learn the
+      // outcome, but no session is issued (every /portal route would refuse it anyway).
+      if (!session) return { who: toPortalWho(user), next: 'account_closed' };
       return { ...portalSignInPayload(user), ...deliverSession(reply, app.deps.config, session) };
     },
   );

@@ -146,7 +146,7 @@ const LABELS = {
     signature: 'Customer approval',
     signedBy: 'Signed by',
     signedAt: 'Signed on',
-    signedVia: 'Signed on',
+    signedVia: 'Signed from',
     viaTechnician: "the technician's device",
     viaApp: 'the IAS Florida app',
     sealed: 'Sealed copy (SHA-256)',

@@ -5,8 +5,8 @@
 import {
   ROLE_PERMISSIONS,
   ROLES_REQUIRING_MFA,
-  type AuthNextStep,
   type PortalWho,
+  type SessionNextStep,
   type StaffWho,
 } from '@ias/shared';
 import type { portalUsers, staffUsers } from '../../db/schema';
@@ -46,7 +46,7 @@ export function toStaffWho(staff: StaffRow, session: { mfaPending: boolean }): S
   };
 }
 
-export function staffNextStep(staff: StaffRow, session: { mfaPending: boolean }): AuthNextStep {
+export function staffNextStep(staff: StaffRow, session: { mfaPending: boolean }): SessionNextStep {
   if (!session.mfaPending) return 'done';
   return staff.totpEnabled ? 'mfa_verify' : 'mfa_setup';
 }
@@ -64,6 +64,6 @@ export function toPortalWho(user: PortalUserRow): PortalWho {
   };
 }
 
-export function portalNextStep(user: PortalUserRow): AuthNextStep {
+export function portalNextStep(user: PortalUserRow): SessionNextStep {
   return user.status === 'active' && user.customerId ? 'done' : 'awaiting_approval';
 }

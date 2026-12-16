@@ -25,7 +25,12 @@ const key32 = z
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
-  HOST: z.string().default('0.0.0.0'),
+  /**
+   * Interface to listen on. Outside production the default is the loopback interface only, so a
+   * developer or demo machine never exposes the API (demo accounts, relaxed limits) to its network.
+   * Containers and Render set HOST=0.0.0.0 explicitly (infra/Dockerfile); production defaults to it.
+   */
+  HOST: z.string().optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** Number of proxies in front of the API (load balancer = 1). Needed for real client IPs. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
@@ -142,7 +147,12 @@ function optionalEnv<T extends z.ZodType>(inner: T) {
   return z.preprocess((value) => (value === '' ? undefined : value), inner.optional());
 }
 
-export type AppConfig = z.infer<typeof schema> & { COOKIE_SECURE: boolean };
+export type AppConfig = z.infer<typeof schema> & { COOKIE_SECURE: boolean; HOST: string };
+
+/** Interface the API listens on when HOST is not set: every interface in production, loopback elsewhere. */
+export function defaultHost(nodeEnv: z.infer<typeof schema>['NODE_ENV']): string {
+  return nodeEnv === 'production' ? '0.0.0.0' : '127.0.0.1';
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   // Treat empty values (e.g. "STRIPE_SECRET_KEY=" copied from .env.example) as not set.
@@ -171,8 +181,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (config.APP_ENCRYPTION_KEY === config.APP_HMAC_KEY) missing.push('APP_HMAC_KEY (must differ from APP_ENCRYPTION_KEY)');
     // Session cookies and CSRF checks rely on HTTPS origins; the development defaults are http://localhost.
     if (config.COOKIE_SECURE === false) missing.push('COOKIE_SECURE (cannot be false in production)');
-    if (!preview && (config.MFA_ENFORCED === false)) missing.push('MFA_ENFORCED (cannot be false in production)');
-    if (!preview && (config.DEMO_SIGN_IN_WITHOUT_CODE)) missing.push('DEMO_SIGN_IN_WITHOUT_CODE (cannot be true in production)');
+    // The demo switches weaken sign-in on purpose: only a local development/test process or the
+    // hosted preview (IAS_PREVIEW, demo data only) may run with them.
+    if (!preview && config.MFA_ENFORCED === false) missing.push('MFA_ENFORCED (cannot be false in production; demo only)');
+    if (!preview && config.DEMO_SIGN_IN_WITHOUT_CODE) missing.push('DEMO_SIGN_IN_WITHOUT_CODE (cannot be true in production; demo only)');
     const insecureOrigins = config.CORS_ORIGINS.filter((o) => o !== 'capacitor://localhost' && !o.startsWith('https://'));
     if (insecureOrigins.length) {
       missing.push(`CORS_ORIGINS (only https:// origins and capacitor://localhost; not ${insecureOrigins.join(', ')})`);
@@ -182,5 +194,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     }
     if (missing.length) throw new Error(`Production configuration incomplete: ${missing.join(', ')}`);
   }
-  return { ...config, COOKIE_SECURE: config.COOKIE_SECURE ?? production };
+  return {
+    ...config,
+    COOKIE_SECURE: config.COOKIE_SECURE ?? production,
+    HOST: config.HOST ?? defaultHost(config.NODE_ENV),
+  };
 }
