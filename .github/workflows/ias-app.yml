@@ -19,7 +19,9 @@ jobs:
         working-directory: ias-app
     services:
       postgres:
-        image: postgres:16
+        # The official image through the AWS ECR Public mirror: Docker Hub at times refuses anonymous
+        # pulls from shared runner IPs ("toomanyrequests"), which failed CI before any test ran.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: ias
           POSTGRES_PASSWORD: ias_dev_password
