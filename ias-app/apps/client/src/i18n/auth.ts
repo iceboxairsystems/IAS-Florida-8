@@ -111,7 +111,7 @@ export const auth = defineDictionaries({
     'welcome.feature.homeBody': 'Cada equipo con su historial, revisiones y fotos.',
     'welcome.feature.sign': 'Aprueba y paga desde tu teléfono',
     'welcome.feature.signBody': 'Firma presupuestos en pantalla. Paga con tarjeta o cuenta bancaria.',
-    'welcome.emergency': '¿Emergencia con el aire? Despachamos todos los días hasta las {until}.',
+    'welcome.emergency': '¿Emergencia con el aire? Despachamos hasta las {until}, todos los días.',
     'welcome.noPassword': 'Sin contraseñas. Te enviamos un código.',
     'welcome.cardName': 'Tu nombre aquí',
 
