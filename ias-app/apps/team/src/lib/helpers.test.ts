@@ -91,10 +91,15 @@ describe('money helpers', () => {
     expect(percentTextToBps('seven')).toBeNull();
   });
 
-  it('ages unpaid invoices by days past due', () => {
-    expect(daysOverdue(null, '2026-12-01')).toBe(0);
-    expect(daysOverdue('2026-12-05T17:00:00Z', '2026-12-01')).toBe(0);
-    expect(daysOverdue('2026-11-01T17:00:00Z', '2026-12-01')).toBe(30);
+  it('ages unpaid invoices by days past due, following the API', () => {
+    expect(daysOverdue({ dueAt: null, overdue: false }, '2026-12-01')).toBe(0);
+    expect(daysOverdue({ dueAt: '2026-12-05T17:00:00Z', overdue: false }, '2026-12-01')).toBe(0);
+    // The due date has passed but the API has not called it overdue yet (its day of grace): no count, no badge.
+    expect(daysOverdue({ dueAt: '2026-11-30T17:00:00Z', overdue: false }, '2026-12-01')).toBe(0);
+    expect(daysOverdue({ dueAt: '2026-11-01T17:00:00Z', overdue: true }, '2026-12-01')).toBe(30);
+    // The API's own number wins when it sends one.
+    expect(daysOverdue({ dueAt: '2026-11-01T17:00:00Z', overdue: true, daysOverdue: 29 }, '2026-12-01')).toBe(29);
+    expect(daysOverdue({ dueAt: '2026-11-30T23:00:00Z', overdue: true }, '2026-12-01')).toBe(1);
     expect(agingBucket(0)).toBe('current');
     expect(agingBucket(30)).toBe('1_30');
     expect(agingBucket(45)).toBe('31_60');
@@ -102,10 +107,10 @@ describe('money helpers', () => {
     expect(agingBucket(91)).toBe('90_plus');
     const summary = agingSummary(
       [
-        { dueAt: '2026-12-10T17:00:00Z', balanceCents: 1000, status: 'open' },
-        { dueAt: '2026-11-20T17:00:00Z', balanceCents: 2000, status: 'partially_paid' },
-        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 4000, status: 'open' },
-        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 9999, status: 'paid' },
+        { dueAt: '2026-12-10T17:00:00Z', balanceCents: 1000, status: 'open', overdue: false },
+        { dueAt: '2026-11-20T17:00:00Z', balanceCents: 2000, status: 'partially_paid', overdue: true },
+        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 4000, status: 'open', overdue: true, daysOverdue: 122 },
+        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 9999, status: 'paid', overdue: false },
       ],
       '2026-12-01',
     );

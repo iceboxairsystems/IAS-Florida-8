@@ -7,10 +7,18 @@ import { daysBetween, localDate } from './time';
 export const AGING_BUCKETS = ['current', '1_30', '31_60', '61_90', '90_plus'] as const;
 export type AgingBucket = (typeof AGING_BUCKETS)[number];
 
-/** Whole days an invoice is past its due date on `today` (0 when not due yet or no due date). */
-export function daysOverdue(dueAt: string | null, today: string): number {
-  if (!dueAt) return 0;
-  return Math.max(0, daysBetween(localDate(dueAt), today));
+/**
+ * What the aging helpers need from an invoice. `daysOverdue` is the API's own count (grace
+ * included); until every API answer carries it, the list falls back to local dates, but only
+ * once the API's `overdue` flag is set, so a badge and a day count never disagree.
+ */
+export type OverdueInfo = Pick<InvoiceSummaryDto, 'dueAt' | 'overdue'> & { daysOverdue?: number };
+
+/** Whole days an invoice is past due on `today`: 0 until the API calls it overdue, then at least 1. */
+export function daysOverdue(invoice: OverdueInfo, today: string): number {
+  if (!invoice.overdue || !invoice.dueAt) return 0;
+  if (typeof invoice.daysOverdue === 'number') return Math.max(1, Math.round(invoice.daysOverdue));
+  return Math.max(1, daysBetween(localDate(invoice.dueAt), today));
 }
 
 export function agingBucket(days: number): AgingBucket {
@@ -23,7 +31,7 @@ export function agingBucket(days: number): AgingBucket {
 
 /** Unpaid balance per aging bucket. */
 export function agingSummary(
-  invoices: Pick<InvoiceSummaryDto, 'dueAt' | 'balanceCents' | 'status'>[],
+  invoices: (OverdueInfo & Pick<InvoiceSummaryDto, 'balanceCents' | 'status'>)[],
   today: string,
 ): Record<AgingBucket, { count: number; balanceCents: number }> {
   const out = Object.fromEntries(AGING_BUCKETS.map((b) => [b, { count: 0, balanceCents: 0 }])) as Record<
@@ -33,7 +41,7 @@ export function agingSummary(
   for (const invoice of invoices) {
     if (invoice.status !== 'open' && invoice.status !== 'partially_paid') continue;
     if (invoice.balanceCents <= 0) continue;
-    const bucket = agingBucket(daysOverdue(invoice.dueAt, today));
+    const bucket = agingBucket(daysOverdue(invoice, today));
     out[bucket].count += 1;
     out[bucket].balanceCents += invoice.balanceCents;
   }

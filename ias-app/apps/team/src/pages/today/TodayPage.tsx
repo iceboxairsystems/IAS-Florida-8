@@ -164,7 +164,7 @@ function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
             value={<AnimatedNumber value={data?.serviceRequests.newCount ?? 0} />}
             icon={Inbox}
             iconTone="sunset"
-            hint={data ? p('today.kpi.requestsHint', data.pendingRegistrations.count) : undefined}
+            hint={t('today.kpi.requestsHint')}
             loading={loading}
             onClick={() => navigate('/requests')}
             className={KPI}
@@ -202,7 +202,7 @@ function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
                 value={<AnimatedNumber value={owner.collectedTodayCents} format={money} />}
                 icon={Wallet}
                 iconTone="mint"
-                hint={t('common.ownerOnly')}
+                hint={t('today.kpi.ownerOnly')}
                 onClick={() => navigate('/reports')}
                 className={KPI}
               />
@@ -213,7 +213,7 @@ function TodayBody({ data }: { data: OfficeDashboardDto | null }) {
                 value={<AnimatedNumber value={owner.collectedThisMonthCents} format={money} />}
                 icon={PiggyBank}
                 iconTone="indigo"
-                hint={t('common.ownerOnly')}
+                hint={t('today.kpi.ownerOnly')}
                 onClick={() => navigate('/reports')}
                 className={KPI}
               />
@@ -320,7 +320,8 @@ function TodayJobs({ data }: { data: OfficeDashboardDto | null }) {
           />
         </Card>
       ) : mode === 'status' ? (
-        <Stagger key="status" className="grid gap-4">
+        // minmax(0,1fr): a long job title truncates inside its card instead of widening the page on phones.
+        <Stagger key="status" className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {groups.map((group) => (
             <StaggerItem key={group!.status}>
               <Card padding="none" className="overflow-hidden">
@@ -338,7 +339,7 @@ function TodayJobs({ data }: { data: OfficeDashboardDto | null }) {
           ))}
         </Stagger>
       ) : (
-        <Stagger key="technician" className="grid gap-4">
+        <Stagger key="technician" className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {byTechnician.map((tech) => (
             <StaggerItem key={tech.id || 'unassigned'}>
               <Card padding="none" className="overflow-hidden">
@@ -375,17 +376,21 @@ function AttentionCard({ data }: { data: OfficeDashboardDto | null }) {
     ...data.unassigned.jobs.map((job) => ({ job, reason: 'unassigned' as const })),
     ...data.unscheduled.jobs.map((job) => ({ job, reason: 'unscheduled' as const })),
   ].slice(0, 6);
+  const total = data.unassigned.count + data.unscheduled.count;
+  // The card shows six at most (and the API sends ten): the rest is one tap away in Jobs.
+  const viewAll = data.unassigned.count ? '/jobs?filter=open' : '/jobs?filter=unscheduled';
   return (
     <StaggerItem>
       <SectionCard
         title={t('today.attention')}
         action={
-          data.unassigned.count + data.unscheduled.count ? (
+          total ? (
             <Badge tone="warning" icon={AlertTriangle}>
-              {data.unassigned.count + data.unscheduled.count}
+              {total}
             </Badge>
           ) : null
         }
+        footer={total ? <FooterLink to={viewAll}>{t('common.viewAll')}</FooterLink> : undefined}
       >
         {items.length ? (
           <List variant="plain">
