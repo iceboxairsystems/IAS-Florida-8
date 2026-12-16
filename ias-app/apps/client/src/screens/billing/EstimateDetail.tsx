@@ -25,7 +25,7 @@ export function EstimateDetailScreen() {
 
   if (query.isPending) {
     return (
-      <Page {...back} title={<Skeleton className="h-9 w-72" />} width="wide">
+      <Page {...back} title={<Skeleton className="h-9 w-72" />} documentTitle={t('billing.tab.estimates')} width="wide">
         <div className="grid gap-4 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-96 rounded-xl" />
@@ -37,7 +37,7 @@ export function EstimateDetailScreen() {
   if (query.isError) {
     return (
       <Page {...back} title={t('billing.tab.estimates')}>
-        <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+        <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} missingTitle={t('estimate.notFound')} />
       </Page>
     );
   }
@@ -166,7 +166,7 @@ function EstimateView({ estimate }: { estimate: EstimateDto }) {
           <Section title={selectable && options.length > 1 ? t('estimate.options') : t('estimate.includes')} id="options">
             {sharedWaivers.length && options.length > 1 ? <WaivedRules rules={sharedWaivers} when="quote" /> : null}
             <fieldset className="min-w-0">
-              <legend className="visually-hidden">{t('estimate.options')}</legend>
+              <legend className="visually-hidden">{selectable && options.length > 1 ? t('estimate.options') : t('estimate.includes')}</legend>
               <Stagger stagger={0.09} delay={0.1} className={cn('grid grid-cols-1 items-start gap-4', cols)}>
                 {options.map((option) => (
                   <OptionCard

@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CODE_STEP_STORAGE_KEY,
+  CODE_STEP_TTL_MS,
+  OTP_MAX_ATTEMPTS,
   RESEND_AFTER_SECONDS,
+  clearCodeStep,
   contactLabel,
   extractCode,
   formatCountdown,
   formatPhoneInput,
   initialSignInState,
+  loadCodeStep,
   parseContact,
+  restoreCodeStep,
   returnPathFrom,
   safeReturnPath,
   sanitizeCode,
+  saveCodeStep,
   secondsUntilResend,
   signInReducer,
   type SignInState,
@@ -115,6 +122,30 @@ describe('sign-in state machine', () => {
     expect(s).toEqual({ step: 'done', next: 'awaiting_approval', contact: { email: 'a@b.co' } });
   });
 
+  it('locks after the last allowed wrong guess until a new code is sent', () => {
+    let s = codeStep();
+    for (let i = 1; i <= OTP_MAX_ATTEMPTS; i++) {
+      s = signInReducer(s, { type: 'code', value: '000000' });
+      s = signInReducer(s, { type: 'verify' });
+      s = signInReducer(s, { type: 'verifyFailed', kind: 'wrong_code', message: 'Wrong' });
+      expect(s).toMatchObject({ failures: i, error: { kind: i < OTP_MAX_ATTEMPTS ? 'wrong_code' : 'locked' } });
+    }
+    // Typing and verifying do nothing now; a new code resets the count.
+    expect(signInReducer(s, { type: 'code', value: '123456' })).toBe(s);
+    const resent = signInReducer(signInReducer(s, { type: 'resend' }), { type: 'resent', at: at + 40_000 });
+    expect(resent).toMatchObject({ failures: 0, error: null, resent: true });
+  });
+
+  it('ends without a session when the office closed the account', () => {
+    let s = signInReducer(codeStep(), { type: 'code', value: '123456' });
+    s = signInReducer(signInReducer(s, { type: 'verify' }), { type: 'closed' });
+    expect(s).toEqual({ step: 'closed', contact: { email: 'a@b.co' } });
+  });
+
+  it('never shows more than the full countdown, even when the clock is a tick behind', () => {
+    expect(secondsUntilResend(codeStep(), at - 900)).toBe(RESEND_AFTER_SECONDS);
+  });
+
   it('counts down before a new code, then resends', () => {
     const s = codeStep();
     expect(secondsUntilResend(s, at)).toBe(RESEND_AFTER_SECONDS);
@@ -128,9 +159,59 @@ describe('sign-in state machine', () => {
     expect(formatCountdown(75)).toBe('1:15');
   });
 
-  it('starts at the code step after registering', () => {
-    const s = signInReducer(initialSignInState(), { type: 'sent', contact: { phone: '+13055550177' }, at, origin: 'register' });
-    expect(s).toMatchObject({ step: 'code', origin: 'register' });
+  it('starts at the code step after registering, remembering the form', () => {
+    const registerForm = { name: 'Ana', phone: '(305) 555-0177', email: '', details: '', smsConsent: true, terms: true };
+    const s = signInReducer(initialSignInState(), { type: 'sent', contact: { phone: '+13055550177' }, at, origin: 'register', registerForm });
+    expect(s).toMatchObject({ step: 'code', origin: 'register', registerForm });
+  });
+});
+
+describe('code step across a reload', () => {
+  function memoryStorage() {
+    const map = new Map<string, string>();
+    return {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+      removeItem: (k: string) => void map.delete(k),
+      map,
+    };
+  }
+  const at = 5_000_000;
+  const step = () =>
+    signInReducer(signInReducer(initialSignInState('phone'), { type: 'input', value: '3055550110' }), {
+      type: 'sent',
+      contact: { phone: '+13055550110' },
+      at,
+      origin: 'register',
+      registerForm: { name: 'María', phone: '(305) 555-0110', email: '', details: '', smsConsent: true, terms: true },
+    });
+
+  it('saves the code step and restores it while the code is still valid', () => {
+    const storage = memoryStorage();
+    saveCodeStep(step(), storage);
+    const stored = loadCodeStep(at + 60_000, storage);
+    expect(stored).toMatchObject({ method: 'phone', value: '(305) 555-0110', contact: { phone: '+13055550110' }, origin: 'register', sentAt: at });
+    const restored = restoreCodeStep(stored!);
+    expect(restored).toMatchObject({ step: 'code', code: '', sentAt: at, origin: 'register', registerForm: { name: 'María' } });
+    expect(secondsUntilResend(restored, at + 60_000)).toBe(0);
+  });
+
+  it('forgets it once the code has expired, when cleared, or when the data is not what we wrote', () => {
+    const storage = memoryStorage();
+    saveCodeStep(step(), storage);
+    expect(loadCodeStep(at + CODE_STEP_TTL_MS + 1, storage)).toBeNull();
+    clearCodeStep(storage);
+    expect(loadCodeStep(at, storage)).toBeNull();
+    storage.setItem(CODE_STEP_STORAGE_KEY, '{"method":"phone","sentAt":1}');
+    expect(loadCodeStep(at, storage)).toBeNull();
+    storage.setItem(CODE_STEP_STORAGE_KEY, 'not json');
+    expect(loadCodeStep(at, storage)).toBeNull();
+  });
+
+  it('does not save anything but the code step', () => {
+    const storage = memoryStorage();
+    saveCodeStep(initialSignInState(), storage);
+    expect(storage.map.size).toBe(0);
   });
 });
 

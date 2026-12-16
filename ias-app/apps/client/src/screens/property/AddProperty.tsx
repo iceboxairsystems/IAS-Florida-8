@@ -7,6 +7,7 @@ import { useCreateProperty } from '../../api/portal';
 import { Page } from '../../components/Page';
 import { useErrorMessage } from '../../components/QueryState';
 import { ApiError } from '../../lib/api';
+import { safeReturnPath } from '../../lib/signin';
 import { useAppT } from '../../i18n';
 
 interface FormState {
@@ -31,7 +32,8 @@ export function AddPropertyScreen() {
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const create = useCreateProperty();
-  const returnTo = params.get('return') ?? '/my-home';
+  // Only a path inside the app ("//host" and full URLs are ignored: the router can't go there).
+  const returnTo = safeReturnPath(params.get('return')) ?? '/my-home';
   const [form, setForm] = useState<FormState>({
     label: '',
     line1: '',
@@ -73,13 +75,15 @@ export function AddPropertyScreen() {
         buildingShape: form.buildingShape || undefined,
         floors,
       });
-      toast.success(t('address.saved'));
-      navigate(returnTo.startsWith('/') ? returnTo : '/my-home', { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.fields) {
         setErrors(Object.fromEntries(Object.entries(error.fields).map(([k, v]) => [k, v[0]])));
       } else setErrors({ form: errorMessage(error) });
+      return;
     }
+    // Saved: leaving the screen is not part of the request, so a navigation problem never reads as a failed save.
+    toast.success(t('address.saved'));
+    void navigate(returnTo, { replace: true });
   };
 
   return (

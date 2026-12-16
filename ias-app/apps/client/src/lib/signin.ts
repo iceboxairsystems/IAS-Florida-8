@@ -9,7 +9,7 @@
  * The screens run the API calls and dispatch the results. Nothing here says
  * whether an account exists: the API answers every code request the same way.
  */
-import { normalizeEmail, normalizeUsPhone, OTP_CODE_LENGTH, type AuthNextStep } from '@ias/shared';
+import { normalizeEmail, normalizeUsPhone, OTP_CODE_LENGTH, OTP_TTL_MINUTES, type AuthNextStep } from '@ias/shared';
 
 export type ContactMethod = 'phone' | 'email';
 
@@ -20,6 +20,10 @@ export type ContactError = 'empty' | 'phone_invalid' | 'email_invalid';
 
 /** Seconds before "Send a new code" is offered again. */
 export const RESEND_AFTER_SECONDS = 30;
+/** Wrong guesses the API allows per code (apps/api/src/modules/auth/limits.ts); after that only a new code works. */
+export const OTP_MAX_ATTEMPTS = 5;
+/** How long the code step is worth coming back to after a reload: the code's own lifetime. */
+export const CODE_STEP_TTL_MS = OTP_TTL_MINUTES * 60_000;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -63,9 +67,19 @@ export function formatPhoneInput(raw: string): string {
   return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 }
 
-/** Why a code could not be checked. */
-export type VerifyErrorKind = 'wrong_code' | 'rate_limited' | 'network' | 'other';
+/** Why a code could not be checked. `locked`: too many wrong guesses, only a new code works now. */
+export type VerifyErrorKind = 'wrong_code' | 'locked' | 'rate_limited' | 'network' | 'other';
 export type SendErrorKind = 'rate_limited' | 'network' | 'invalid' | 'other';
+
+/** What the person typed on the sign-up form, kept so "Back to sign-up" doesn't start over. */
+export interface RegisterFormDraft {
+  name: string;
+  phone: string;
+  email: string;
+  details: string;
+  smsConsent: boolean;
+  terms: boolean;
+}
 
 export type SignInState =
   | {
@@ -92,18 +106,34 @@ export type SignInState =
       resends: number;
       /** Shown briefly after a new code is sent. */
       resent: boolean;
+      /** Wrong guesses since the last code. */
+      failures: number;
+      /** The sign-up form behind this code, when the person came from it. */
+      registerForm?: RegisterFormDraft;
     }
-  | { step: 'done'; next: AuthNextStep; contact: ContactPayload };
+  | { step: 'done'; next: AuthNextStep; contact: ContactPayload }
+  /** The code was right, but the office closed this account: no session, call the office. */
+  | { step: 'closed'; contact: ContactPayload };
 
 export type SignInEvent =
   | { type: 'method'; method: ContactMethod }
   | { type: 'input'; value: string }
   | { type: 'submit' }
-  | { type: 'sent'; contact: ContactPayload; at: number; origin?: 'sign_in' | 'register'; method?: ContactMethod; value?: string }
+  | {
+      type: 'sent';
+      contact: ContactPayload;
+      at: number;
+      origin?: 'sign_in' | 'register';
+      method?: ContactMethod;
+      value?: string;
+      resends?: number;
+      registerForm?: RegisterFormDraft;
+    }
   | { type: 'sendFailed'; kind: SendErrorKind; message: string }
   | { type: 'code'; value: string }
   | { type: 'verify' }
   | { type: 'verified'; next: AuthNextStep }
+  | { type: 'closed' }
   | { type: 'verifyFailed'; kind: VerifyErrorKind; message: string }
   | { type: 'resend' }
   | { type: 'resent'; at: number }
@@ -155,8 +185,10 @@ export function signInReducer(state: SignInState, event: SignInEvent): SignInSta
             status: 'idle',
             error: null,
             sentAt: event.at,
-            resends: 0,
+            resends: event.resends ?? 0,
             resent: false,
+            failures: 0,
+            ...(event.registerForm ? { registerForm: event.registerForm } : {}),
           };
         default:
           return state;
@@ -165,27 +197,35 @@ export function signInReducer(state: SignInState, event: SignInEvent): SignInSta
     case 'code':
       switch (event.type) {
         case 'code': {
-          if (state.status === 'verifying') return state;
+          if (state.status === 'verifying' || state.error?.kind === 'locked') return state;
           const code = sanitizeCode(event.value);
           return { ...state, code, error: code.length ? null : state.error, resent: false };
         }
         case 'verify':
-          if (state.status !== 'idle' || state.code.length !== 6) return state;
+          if (state.status !== 'idle' || state.code.length !== 6 || state.error?.kind === 'locked') return state;
           return { ...state, status: 'verifying', error: null };
         case 'verified':
           return { step: 'done', next: event.next, contact: state.contact };
-        case 'verifyFailed':
+        case 'closed':
+          return { step: 'closed', contact: state.contact };
+        case 'verifyFailed': {
+          const wrong = event.kind === 'wrong_code';
+          const failures = wrong ? state.failures + 1 : state.failures;
+          // The API stops accepting this code after OTP_MAX_ATTEMPTS: say so instead of letting them keep trying.
+          const kind = wrong && failures >= OTP_MAX_ATTEMPTS ? 'locked' : event.kind;
           return {
             ...state,
             status: 'idle',
+            failures,
             // A wrong code is cleared so the person can type the right one straight away.
-            code: event.kind === 'wrong_code' ? '' : state.code,
-            error: { kind: event.kind, message: event.message },
+            code: wrong ? '' : state.code,
+            error: { kind, message: event.message },
           };
+        }
         case 'resend':
           return state.status === 'idle' ? { ...state, status: 'resending', error: null, resent: false } : state;
         case 'resent':
-          return { ...state, status: 'idle', code: '', sentAt: event.at, resends: state.resends + 1, resent: true };
+          return { ...state, status: 'idle', code: '', sentAt: event.at, resends: state.resends + 1, resent: true, failures: 0 };
         case 'resendFailed':
           return { ...state, status: 'idle', error: { kind: event.kind === 'rate_limited' ? 'rate_limited' : 'other', message: event.message } };
         case 'back':
@@ -203,6 +243,7 @@ export function signInReducer(state: SignInState, event: SignInEvent): SignInSta
       }
 
     case 'done':
+    case 'closed':
       return state;
   }
 }
@@ -210,8 +251,107 @@ export function signInReducer(state: SignInState, event: SignInEvent): SignInSta
 /** Seconds left before a new code can be requested (0 = now). */
 export function secondsUntilResend(state: SignInState, now: number): number {
   if (state.step !== 'code') return 0;
-  const elapsed = Math.floor((now - state.sentAt) / 1000);
+  // A clock read just before the code was sent must not show 0:31.
+  const elapsed = Math.max(0, Math.floor((now - state.sentAt) / 1000));
   return Math.max(0, RESEND_AFTER_SECONDS - elapsed);
+}
+
+// ---------------------------------------------------------------------------
+// Keeping the code step across a reload
+// ---------------------------------------------------------------------------
+
+/**
+ * The code step is kept in sessionStorage (this tab only) while the code is
+ * valid, so reading the text in another app, or a reload, doesn't throw the
+ * person back to an empty phone field and void the code they have in hand.
+ */
+export const CODE_STEP_STORAGE_KEY = 'ias.client.signin';
+
+export interface StoredCodeStep {
+  method: ContactMethod;
+  value: string;
+  contact: ContactPayload;
+  origin: 'sign_in' | 'register';
+  sentAt: number;
+  resends: number;
+  registerForm?: RegisterFormDraft;
+}
+
+type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+function tabStorage(): StorageLike | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCodeStep(state: SignInState, storage: StorageLike | null = tabStorage()): void {
+  if (state.step !== 'code' || !storage) return;
+  const stored: StoredCodeStep = {
+    method: state.method,
+    value: state.value,
+    contact: state.contact,
+    origin: state.origin,
+    sentAt: state.sentAt,
+    resends: state.resends,
+    ...(state.registerForm ? { registerForm: state.registerForm } : {}),
+  };
+  try {
+    storage.setItem(CODE_STEP_STORAGE_KEY, JSON.stringify(stored));
+  } catch {
+    /* storage full or blocked: the step just won't survive a reload */
+  }
+}
+
+export function clearCodeStep(storage: StorageLike | null = tabStorage()): void {
+  try {
+    storage?.removeItem(CODE_STEP_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The saved code step, if it is still inside the code's lifetime and well formed. */
+export function loadCodeStep(now: number, storage: StorageLike | null = tabStorage()): StoredCodeStep | null {
+  try {
+    const raw = storage?.getItem(CODE_STEP_STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as Partial<StoredCodeStep> | null;
+    if (!data || typeof data !== 'object') return null;
+    const contact = data.contact;
+    const contactOk =
+      !!contact && typeof contact === 'object' && ((typeof contact.phone === 'string') !== (typeof contact.email === 'string'));
+    const sentAt = data.sentAt;
+    const fresh = typeof sentAt === 'number' && now - sentAt >= 0 && now - sentAt < CODE_STEP_TTL_MS;
+    if (!contactOk || !fresh || (data.method !== 'phone' && data.method !== 'email')) return null;
+    return {
+      method: data.method,
+      value: typeof data.value === 'string' ? data.value : '',
+      contact: contact as ContactPayload,
+      origin: data.origin === 'register' ? 'register' : 'sign_in',
+      sentAt,
+      resends: typeof data.resends === 'number' ? data.resends : 0,
+      ...(data.registerForm && typeof data.registerForm === 'object' ? { registerForm: data.registerForm as RegisterFormDraft } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The code step rebuilt from what was saved. */
+export function restoreCodeStep(stored: StoredCodeStep): SignInState {
+  return signInReducer(initialSignInState(stored.method, stored.value), {
+    type: 'sent',
+    contact: stored.contact,
+    at: stored.sentAt,
+    origin: stored.origin,
+    method: stored.method,
+    value: stored.value,
+    resends: stored.resends,
+    ...(stored.registerForm ? { registerForm: stored.registerForm } : {}),
+  });
 }
 
 /** "0:09" */

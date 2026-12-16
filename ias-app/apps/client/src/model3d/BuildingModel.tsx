@@ -83,7 +83,7 @@ export function BuildingModel({ property, title, legend = true, className }: Bui
         <canvas ref={canvasRef} role="img" aria-label={aria} />
         <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[18px] ring-1 ring-white/10 ring-inset" />
       </div>
-      <p className="text-center text-sm text-muted">{t('model3d.hint')}</p>
+      <p className="text-center text-sm text-muted">{count ? t('model3d.hint') : t('model3d.hintNoUnits')}</p>
       {legend ? (
         count ? (
           <ul aria-label={t('model3d.units', { place })} className="surface-lift mt-1 flex flex-col divide-y divide-border rounded-xl border border-border bg-surface-1/70">

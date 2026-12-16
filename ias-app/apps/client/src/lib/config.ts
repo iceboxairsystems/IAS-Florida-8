@@ -12,6 +12,13 @@ export const COMPANY = {
   website: 'https://iasflorida.com',
 } as const;
 
+/**
+ * Deep Freeze add-on for each additional system at the same address, as
+ * published on iasflorida.com/plans. Not a business setting yet (GET
+ * /business-info has no field for it), so it lives here until it does.
+ */
+export const DEEP_FREEZE_EXTRA_SYSTEM_MONTHLY_CENTS = 2500;
+
 export const LINKS = {
   terms: 'https://iasflorida.com/terms.html',
   privacy: 'https://iasflorida.com/privacy.html',

@@ -19,7 +19,7 @@ export function InvoiceDetailScreen() {
   const back = { backTo: '/billing?tab=bills', backLabel: t('billing.title') };
   if (query.isPending) {
     return (
-      <Page {...back} title={<Skeleton className="h-9 w-48" />}>
+      <Page {...back} title={<Skeleton className="h-9 w-48" />} documentTitle={t('billing.tab.bills')}>
         <Skeleton className="h-96 w-full rounded-xl" />
       </Page>
     );
@@ -27,7 +27,7 @@ export function InvoiceDetailScreen() {
   if (query.isError) {
     return (
       <Page {...back} title={t('billing.tab.bills')}>
-        <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+        <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} missingTitle={t('bill.notFound')} />
       </Page>
     );
   }
@@ -38,7 +38,7 @@ function InvoiceView({ invoice }: { invoice: InvoiceDto }) {
   const t = useAppT();
   const f = useFormatters();
   const { language } = useI18n();
-  const payments = usePayments();
+  const payments = usePayments({ invoiceId: invoice.id });
   const methods = usePaymentMethods();
   const state = billState(invoice);
   const payable = isPayable(invoice);

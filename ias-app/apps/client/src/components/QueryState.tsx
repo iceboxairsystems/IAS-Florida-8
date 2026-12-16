@@ -18,17 +18,31 @@ export function useErrorMessage() {
   };
 }
 
-/** Full-width error with a retry button. */
-export function LoadError({ error, onRetry, retrying, className }: { error: unknown; onRetry?: () => void; retrying?: boolean; className?: string }) {
+/** Full-width error with a retry button. `missingTitle` names what wasn't found ("We can't find this visit"). */
+export function LoadError({
+  error,
+  onRetry,
+  retrying,
+  className,
+  missingTitle,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+  retrying?: boolean;
+  className?: string;
+  missingTitle?: string;
+}) {
   const t = useAppT();
   const message = useErrorMessage();
-  // Trying again can't help when the record isn't there (or isn't this account's).
-  const missing = error instanceof ApiError && (error.status === 404 || error.status === 403);
+  // Trying again can't help when the record isn't there (or isn't this account's). A 400 on a
+  // detail link means the id itself is malformed (a mistyped or truncated link): same thing.
+  const missing = error instanceof ApiError && (error.status === 404 || error.status === 403 || error.status === 400);
   return (
     <ErrorState
       className={className}
-      title={missing ? t('common.notFound.title') : t('common.error.title')}
-      description={message(error)}
+      title={missing ? (missingTitle ?? t('common.notFound.title')) : t('common.error.title')}
+      // A missing record gets the plain sentence, never the server's validation wording.
+      description={missing ? t('common.error.notFound') : message(error)}
       onRetry={missing ? undefined : onRetry}
       retrying={retrying}
     />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayPart, emergencyDispatchOpen, firstName, isLiveStatus, joinNames, requestKindForJob, visitStageIndex } from './visits';
+import { dayPart, emergencyDispatchOpen, firstName, isLiveStatus, joinNames, relativeDay, requestKindForJob, visitStageIndex } from './visits';
 
 describe('visits', () => {
   it('maps statuses to progress steps', () => {
@@ -15,6 +15,14 @@ describe('visits', () => {
     expect(dayPart('2026-12-01T13:00:00Z')).toBe('morning'); // 8 AM EST
     expect(dayPart('2026-12-01T19:00:00Z')).toBe('afternoon'); // 2 PM
     expect(dayPart('2026-12-02T01:00:00Z')).toBe('evening'); // 8 PM
+  });
+  it('says today or tomorrow by the Miami calendar', () => {
+    const now = '2026-12-16T15:00:00Z'; // Wed Dec 16, 10 AM in Miami
+    expect(relativeDay('2026-12-16T18:00:00Z', now)).toBe('today'); // 1 PM
+    expect(relativeDay('2026-12-17T03:30:00Z', now)).toBe('today'); // 10:30 PM Miami, already Dec 17 in UTC
+    expect(relativeDay('2026-12-17T13:00:00Z', now)).toBe('tomorrow');
+    expect(relativeDay('2026-12-18T13:00:00Z', now)).toBeNull();
+    expect(relativeDay('2026-12-15T13:00:00Z', now)).toBeNull();
   });
   it('knows when emergency dispatch is open (until 10 PM)', () => {
     expect(emergencyDispatchOpen('07:00', '22:00', '2026-12-02T02:30:00Z')).toBe(true); // 9:30 PM

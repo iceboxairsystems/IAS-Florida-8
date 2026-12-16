@@ -65,7 +65,8 @@ export function VisitProgress({ status, className }: { status: JobStatus; classN
             </div>
             <span
               className={cn(
-                'truncate text-[0.6875rem] font-semibold tracking-wide uppercase',
+                // Wraps ("IN / PROGRESS") on narrow phones instead of cutting the word off.
+                'text-[0.625rem] leading-[1.15] font-semibold tracking-wide uppercase min-[360px]:text-[0.6875rem]',
                 active ? 'text-accent' : done ? 'text-primary' : 'text-subtle',
               )}
             >
@@ -129,7 +130,10 @@ export function VisitCard({ visit, emphasis = false, className }: { visit: Porta
 
         <dl className="flex flex-col gap-2 text-[0.9375rem]">
           <div className="flex items-start gap-2.5">
-            <dt className="sr-only">{t('visits.window')}</dt>
+            {/* The hidden label matches the value: a finished visit has a date, not an arrival window. */}
+            <dt className="sr-only">
+              {visit.status === 'completed' ? t('visits.visitDate') : visit.status === 'canceled' ? t('common.date') : t('visits.window')}
+            </dt>
             <Clock aria-hidden className="mt-0.5 size-4.5 shrink-0 text-primary" />
             <dd className="font-semibold text-fg">
               {visit.status === 'completed' && visit.completedAt

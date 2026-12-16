@@ -24,7 +24,7 @@ export function EquipmentDetailScreen() {
 
   if (query.isPending) {
     return (
-      <Page backTo="/my-home" backLabel={t('nav.myHome')} title={<Skeleton className="h-9 w-56" />}>
+      <Page backTo="/my-home" backLabel={t('nav.myHome')} title={<Skeleton className="h-9 w-56" />} documentTitle={t('equipment.title')}>
         <Skeleton className="h-56 w-full rounded-xl" />
       </Page>
     );
@@ -32,7 +32,7 @@ export function EquipmentDetailScreen() {
   if (query.isError) {
     return (
       <Page backTo="/my-home" backLabel={t('nav.myHome')} title={t('equipment.title')}>
-        <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+        <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} missingTitle={t('equipment.notFound')} />
       </Page>
     );
   }

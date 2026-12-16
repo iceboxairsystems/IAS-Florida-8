@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import type { Language, PortalCodeRequestedResponse, PortalRegisterInput } from '@ias/shared';
 import { Button, Checkbox, Input, SegmentedControl, Textarea, useI18n } from '@ias/ui';
@@ -7,35 +7,32 @@ import { AuthCard, AuthLayout } from '../../components/AuthLayout';
 import { Rich } from '../../components/Rich';
 import { ApiError, api } from '../../lib/api';
 import { LINKS } from '../../lib/config';
-import { formatPhoneInput, parseContact, type ContactPayload } from '../../lib/signin';
+import { formatPhoneInput, parseContact, type ContactPayload, type RegisterFormDraft } from '../../lib/signin';
 import { useAppT } from '../../i18n';
+import { usePageTitle } from '../../lib/title';
 import type { SignInLocationState } from './SignIn';
 
-interface FormState {
-  name: string;
-  phone: string;
-  email: string;
-  language: Language;
-  details: string;
-  smsConsent: boolean;
-  terms: boolean;
-}
+type FormState = RegisterFormDraft;
 
 type Errors = Partial<Record<'name' | 'phone' | 'email' | 'terms' | 'form', string>>;
 
 /** New customer sign-up → code → "we're reviewing your account". */
 export function RegisterScreen() {
   const t = useAppT();
+  usePageTitle(t('register.title'));
   const navigate = useNavigate();
+  const location = useLocation();
+  // The account's language is the one on screen: the header EN/ES toggle and the control below both set it.
   const { language, setLanguage } = useI18n();
+  // Back from the code step ("wrong number"): the form comes back as it was typed.
+  const draft = (location.state as { form?: RegisterFormDraft } | null)?.form;
   const [form, setForm] = useState<FormState>({
-    name: '',
-    phone: '',
-    email: '',
-    language,
-    details: '',
-    smsConsent: false,
-    terms: false,
+    name: draft?.name ?? '',
+    phone: draft?.phone ?? '',
+    email: draft?.email ?? '',
+    details: draft?.details ?? '',
+    smsConsent: draft?.smsConsent ?? false,
+    terms: draft?.terms ?? false,
   });
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -65,7 +62,7 @@ export function RegisterScreen() {
         name: form.name.trim(),
         phone: phoneValue,
         email: emailValue,
-        language: form.language,
+        language,
         smsConsent: Boolean(phoneValue) && form.smsConsent,
         signupDetails: form.details.trim() || undefined,
       },
@@ -91,6 +88,7 @@ export function RegisterScreen() {
           contact,
           method: contact.phone ? 'phone' : 'email',
           value: contact.phone ? formatPhoneInput(contact.phone.replace(/^\+1/, '')) : contact.email!,
+          form,
           // Local demo: the sign-in screen verifies it on its own (no code to type).
           ...(response.demoCode ? { demoCode: response.demoCode } : {}),
         },
@@ -176,11 +174,8 @@ export function RegisterScreen() {
               <SegmentedControl<Language>
                 aria-label={t('register.language')}
                 fullWidth
-                value={form.language}
-                onChange={(lang) => {
-                  set('language', lang);
-                  setLanguage(lang);
-                }}
+                value={language}
+                onChange={setLanguage}
                 options={[
                   { value: 'en', label: 'English' },
                   { value: 'es', label: 'Español' },

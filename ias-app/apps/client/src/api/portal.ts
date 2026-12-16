@@ -54,6 +54,29 @@ export function useEquipment(id: string | undefined) {
   });
 }
 
+/**
+ * GET /qr/:token/landing (public, no session; `QrLandingDto` in @ias/shared):
+ * the links a sticker offers before sign-in. Today that is `staffUrl`, the same
+ * sticker in IAS Team (PUBLIC_TEAM_APP_URL + /q/ + token) for a technician who
+ * scanned it with their own phone. Pure string work on the API: it says nothing
+ * about whether the code exists. The landing shows nothing when there is no answer.
+ */
+export interface PublicQrLandingDto {
+  token?: string;
+  staffUrl?: string | null;
+}
+export const PUBLIC_QR_LANDING_PATH = (token: string): string => `/qr/${encodeURIComponent(token)}/landing`;
+
+export function usePublicQrLanding(token: string | null) {
+  return useQuery({
+    queryKey: ['qr-landing', token ?? ''],
+    queryFn: () => api.get<PublicQrLandingDto>(PUBLIC_QR_LANDING_PATH(token ?? '')),
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: 10 * 60_000,
+  });
+}
+
 /** The signed-in customer's unit behind a scanned sticker (404 when it isn't theirs or doesn't exist). */
 export function useQrLookup(token: string | null) {
   return useQuery({

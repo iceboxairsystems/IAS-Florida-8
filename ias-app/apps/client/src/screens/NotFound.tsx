@@ -2,9 +2,11 @@ import { Link, isRouteErrorResponse, useRouteError } from 'react-router';
 import { Compass, TriangleAlert } from 'lucide-react';
 import { EmptyState, buttonClasses } from '@ias/ui';
 import { useAppT } from '../i18n';
+import { usePageTitle } from '../lib/title';
 
 export function NotFoundScreen() {
   const t = useAppT();
+  usePageTitle(t('common.notFound.title'));
   return (
     <EmptyState
       icon={Compass}
@@ -24,6 +26,7 @@ export function RouteError() {
   const t = useAppT();
   const error = useRouteError();
   const notFound = isRouteErrorResponse(error) && error.status === 404;
+  usePageTitle(notFound ? t('common.notFound.title') : t('common.error.title'));
   if (!notFound) console.error(error);
   return (
     <div className="grid min-h-[60dvh] place-items-center px-4">

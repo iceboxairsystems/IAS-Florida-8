@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { cn, PageHeader, type PageHeaderProps } from '@ias/ui';
+import { usePageTitle } from '../lib/title';
 
 export interface PageProps extends Omit<PageHeaderProps, 'back' | 'children'> {
   /** Where "Back" goes (router path). Omit for top-level pages. */
@@ -10,6 +11,8 @@ export interface PageProps extends Omit<PageHeaderProps, 'back' | 'children'> {
   headerExtra?: ReactNode;
   /** Max width of the page content. */
   width?: 'narrow' | 'medium' | 'wide';
+  /** Browser tab title when `title` is not plain text (e.g. a skeleton while loading). */
+  documentTitle?: string;
   children: ReactNode;
   className?: string;
 }
@@ -17,8 +20,9 @@ export interface PageProps extends Omit<PageHeaderProps, 'back' | 'children'> {
 const widths = { narrow: 'max-w-2xl', medium: 'max-w-4xl', wide: 'max-w-6xl' };
 
 /** A screen: title block (with router-aware Back) and content, centered on desktop. */
-export function Page({ backTo, backLabel, headerExtra, width = 'medium', children, className, ...header }: PageProps) {
+export function Page({ backTo, backLabel, headerExtra, width = 'medium', documentTitle, children, className, ...header }: PageProps) {
   const navigate = useNavigate();
+  usePageTitle(documentTitle ?? (typeof header.title === 'string' ? header.title : null));
   return (
     <div className={cn('mx-auto w-full', widths[width], className)}>
       <PageHeader

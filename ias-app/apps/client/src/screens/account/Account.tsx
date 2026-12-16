@@ -18,7 +18,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { Language } from '@ias/shared';
-import { Avatar, Badge, Button, Card, Dialog, Input, SegmentedControl, Skeleton, Switch, ThemeToggle, useFormatters, useI18n, useToast } from '@ias/ui';
+import { Avatar, Badge, Button, Card, ConfirmDialog, Dialog, Input, SegmentedControl, Skeleton, Switch, ThemeToggle, useFormatters, useI18n, useToast } from '@ias/ui';
 import { usePortalMe, useUpdateMe } from '../../api/portal';
 import { IconTile } from '../../components/IconTile';
 import { LinkRow, RowList } from '../../components/LinkRow';
@@ -28,7 +28,7 @@ import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/auth';
 import { COMPANY, LINKS, telHref } from '../../lib/config';
-import { useAppT } from '../../i18n';
+import { dictionaries, useAppT } from '../../i18n';
 import { PushToggle } from '../../push/PushToggle';
 import { unregisterPush } from '../../push/push';
 
@@ -44,6 +44,9 @@ export function AccountScreen() {
   const update = useUpdateMe();
   const [editing, setEditing] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [confirmEverywhere, setConfirmEverywhere] = useState(false);
+  // "Aug 18, 2026 · 1:44 PM": a consent record needs the year.
+  const stamp = (value: string) => `${f.date(value, 'medium')} · ${f.time(value)}`;
 
   if (me.isError) {
     return (
@@ -162,7 +165,11 @@ export function AccountScreen() {
                   aria-label={t('account.language')}
                   fullWidth
                   value={language}
-                  onChange={setLanguage}
+                  onChange={(next) => {
+                    setLanguage(next);
+                    // Confirm in the language just chosen (the translator in scope still speaks the old one).
+                    toast.success(dictionaries[next]['account.languageSaved']);
+                  }}
                   options={[
                     { value: 'en', label: 'English' },
                     { value: 'es', label: 'Español' },
@@ -187,10 +194,10 @@ export function AccountScreen() {
                     ? t('account.smsNoPhone')
                     : user.smsConsent
                       ? user.smsConsentAt
-                        ? t('account.smsOnSince', { date: f.dateTime(user.smsConsentAt) })
+                        ? t('account.smsOnSince', { date: stamp(user.smsConsentAt) })
                         : undefined
                       : user.smsConsentAt
-                        ? t('account.smsOffSince', { date: f.dateTime(user.smsConsentAt) })
+                        ? t('account.smsOffSince', { date: stamp(user.smsConsentAt) })
                         : t('account.smsOff')
                 }
                 checked={Boolean(user?.smsConsent)}
@@ -239,7 +246,7 @@ export function AccountScreen() {
           <Button variant="outline" size="lg" fullWidth onClick={signOut} loading={signingOut} iconLeft={<LogOut aria-hidden />}>
             {t('account.signOut')}
           </Button>
-          <Button variant="ghost" fullWidth onClick={signOutEverywhere} iconLeft={<MonitorSmartphone aria-hidden />}>
+          <Button variant="ghost" fullWidth onClick={() => setConfirmEverywhere(true)} iconLeft={<MonitorSmartphone aria-hidden />}>
             {t('account.signOutEverywhere')}
           </Button>
           <Link to="/account/delete" className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-danger hover:underline">
@@ -249,6 +256,16 @@ export function AccountScreen() {
         </Rise>
       </Stagger>
       {user ? <EditNameDialog open={editing} onClose={() => setEditing(false)} current={user.name} /> : null}
+      {/* Wider than a plain sign-out (every device, and a new code to get back in): ask first. */}
+      <ConfirmDialog
+        open={confirmEverywhere}
+        onClose={() => setConfirmEverywhere(false)}
+        title={t('account.signOutEverywhere.title')}
+        description={t('account.signOutEverywhere.body')}
+        confirmLabel={t('account.signOutEverywhere')}
+        icon={<MonitorSmartphone aria-hidden />}
+        onConfirm={signOutEverywhere}
+      />
     </Page>
   );
 }

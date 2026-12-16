@@ -26,8 +26,9 @@ export function useInvoice(id: string | undefined, options: { poll?: boolean } =
   });
 }
 
-export function usePayments() {
-  return usePaged<PaymentDto>(qk.payments, '/portal/payments', { limit: 50 });
+/** The customer's payments, newest first; `invoiceId` narrows them to one invoice's. */
+export function usePayments(filter: { invoiceId?: string } = {}) {
+  return usePaged<PaymentDto>(qk.payments, '/portal/payments', { limit: 50, ...filter });
 }
 
 /** Creates (or reuses) the Stripe PaymentIntent for the invoice's current balance. */

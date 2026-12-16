@@ -30,6 +30,8 @@ export function BillingScreen() {
   const bills = sortBills(invoices.items);
   const unpaid = bills.filter(isPayable);
   const owed = totalOwedCents(unpaid);
+  // "Your receipts are below" only when the receipts really are below (Invoices tab with something in it).
+  const receiptsBelow = tab === 'bills' && bills.length > 0;
 
   return (
     <Page title={t('billing.title')} subtitle={t('billing.subtitle')} width="medium">
@@ -61,7 +63,7 @@ export function BillingScreen() {
               </IconTile>
               <div>
                 <p className="font-display text-[1.375rem] font-normal text-fg">{t('billing.allPaid')}</p>
-                <p className="text-sm text-muted">{t('billing.allPaidBody')}</p>
+                <p className="text-sm text-muted">{receiptsBelow ? t('billing.allPaidBody') : t('billing.allPaidQuiet')}</p>
               </div>
             </div>
           )}

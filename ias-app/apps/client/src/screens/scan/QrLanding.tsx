@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { ArrowRight, CalendarPlus, House, Phone, ScanLine } from 'lucide-react';
 import { normalizeQrToken, qrPagePath } from '@ias/shared';
 import { ErrorState, LogoMark, Spinner, buttonClasses, useFormatters } from '@ias/ui';
-import { useQrLookup } from '../../api/portal';
+import { usePublicQrLanding, useQrLookup } from '../../api/portal';
 import { AuthCard, AuthLayout } from '../../components/AuthLayout';
 import { Splash } from '../../components/Guards';
 import { ApiError } from '../../lib/api';
@@ -11,6 +11,7 @@ import { useSession } from '../../lib/auth';
 import { COMPANY, telHref } from '../../lib/config';
 import type { SignInLocationState } from '../auth/SignIn';
 import { useAppT } from '../../i18n';
+import { usePageTitle } from '../../lib/title';
 
 /**
  * /q/:token — where a unit's QR sticker leads. Signed in: opens the unit's
@@ -25,19 +26,39 @@ export function QrLandingScreen() {
 
   if (session.status === 'loading') return <Splash />;
   if (session.status === 'pending' || session.status === 'blocked') return <Navigate to="/pending" replace />;
-  if (session.status === 'signedOut' || session.status === 'error') return <ScanWelcome path={qrPagePath(token ?? raw)} />;
+  if (session.status === 'signedOut' || session.status === 'error') return <ScanWelcome path={qrPagePath(token ?? raw)} token={token} />;
   return <ScanResolve token={token} />;
+}
+
+/**
+ * A technician who scanned the sticker with their own phone lands here too: a
+ * discreet way into IAS Team, shown only when the API knows the staff link.
+ */
+function TechnicianLink({ token }: { token: string | null }) {
+  const t = useAppT();
+  const landing = usePublicQrLanding(token);
+  const staffUrl = landing.data?.staffUrl;
+  if (!staffUrl) return null;
+  return (
+    <p className="mt-4 text-caption text-subtle">
+      {t('scan.technician')}{' '}
+      <a href={staffUrl} className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
+        {t('scan.openTeam')}
+      </a>
+    </p>
+  );
 }
 
 function ScanResolve({ token }: { token: string | null }) {
   const t = useAppT();
   const lookup = useQrLookup(token);
+  usePageTitle(t('scan.opening'));
 
-  if (!token) return <NotYours />;
+  if (!token) return <NotYours token={null} />;
   if (lookup.data) return <Navigate to={`/equipment/${lookup.data.equipmentId}`} replace />;
   if (lookup.isError) {
     const missing = lookup.error instanceof ApiError && (lookup.error.status === 404 || lookup.error.status === 400);
-    if (missing) return <NotYours />;
+    if (missing) return <NotYours token={token} />;
     return (
       <AuthLayout>
         <div className="flex flex-1 flex-col justify-center py-6">
@@ -74,9 +95,10 @@ function ScanBadge() {
   );
 }
 
-function ScanWelcome({ path }: { path: string }) {
+function ScanWelcome({ path, token }: { path: string; token: string | null }) {
   const t = useAppT();
   const f = useFormatters();
+  usePageTitle(t('scan.title'));
   const state: SignInLocationState = { from: path };
   return (
     <AuthLayout>
@@ -104,6 +126,7 @@ function ScanWelcome({ path }: { path: string }) {
                 {t('scan.register')}
               </Link>
             </p>
+            <TechnicianLink token={token} />
           </AuthCard>
         </motion.div>
       </div>
@@ -111,9 +134,10 @@ function ScanWelcome({ path }: { path: string }) {
   );
 }
 
-function NotYours() {
+function NotYours({ token }: { token: string | null }) {
   const t = useAppT();
   const f = useFormatters();
+  usePageTitle(t('scan.notYours.title'));
   return (
     <AuthLayout>
       <div className="flex flex-1 flex-col justify-center py-4 sm:py-8">
@@ -135,6 +159,7 @@ function NotYours() {
               {t('scan.goHome')}
             </Link>
           </div>
+          <TechnicianLink token={token} />
         </AuthCard>
       </div>
     </AuthLayout>
