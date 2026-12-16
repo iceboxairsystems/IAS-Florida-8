@@ -60,6 +60,13 @@ const schema = z.object({
    * signs customers in with the phone number alone. Refused in production.
    */
   DEMO_SIGN_IN_WITHOUT_CODE: bool.prefault('false'),
+  /**
+   * Hosted preview for the team (demo data, console providers, customers sign in with the phone alone,
+   * no two-step, no payments). With NODE_ENV=production it keeps every other production check
+   * (HTTPS origins, secure cookies, distinct keys) and relaxes only what a preview needs.
+   * Never set it on the real deployment.
+   */
+  IAS_PREVIEW: bool.prefault('false'),
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
@@ -147,13 +154,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   const config = parsed.data;
   const production = config.NODE_ENV === 'production';
+  // A hosted preview (IAS_PREVIEW) runs without payments, real messages, two-step verification and codes.
+  const preview = config.IAS_PREVIEW;
   if (production) {
     const missing: string[] = [];
-    if (!config.STRIPE_SECRET_KEY) missing.push('STRIPE_SECRET_KEY');
-    if (!config.STRIPE_WEBHOOK_SECRET) missing.push('STRIPE_WEBHOOK_SECRET');
-    if (config.SMS_PROVIDER === 'console') missing.push('SMS_PROVIDER=twilio');
-    if (config.EMAIL_PROVIDER === 'console') missing.push('EMAIL_PROVIDER=smtp');
-    if (config.STORAGE_DRIVER === 'local') missing.push('STORAGE_DRIVER=s3 or supabase');
+    if (!preview && (!config.STRIPE_SECRET_KEY)) missing.push('STRIPE_SECRET_KEY');
+    if (!preview && (!config.STRIPE_WEBHOOK_SECRET)) missing.push('STRIPE_WEBHOOK_SECRET');
+    if (!preview && (config.SMS_PROVIDER === 'console')) missing.push('SMS_PROVIDER=twilio');
+    if (!preview && (config.EMAIL_PROVIDER === 'console')) missing.push('EMAIL_PROVIDER=smtp');
+    if (!preview && (config.STORAGE_DRIVER === 'local')) missing.push('STORAGE_DRIVER=s3 or supabase');
     if (config.STORAGE_DRIVER === 'supabase') {
       if (!config.SUPABASE_URL) missing.push('SUPABASE_URL');
       else if (!config.SUPABASE_URL.startsWith('https://')) missing.push('SUPABASE_URL (must be an https:// URL)');
@@ -162,8 +171,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (config.APP_ENCRYPTION_KEY === config.APP_HMAC_KEY) missing.push('APP_HMAC_KEY (must differ from APP_ENCRYPTION_KEY)');
     // Session cookies and CSRF checks rely on HTTPS origins; the development defaults are http://localhost.
     if (config.COOKIE_SECURE === false) missing.push('COOKIE_SECURE (cannot be false in production)');
-    if (config.MFA_ENFORCED === false) missing.push('MFA_ENFORCED (cannot be false in production)');
-    if (config.DEMO_SIGN_IN_WITHOUT_CODE) missing.push('DEMO_SIGN_IN_WITHOUT_CODE (cannot be true in production)');
+    if (!preview && (config.MFA_ENFORCED === false)) missing.push('MFA_ENFORCED (cannot be false in production)');
+    if (!preview && (config.DEMO_SIGN_IN_WITHOUT_CODE)) missing.push('DEMO_SIGN_IN_WITHOUT_CODE (cannot be true in production)');
     const insecureOrigins = config.CORS_ORIGINS.filter((o) => o !== 'capacitor://localhost' && !o.startsWith('https://'));
     if (insecureOrigins.length) {
       missing.push(`CORS_ORIGINS (only https:// origins and capacitor://localhost; not ${insecureOrigins.join(', ')})`);

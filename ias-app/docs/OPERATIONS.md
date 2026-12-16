@@ -163,6 +163,27 @@ Image build: `docker build -f infra/Dockerfile -t ias-api .` from `ias-app/`.
 
 **Supabase plan**: the project starts on the Free plan (500 MB database, 1 GB storage, 50 MB per file, paused after a week without traffic, no point-in-time recovery). Upgrade to **Pro ($25/month)** before go-live: 8 GB database, 100 GB storage, daily Supabase backups (7 days) in addition to ours, no pausing. Our encrypted backups work on both plans.
 
+### 3b. Hosted preview for the team (not production)
+
+A second, throw-away deployment the team can open from a link, with demo data: `infra/render.preview.yaml`.
+It runs the production image with `IAS_PREVIEW=true`, which relaxes exactly four things (console
+message providers, local file storage, `MFA_ENFORCED=false`, `DEMO_SIGN_IN_WITHOUT_CODE=true`) and keeps
+every other production check (HTTPS origins, secure cookies, distinct keys). `migrate.js` seeds the demo
+data once at start when `IAS_PREVIEW=true` (or `SEED_DEMO=true`). Both web apps are built with
+`VITE_PREVIEW=true`, which shows the "Test version · demo data" badge on every screen.
+
+1. Create the preview database: a second Supabase project (free) or a Render Postgres; never the
+   production project. Put its connection string in `DATABASE_URL` of `ias-preview-api`.
+2. Generate `APP_ENCRYPTION_KEY` and `APP_HMAC_KEY` for the preview (`openssl rand -base64 32`, two
+   different values); they are not the production keys.
+3. Deploy the blueprint (Render dashboard → Blueprints → New, pointing at the repository and the
+   branch; or create the three services by hand with the same settings).
+4. Open `https://ias-preview-team.onrender.com` (staff: the demo accounts in docs/LOCAL.md, password
+   alone) and `https://ias-preview-client.onrender.com` (customers: phone (305) 555-0110, no code).
+   The free API sleeps after 15 idle minutes; the first request after that takes about a minute.
+5. Photos and PDFs live on the container disk and disappear when the preview restarts (by design).
+   Messages are printed in the service log instead of being sent.
+
 ## 4. Messages (SMS, email, push)
 
 - Modules call `notify()` inside their transaction; it writes the `notifications` outbox. Only the worker talks to Twilio, SMTP, APNs or Firebase, so a provider outage delays messages instead of failing requests or losing them.

@@ -63,4 +63,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (!url) throw new Error('DATABASE_URL is required');
   await runMigrations(url);
   console.log('Migrations applied');
+  // Hosted preview (IAS_PREVIEW=true) or an explicit SEED_DEMO=true: load the demo data once.
+  // The seed is idempotent: it creates the demo set only when it is absent and never touches real rows.
+  if (process.env.IAS_PREVIEW === 'true' || process.env.SEED_DEMO === 'true') {
+    const { seed } = await import('./seed');
+    const handle = createDb(url, { max: 2 });
+    try {
+      const result = await seed(handle.db, { demo: true });
+      console.log(`Demo data: ${result.demo}`);
+    } finally {
+      await handle.close();
+    }
+  }
 }
