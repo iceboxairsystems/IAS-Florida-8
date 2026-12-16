@@ -329,6 +329,26 @@ export async function listEstimates(
       subtotals.set(s.estimateId, [...(subtotals.get(s.estimateId) ?? []), s.subtotal]);
   }
 
+  // What each option costs as the estimate itself shows it: the same document (and pricing) as the
+  // detail, so a list never shows a different amount than the estimate it opens. A signed estimate
+  // gives its sealed copy. If one cannot be priced, the list falls back to the labelled subtotal.
+  const totals = new Map<string, number[] | null>();
+  for (const r of page) {
+    try {
+      const { document } = await estimateDocument(
+        db,
+        await loadEstimateBundle(db, r.estimate.id, scope),
+        now,
+      );
+      totals.set(
+        r.estimate.id,
+        document.options.map((o) => o.pricing.totalCents),
+      );
+    } catch {
+      totals.set(r.estimate.id, null);
+    }
+  }
+
   const items = page.map((r) => {
     const snapshot = r.estimate.locked ? asSnapshot(r.estimate.snapshot) : null;
     const chosen = snapshot?.options.find((o) => o.id === snapshot.chosenOptionId);
@@ -337,6 +357,7 @@ export async function listEstimates(
       customerName: r.customerName,
       jobNumber: r.jobNumber,
       optionSubtotals: subtotals.get(r.estimate.id) ?? [],
+      optionTotals: totals.get(r.estimate.id) ?? null,
       approvedTotalCents: chosen?.pricing.totalCents ?? null,
     };
     return toEstimateSummaryDto(row, now);
@@ -667,7 +688,14 @@ type LinePatch = z.output<typeof updateEstimateLineSchema>;
 
 /** "Compressor Replacement (quote on site)" -> "Compressor Replacement": the customer never sees the catalog hint. */
 export function lineDescriptionFromItemName(name: string): string {
-  return name.replace(/\s*\((?:quote on site|cotizar en sitio|precio en sitio|cotización en sitio)\)\s*$/i, '').trim() || name;
+  return (
+    name
+      .replace(
+        /\s*\((?:quote on site|cotizar en sitio|precio en sitio|cotización en sitio)\)\s*$/i,
+        '',
+      )
+      .trim() || name
+  );
 }
 
 /**
@@ -828,7 +856,8 @@ export async function updateLine(
     if (Object.keys(patch).length)
       await tx.update(estimateLines).set(patch).where(eq(estimateLines.id, lineId));
     const kind = input.kind ?? line.kind;
-    const priceChanged = input.unitPriceCents !== undefined && input.unitPriceCents !== line.unitPriceCents;
+    const priceChanged =
+      input.unitPriceCents !== undefined && input.unitPriceCents !== line.unitPriceCents;
     const becameDiscount = kind === 'discount' && line.kind !== 'discount';
     if (priceChanged || becameDiscount) {
       const [item] = line.priceBookItemId

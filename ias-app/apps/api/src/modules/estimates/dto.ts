@@ -174,6 +174,8 @@ export interface EstimateSummaryRow {
   customerName: string;
   jobNumber: number | null;
   optionSubtotals: number[];
+  /** Each option's total as the estimate shows it (estimateDocument); null when it could not be priced. */
+  optionTotals: number[] | null;
   approvedTotalCents: number | null;
 }
 
@@ -194,6 +196,18 @@ export function toEstimateSummaryDto(row: EstimateSummaryRow, now: Date): Estima
     optionCount: row.optionSubtotals.length,
     minSubtotalCents: Math.min(...subtotals),
     maxSubtotalCents: Math.max(...subtotals),
+    minTotalCents:
+      row.optionTotals === null
+        ? null
+        : row.optionTotals.length
+          ? Math.min(...row.optionTotals)
+          : 0,
+    maxTotalCents:
+      row.optionTotals === null
+        ? null
+        : row.optionTotals.length
+          ? Math.max(...row.optionTotals)
+          : 0,
     approvedTotalCents: row.approvedTotalCents,
     sentAt: iso(estimate.sentAt),
     validUntil: iso(estimate.validUntil),

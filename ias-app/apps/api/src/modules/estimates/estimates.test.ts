@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import type { EstimateDto } from '@ias/shared';
+import type { EstimateDto, EstimateSummaryDto } from '@ias/shared';
 import { setupTestApp, type TestActor, type TestContext } from '../../../test/helpers';
 import { estimates } from '../../db/schema';
 import { seedPriceBook } from '../pricebook/seed';
@@ -354,6 +354,59 @@ describe('pricing preview', () => {
     ]);
     expect(pricing.discountCents).toBe(2850);
     expect(pricing.totalCents).toBe(25650 + 1796);
+  });
+
+  it('lists each estimate with the same total as the estimate itself (member discount and after-hours fee included)', async () => {
+    // The E-1003 case: a Deep Freeze member, a visit booked after hours, one $285 item. The lines add up
+    // to $285 but the estimate shows $285 + $175 fee - $28.50 member discount (+ tax): lists must too.
+    await createMembership(t.db, customer.id);
+    const afterHoursJob = await createJob(t.db, {
+      customerId: customer.id,
+      propertyId: customer.propertyId,
+      afterHours: true,
+    });
+    let estimate = await newEstimate(dispatcher, { jobId: afterHoursJob.id });
+    estimate = await addItem(estimate, 'CAP-DUAL');
+    const second = (
+      await call(dispatcher, 'POST', `${base}/${estimate.id}/options`, { name: 'Option 2' })
+    ).json() as EstimateDto;
+    const option2 = second.options.find((o) => o.name === 'Option 2')!;
+    expect(
+      (
+        await call(dispatcher, 'POST', `${base}/${estimate.id}/options/${option2.id}/lines`, {
+          priceBookItemId: items['CAP-DUAL'],
+          quantity: 2,
+        })
+      ).statusCode,
+    ).toBe(201);
+    const detail = (await call(dispatcher, 'GET', `${base}/${estimate.id}`)).json() as EstimateDto;
+    const shown = detail.options.map((o) => o.pricing.totalCents).sort((a, b) => a - b);
+    expect(detail.options[0]!.pricing.appliedRules.map((r) => r.code)).toEqual(
+      expect.arrayContaining(['after_hours_fee_charged', 'member_discount_applied']),
+    );
+
+    const listed = (await call(dispatcher, 'GET', `${base}?jobId=${afterHoursJob.id}`)).json()
+      .items as EstimateSummaryDto[];
+    const row = listed.find((e) => e.id === estimate.id)!;
+    expect(row.minTotalCents).toBe(shown[0]);
+    expect(row.maxTotalCents).toBe(shown[1]);
+    // The subtotal stays what it says: the lines only.
+    expect(row.minSubtotalCents).toBe(28500);
+    expect(row.minTotalCents).not.toBe(row.minSubtotalCents);
+
+    // The customer's own list (Billing) shows the same totals once the estimate is sent.
+    expect((await call(dispatcher, 'POST', `${base}/${estimate.id}/send`)).statusCode).toBe(200);
+    const maria = await t.portalUser(customer.id);
+    const portalRow = (
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: '/api/v1/portal/estimates',
+          headers: maria.headers,
+        })
+      ).json().items as EstimateSummaryDto[]
+    ).find((e) => e.id === estimate.id)!;
+    expect([portalRow.minTotalCents, portalRow.maxTotalCents]).toEqual(shown);
   });
 
   it('adds no automatic charges for commercial customers', async () => {

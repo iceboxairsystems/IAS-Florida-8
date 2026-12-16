@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ChevronRight, FilePlus2, FileSignature } from 'lucide-react';
-import { ESTIMATE_STATUSES, type EstimateStatus, type EstimateSummaryDto } from '@ias/shared';
+import {
+  ESTIMATE_STATUSES,
+  estimateListAmount,
+  type EstimateStatus,
+  type EstimateSummaryDto,
+} from '@ias/shared';
 import {
   Button,
   EmptyState,
@@ -31,6 +36,7 @@ function statusesFor(filter: Filter): EstimateStatus[] | undefined {
 }
 
 function EstimateRow({ estimate }: { estimate: EstimateSummaryDto }) {
+  const amount = estimateListAmount(estimate);
   const t = useEstimatesT();
   const f = useFormatters();
   const when = estimate.signedAt
@@ -62,16 +68,20 @@ function EstimateRow({ estimate }: { estimate: EstimateSummaryDto }) {
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end">
-        {estimate.approvedTotalCents != null ? (
-          <MoneyText cents={estimate.approvedTotalCents} strong />
-        ) : estimate.optionCount > 1 && estimate.minSubtotalCents !== estimate.maxSubtotalCents ? (
-          <>
-            <span className="text-caption text-subtle">{t('estimates.list.from')}</span>
-            <MoneyText cents={estimate.minSubtotalCents} strong />
-          </>
-        ) : (
-          <MoneyText cents={estimate.maxSubtotalCents} strong />
-        )}
+        {/* The same amount the estimate shows (fees, membership discounts and tax included); a
+            subtotal only when no total is known, and then it says so. */}
+        {amount.subtotal || amount.from ? (
+          <span className="text-caption text-subtle">
+            {t(
+              amount.subtotal
+                ? amount.from
+                  ? 'estimates.list.subtotalFrom'
+                  : 'estimates.list.subtotal'
+                : 'estimates.list.from',
+            )}
+          </span>
+        ) : null}
+        <MoneyText cents={amount.cents} strong />
         <span className="text-caption text-subtle">
           {t(estimate.optionCount === 1 ? 'estimates.list.optionsOne' : 'estimates.list.options', {
             count: estimate.optionCount,

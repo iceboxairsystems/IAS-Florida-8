@@ -289,6 +289,47 @@ export interface EstimateDto {
   updatedAt: string;
 }
 
+/** What an estimate row in a list shows (customer Billing, office Estimates). */
+export interface EstimateListAmount {
+  cents: number;
+  /** Several options at different amounts: the lowest, read "From $X". */
+  from: boolean;
+  /** No total could be computed: the lines' subtotal, which the row must label as a subtotal. */
+  subtotal: boolean;
+}
+
+/**
+ * The amount a list row shows for an estimate: the same as the estimate itself. Signed: the approved
+ * total. Otherwise each option's total (fees, membership discounts and tax included), the lowest
+ * with "From" when the options differ. Only when no total is known, the lines' subtotal, labelled.
+ */
+export function estimateListAmount(
+  estimate: Pick<
+    EstimateSummaryDto,
+    | 'approvedTotalCents'
+    | 'optionCount'
+    | 'minTotalCents'
+    | 'maxTotalCents'
+    | 'minSubtotalCents'
+    | 'maxSubtotalCents'
+  >,
+): EstimateListAmount {
+  if (estimate.approvedTotalCents !== null)
+    return { cents: estimate.approvedTotalCents, from: false, subtotal: false };
+  if (estimate.minTotalCents !== null && estimate.maxTotalCents !== null) {
+    return {
+      cents: estimate.minTotalCents,
+      from: estimate.optionCount > 1 && estimate.minTotalCents !== estimate.maxTotalCents,
+      subtotal: false,
+    };
+  }
+  return {
+    cents: estimate.minSubtotalCents,
+    from: estimate.optionCount > 1 && estimate.minSubtotalCents !== estimate.maxSubtotalCents,
+    subtotal: true,
+  };
+}
+
 export interface EstimateSummaryDto {
   id: string;
   number: number;
@@ -301,9 +342,16 @@ export interface EstimateSummaryDto {
   jobId: string | null;
   jobNumber: number | null;
   optionCount: number;
-  /** Lowest and highest option subtotal before fees and tax (signed: the approved total). */
+  /** Lowest and highest option subtotal: the lines only, before fees, membership discounts and tax. */
   minSubtotalCents: number;
   maxSubtotalCents: number;
+  /**
+   * Lowest and highest option total exactly as the estimate itself shows it (the same pricing as the
+   * detail: fees, membership discounts and tax included; a signed estimate: its sealed copy). Lists
+   * show these. Null only when an option could not be priced; then show the subtotal, labelled.
+   */
+  minTotalCents: number | null;
+  maxTotalCents: number | null;
   /** Total of the signed option, from the sealed copy. */
   approvedTotalCents: number | null;
   sentAt: string | null;
