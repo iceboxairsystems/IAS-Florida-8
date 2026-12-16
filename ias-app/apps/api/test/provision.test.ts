@@ -473,9 +473,12 @@ describe('provisioning a fresh database (pg transport)', () => {
       expect(result.buckets).toEqual([]);
       expect(result.droppedSchemas).toEqual(['ias_probe']);
       expect(await transport.query(`SELECT to_regnamespace('ias_probe') IS NULL AS gone`)).toEqual([{ gone: true }]);
-      // The test role is no superuser: the RLS event trigger is skipped and leaves no function behind.
-      expect(result.rlsEventTrigger).toBe('unavailable');
-      expect(await transport.query(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'ias_rls_auto_enable'`)).toEqual([{ n: 0 }]);
+      // Without superuser rights (the local dev role) the RLS event trigger is skipped and leaves no
+      // function behind; with them (CI's service container, Supabase's postgres) it is installed.
+      const [{ su: superuser }] = (await transport.query(`SELECT rolsuper AS su FROM pg_roles WHERE rolname = current_user`)) as [{ su: boolean }];
+      expect(result.rlsEventTrigger).toBe(superuser ? 'present' : 'unavailable');
+      expect(await transport.query(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'ias_rls_auto_enable'`)).toEqual([{ n: superuser ? 1 : 0 }]);
+      expect(await transport.query(`SELECT count(*)::int AS n FROM pg_event_trigger WHERE evtname = 'ias_ensure_rls'`)).toEqual([{ n: superuser ? 1 : 0 }]);
       // PUBLIC lost USAGE on public and drizzle and EXECUTE on the guard functions; the owner keeps everything.
       const [acl] = await transport.query(`SELECT nspacl::text AS acl FROM pg_namespace WHERE nspname = 'public'`);
       expect(String(acl!.acl)).not.toMatch(/[{,]=U/);
@@ -520,7 +523,9 @@ describe('provisioning a fresh database (pg transport)', () => {
       expect(applied['network restrictions']!.detail).toMatch(/go-live/);
       expect(applied['connection pooler']).toMatchObject({ ok: true, warning: true });
       expect(applied['connection pooler']!.detail).toMatch(/API \(5\) \+ worker \(4\)/);
-      expect(applied['RLS event trigger']).toMatchObject({ ok: false, warning: true });
+      // Installed when the role may own event triggers (CI, Supabase), otherwise a warning.
+      const [{ su: superuser }] = (await transport.query(`SELECT rolsuper AS su FROM pg_roles WHERE rolname = current_user`)) as [{ su: boolean }];
+      expect(applied['RLS event trigger']).toMatchObject(superuser ? { ok: true } : { ok: false, warning: true });
       expect(applied['schemas']).toMatchObject({ ok: true });
       expect(applied['Data API roles without privileges']).toMatchObject({ ok: true });
 
