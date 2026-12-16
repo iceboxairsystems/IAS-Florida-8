@@ -189,3 +189,40 @@ client 64, team 143 · `npm run build --workspaces` pass · `npm run e2e` 25 pas
 `docs/screens/final/` holds 16 representative screens (both apps, both themes, English; 3.1 MB). The
 sweep's full set is kept out of the repository under `.local/qa/out/`, with the scripts that produced it
 (`sweep.ts`, `keyboard.ts`, `final-shots.ts`, `dev-outbox.ts`) under `.local/qa/`.
+
+---
+
+# Wave 3 (December 16, 2026): eight QA agents, four fixers
+
+Scope asked by the owner: review every section of both apps, the API and the Supabase database, hunt for
+anything that does not work or does not make sense, and fix it; the app must feel professional and the
+database must be safe. Method: eight independent QA agents, each owning an area, testing the running apps
+(Playwright, phone and desktop viewports, both themes, both languages) and reading the code of their area,
+on a shared development stack with demo data; their findings (`S1` blocker · `S2` wrong result in a common
+path · `S3` minor malfunction or confusing behaviour · `S4` polish) were then handed to four fixer agents
+working in isolated copies of the repository (database/infra, API, IAS Team, IAS Florida), plus one content
+agent for the Spanish price-book texts. Raw findings, scripts and screenshots stay outside the repository
+(`.local/wave3/`).
+
+| Area (agent) | Coverage | S1 | S2 | S3 | S4 |
+| --- | --- | --- | --- | --- | --- |
+| Database and Supabase | live catalog vs repository (tables, constraints, indexes, triggers, RLS, grants, buckets), data sanity, migrations path, backups and restore procedure | 0 | 3 | 6 | 5 |
+| API security | static review of every route and live probes: tenancy/IDOR matrices, auth lifecycle, CSRF/CORS, uploads, money, logs, dependencies (`npm audit --omit=dev`: 0) | 0 | 1 | 1 | 4 |
+| Customer app: sign-in, sign-up, account | phone/email codes, validation matrix, pending approval, account settings, QR landing, deep links | 0 | 2 | 5 | 7 |
+| Customer app: core screens | home, visits, billing, estimates and signing, memberships, 3D home, requests, both languages and themes, 360–1280 px | 0 | 1 | 6 | 6 |
+| IAS Team: office A | sign-in/two-step/recovery/invites, Today, Schedule, Jobs, Requests, Sign-ups, Customers, dispatcher limits | 0 | 0 | 3 | 5 |
+| IAS Team: office B | estimates, invoices and payments, price book, reports and exports, team, settings and templates, memberships | 0 | 3 | 10 | 4 |
+| IAS Team: technician | My day, job flow, inspection, photos, field estimates and signatures, invoices and collection, permissions, offline, Spanish profile | 0 | 2 | 7 | 9 |
+| UX and copy | every screen of both apps for sense, consistency, English and Spanish copy, notification and PDF texts, docs | 0 | 1 | 8 | 23 |
+| **Total** | | **0** | **13** | **46** | **63** |
+
+No blocker was found. The thirteen S2 findings were: owners locked out of production by expired invite
+links; a restore procedure that would not have worked with a whole-database dump of a Supabase project;
+a Management API endpoint that returns the project's JWT secret; a sign-up that trusted an unverified
+second contact; a membership "cancel at period end" that cancelled immediately; a $0 draft invoice that
+could be issued; two different money parsers in the staff app; a membership counter that counted next
+year's visits; a sign-up that ignored the language toggle; a sign-up with an e-mail already on another
+account that silently did nothing; yearly agreements shown as "/mo"; "quote on site" items that could be
+sent and signed at $0; and a job completed with a draft estimate that billed nothing. What was changed for
+each area is recorded in the fixers' changelogs and summarised in `docs/ESTADO.md`; the verification gates
+after the fixes are listed at the end of this section.
