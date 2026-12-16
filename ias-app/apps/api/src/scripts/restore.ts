@@ -4,7 +4,9 @@
  * List the backups in the bucket:
  *   npx tsx --env-file-if-exists=.env src/scripts/restore.ts --list
  *
- * Restore into an EMPTY database (recommended: a new one, then point the app at it):
+ * Restore into an EMPTY database (recommended: a new one, then point the app at it). The
+ * archive holds only the application's schemas (public, drizzle), so the target can be a
+ * fresh Supabase project (session pooler URL) or any empty PostgreSQL 17 database:
  *   npx tsx --env-file-if-exists=.env src/scripts/restore.ts \
  *     --key backups/2026/12/01/ias-20261201T080000Z.dump.enc \
  *     --target "postgres://user:pass@host/ias_restored?sslmode=require"
@@ -19,6 +21,11 @@
  * AES-GCM tag into a temp file → pg_restore (single transaction, stop on error).
  * Needs BACKUP_ENCRYPTION_KEY (the one used when the backup was made) and the
  * bucket keys; pg_restore must be at least the version that made the dump.
+ * DATABASE_SSL_CA (if set) is handed to pg_restore for a `sslmode=verify-full`
+ * target signed by the same CA; a different CA goes in the URL (`sslrootcert=`).
+ * Afterwards run `npm run db:provision` against the restored database: it
+ * records nothing new when the versions match, and (on Supabase) re-applies the
+ * hardening and recreates the buckets.
  */
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -92,8 +99,11 @@ async function main(): Promise<void> {
       return;
     }
     console.log('Restoring with pg_restore...');
-    await restoreDump({ dumpFile: dump, targetUrl: values.target!, pgRestore: pgBinary(config, 'pg_restore'), clean: values.clean ?? false });
-    console.log('Restore finished. Check the data, then run `npm run db:migrate` against it if the app version is newer than the backup.');
+    await restoreDump({ dumpFile: dump, targetUrl: values.target!, pgRestore: pgBinary(config, 'pg_restore'), clean: values.clean ?? false, sslCa: config.DATABASE_SSL_CA });
+    console.log(
+      'Restore finished. Check the data (counts in docs/OPERATIONS.md, section 5), then run `npm run db:provision` against it: ' +
+        'it applies any migration newer than the backup and, on Supabase, the hardening and the buckets.',
+    );
   } finally {
     await rm(work, { recursive: true, force: true });
   }

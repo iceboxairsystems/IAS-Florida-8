@@ -1,13 +1,19 @@
 /**
  * Daily encrypted database backups (worker task at 3:00 AM local, or on demand).
  *
- *   pg_dump --format=custom  →  AES-256-GCM (backup-crypto.ts)  →  temp file (sha256 + size)
+ *   pg_dump --format=custom --schema=public --schema=drizzle  →  AES-256-GCM (backup-crypto.ts)  →  temp file (sha256 + size)
  *     →  upload to BACKUP_S3_BUCKET as backups/YYYY/MM/DD/ias-<UTC timestamp>.dump.enc
  *     →  record in backup_runs  →  delete files older than BACKUP_RETENTION_DAYS (always keeping the newest 7)
  *     →  ping BACKUP_HEARTBEAT_URL (monitoring)
  *
- * The database password never appears on the pg_dump command line (it goes in
- * PGPASSWORD). Destinations: BACKUP_S3_BUCKET (S3/R2), or the Supabase bucket
+ * Only the application's schemas are dumped (public: the tables, guards and
+ * their functions; drizzle: the migrations journal): a Supabase project also
+ * holds auth, storage, realtime, vault, extensions and event triggers that
+ * belong to the platform, cannot be restored by `postgres` into another project
+ * or a plain PostgreSQL, and are recreated by Supabase itself. The database
+ * password never appears on the pg_dump command line (it goes in PGPASSWORD),
+ * and DATABASE_SSL_CA becomes PGSSLROOTCERT so `sslmode=verify-full` works for
+ * pg_dump/pg_restore too. Destinations: BACKUP_S3_BUCKET (S3/R2), or the Supabase bucket
  * SUPABASE_BACKUPS_BUCKET when STORAGE_DRIVER=supabase. Without either,
  * development machines keep backups in .local/backups; production refuses to
  * run. Restore: see src/scripts/restore.ts and docs/OPERATIONS.md.
@@ -15,7 +21,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Transform } from 'node:stream';
@@ -24,7 +30,7 @@ import type { Readable } from 'node:stream';
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { desc, eq } from 'drizzle-orm';
 import type { AppConfig } from '../config';
-import type { DbOrTx } from '../db/client';
+import { decodePem, type DbOrTx } from '../db/client';
 import { backupRuns } from '../db/schema';
 import { createSupabaseStorageClient, SupabaseStorageError, type FetchLike, type SupabaseStorageClient } from '../lib/storage';
 import type { Logger } from '../modules/notifications/providers';
@@ -32,6 +38,8 @@ import { createDecryptStream, createEncryptStream } from './backup-crypto';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const BACKUP_PREFIX = 'backups/';
+/** What a backup holds: the application's schemas only (see the file comment). */
+export const BACKUP_SCHEMAS = ['public', 'drizzle'] as const;
 /** Never prune below this many files, even if they are all old (e.g. backups failing for weeks). */
 export const KEEP_AT_LEAST = 7;
 
@@ -273,18 +281,48 @@ function redact(message: string, secret: string | null): string {
   return secret ? message.split(secret).join('***') : message;
 }
 
+/**
+ * libpq's TLS trust for pg_dump/pg_restore: the app verifies the server with DATABASE_SSL_CA
+ * (PEM or base64) in memory, libpq wants a file, so the CA goes to a 0600 temp file named by
+ * PGSSLROOTCERT for the life of the command. Without a CA nothing is set (libpq then reads
+ * `sslrootcert=` from the URL or ~/.postgresql/root.crt, as usual).
+ */
+export async function pgCliTlsEnv(sslCa: string | undefined): Promise<{ env: Record<string, string>; cleanup: () => Promise<void> }> {
+  if (!sslCa?.trim()) return { env: {}, cleanup: async () => undefined };
+  const dir = await mkdtemp(path.join(tmpdir(), 'ias-pg-ca-'));
+  const file = path.join(dir, 'root.crt');
+  await writeFile(file, `${decodePem(sslCa).trim()}\n`, { mode: 0o600 });
+  return { env: { PGSSLROOTCERT: file }, cleanup: () => rm(dir, { recursive: true, force: true }) };
+}
+
 /** Runs pg_dump and writes the encrypted dump to `outFile`. Returns its size and sha256. */
 export async function dumpEncrypted(options: {
   databaseUrl: string;
   keyBase64: string;
   pgDump: string;
   outFile: string;
+  /** DATABASE_SSL_CA, for `sslmode=verify-full` URLs. */
+  sslCa?: string | undefined;
 }): Promise<{ size: number; sha256: string }> {
   const conn = connectionForCli(options.databaseUrl);
-  const child = spawn(options.pgDump, ['--format=custom', '--compress=6', '--no-owner', '--no-privileges', `--dbname=${conn.url}`], {
-    env: { ...process.env, ...conn.env },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const tls = await pgCliTlsEnv(options.sslCa);
+  try {
+    return await dumpEncryptedWith(options, conn, { ...process.env, ...conn.env, ...tls.env });
+  } finally {
+    await tls.cleanup();
+  }
+}
+
+async function dumpEncryptedWith(
+  options: { keyBase64: string; pgDump: string; outFile: string },
+  conn: ReturnType<typeof connectionForCli>,
+  env: NodeJS.ProcessEnv,
+): Promise<{ size: number; sha256: string }> {
+  const child = spawn(
+    options.pgDump,
+    ['--format=custom', '--compress=6', '--no-owner', '--no-privileges', ...BACKUP_SCHEMAS.map((schema) => `--schema=${schema}`), `--dbname=${conn.url}`],
+    { env, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
   let stderr = '';
   child.stderr.on('data', (d: Buffer) => {
     stderr = (stderr + d.toString('utf8')).slice(-4000);
@@ -369,6 +407,7 @@ export async function runBackup(deps: BackupDeps): Promise<BackupResult> {
       keyBase64: config.BACKUP_ENCRYPTION_KEY,
       pgDump: pgBinary(config, 'pg_dump'),
       outFile: tmp,
+      sslCa: config.DATABASE_SSL_CA,
     });
     await store.put(storageKey, tmp, { size, sha256 });
     await db
@@ -417,29 +456,65 @@ export async function listBackupRuns(db: DbOrTx, limit = 30) {
 }
 
 /**
+ * The archive's table of contents without the `public` schema object itself: every target
+ * database already has `public` (on Supabase it is owned by the platform), so creating,
+ * dropping or commenting it would stop the restore. Everything in it is kept.
+ */
+export function restoreList(listing: string): string {
+  return listing
+    .split('\n')
+    .filter((line) => !/^\d+; \d+ \d+ (SCHEMA - public|COMMENT - SCHEMA public|ACL - SCHEMA public)(\s|$)/.test(line))
+    .join('\n');
+}
+
+/** Runs a pg tool, resolving with its stdout; the password never appears in an error. */
+function runPgTool(binary: string, args: string[], env: NodeJS.ProcessEnv, password: string | null): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const child = spawn(binary, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d: Buffer) => {
+      stdout += d.toString('utf8');
+    });
+    child.stderr.on('data', (d: Buffer) => {
+      stderr = (stderr + d.toString('utf8')).slice(-4000);
+    });
+    child.on('error', (err) => reject(new Error(`Could not run ${binary}: ${err.message}`)));
+    child.on('close', (code) =>
+      code === 0 ? resolve(stdout) : reject(new Error(redact(`${path.basename(binary)} failed (exit ${code}): ${stderr.trim()}`, password))),
+    );
+  });
+}
+
+/**
  * Restores a decrypted pg_dump archive into `targetUrl` with pg_restore
- * (no owners/privileges, one transaction, stop on the first error).
- * `clean` drops existing objects first: only for replacing a damaged database.
+ * (no owners/privileges, one transaction, stop on the first error). The
+ * archive holds the application schemas only, so the target can be an empty
+ * database on any PostgreSQL 17 or a fresh Supabase project: `public` is used
+ * as it exists there (see `restoreList`), `drizzle` is created by the archive.
+ * `clean` drops the archive's objects first: only for replacing a damaged database.
  */
 export async function restoreDump(options: {
   dumpFile: string;
   targetUrl: string;
   pgRestore: string;
   clean?: boolean;
+  /** CA that signed the target's certificate, for `sslmode=verify-full` targets (default: none; `sslrootcert=` in the URL also works). */
+  sslCa?: string | undefined;
 }): Promise<void> {
   const conn = connectionForCli(options.targetUrl);
-  const args = ['--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction', `--dbname=${conn.url}`];
-  if (options.clean) args.push('--clean', '--if-exists');
-  args.push(options.dumpFile);
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(options.pgRestore, args, { env: { ...process.env, ...conn.env }, stdio: ['ignore', 'ignore', 'pipe'] });
-    let stderr = '';
-    child.stderr.on('data', (d: Buffer) => {
-      stderr = (stderr + d.toString('utf8')).slice(-4000);
-    });
-    child.on('error', (err) => reject(new Error(`Could not run ${options.pgRestore}: ${err.message}`)));
-    child.on('close', (code) =>
-      code === 0 ? resolve() : reject(new Error(redact(`pg_restore failed (exit ${code}): ${stderr.trim()}`, conn.password))),
-    );
-  });
+  const tls = await pgCliTlsEnv(options.sslCa);
+  const work = await mkdtemp(path.join(tmpdir(), 'ias-restore-list-'));
+  try {
+    const env = { ...process.env, ...conn.env, ...tls.env };
+    const listFile = path.join(work, 'restore.list');
+    await writeFile(listFile, restoreList(await runPgTool(options.pgRestore, ['--list', options.dumpFile], env, conn.password)), { mode: 0o600 });
+    const args = ['--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction', `--use-list=${listFile}`, `--dbname=${conn.url}`];
+    if (options.clean) args.push('--clean', '--if-exists');
+    args.push(options.dumpFile);
+    await runPgTool(options.pgRestore, args, env, conn.password);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+    await tls.cleanup();
+  }
 }
