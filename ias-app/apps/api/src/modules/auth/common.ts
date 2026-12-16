@@ -25,11 +25,19 @@ import { LOCKOUT_MS, LOCKOUT_THRESHOLD } from './limits';
 
 export const invalidCredentials = () =>
   new AppError(401, 'unauthorized', 'Email or password is incorrect');
-export const accountLocked = () =>
+
+/** Whole minutes left on a lock (at least 1); the full 15 when the end is unknown. */
+export function lockMinutesLeft(lockedUntil: Date | null | undefined, now = new Date()): number {
+  if (!lockedUntil) return LOCKOUT_MS / 60_000;
+  return Math.max(1, Math.ceil((lockedUntil.getTime() - now.getTime()) / 60_000));
+}
+
+/** 429 with the time left, sent by the attempt that locks the account and by every attempt while it is locked. */
+export const accountLocked = (lockedUntil?: Date | null) =>
   new AppError(
     429,
     'rate_limited',
-    'Too many failed attempts. Try again in 15 minutes or reset your password.',
+    `Too many failed attempts. Try again in ${lockMinutesLeft(lockedUntil)} minutes or reset your password.`,
   );
 export const invalidMfaCode = () =>
   badRequest('That code is not valid. Check the time on your phone and try the newest code.', {
@@ -84,6 +92,8 @@ export interface AttemptReservation {
   allowed: boolean;
   /** This attempt is the one that locks the account if it fails. */
   locksOnFailure: boolean;
+  /** When the lock (current, or the one this attempt would cause) ends; null when the account is not locked. */
+  lockedUntil: Date | null;
 }
 
 /**
@@ -109,8 +119,15 @@ export async function reserveStaffAttempt(
       ),
     )
     .returning({ lockedUntil: staffUsers.lockedUntil });
-  if (!rows.length) return { allowed: false, locksOnFailure: false };
-  return { allowed: true, locksOnFailure: rows[0]!.lockedUntil !== null };
+  if (!rows.length) {
+    const [locked] = await db
+      .select({ lockedUntil: staffUsers.lockedUntil })
+      .from(staffUsers)
+      .where(eq(staffUsers.id, staffUserId));
+    return { allowed: false, locksOnFailure: false, lockedUntil: locked?.lockedUntil ?? null };
+  }
+  const lockedUntil = rows[0]!.lockedUntil;
+  return { allowed: true, locksOnFailure: lockedUntil !== null, lockedUntil };
 }
 
 export async function clearFailedAttempts(db: DbOrTx, staffUserId: string): Promise<void> {

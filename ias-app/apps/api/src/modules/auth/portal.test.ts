@@ -107,7 +107,7 @@ describe('POST /auth/portal/request-code', () => {
     });
   });
 
-  it('answers exactly the same for unknown, rejected, disabled and deleted accounts, and sends nothing', async () => {
+  it('answers exactly the same for unknown, rejected, disabled and deleted accounts; unknown and deleted get nothing', async () => {
     await activeCustomerUser();
     await t.portalUser(null, { status: 'rejected', phone: '+13055550102' });
     await t.portalUser(null, { status: 'disabled', phone: '+13055550103' });
@@ -119,7 +119,8 @@ describe('POST /auth/portal/request-code', () => {
       expect(res.statusCode).toBe(known.statusCode);
       expect(res.body).toBe(known.body);
     }
-    expect(outbox).toHaveLength(0);
+    // Rejected and disabled accounts do get a code (to be told the account is closed after verifying it).
+    expect(outbox.map((m) => m.to?.phone).sort()).toEqual(['+13055550102', '+13055550103']);
     expect(
       await t.db.select().from(otpCodes).where(eq(otpCodes.destination, '+13055559999')),
     ).toHaveLength(0);
@@ -303,15 +304,17 @@ describe('POST /auth/portal/register', () => {
       .select()
       .from(portalUsers)
       .where(eq(portalUsers.phone, '+17865550142'));
+    // The code went to the phone, so the phone is the account's only sign-in contact; the email is
+    // kept for the office as information until the customer verifies it.
     expect(user).toMatchObject({
       status: 'pending',
       customerId: null,
       name: 'Carmen Díaz',
-      email: 'carmen@example.com',
+      email: null,
       language: 'es',
       smsConsent: true,
       smsConsentSource: 'client_app',
-      signupDetails: '123 Coral Way, Miami',
+      signupDetails: '123 Coral Way, Miami\nAlso gave (not verified) email: carmen@example.com',
     });
     expect(user!.smsConsentAt).not.toBeNull();
     const consent = await t.db

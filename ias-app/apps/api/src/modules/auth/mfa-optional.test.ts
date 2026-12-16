@@ -45,6 +45,6 @@ describe('MFA_ENFORCED=false', () => {
 
   it('is refused in production and defaults to enforced', () => {
     expect(testConfig().MFA_ENFORCED).toBe(true);
-    expect(() => testConfig({ NODE_ENV: 'production', MFA_ENFORCED: 'false' })).toThrow(/MFA_ENFORCED/);
+    expect(() => testConfig({ NODE_ENV: 'production', MFA_ENFORCED: 'false' })).toThrow(/MFA_ENFORCED \(cannot be false in production/);
   });
 });

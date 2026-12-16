@@ -492,17 +492,31 @@ export type Who = StaffWho | PortalWho;
  * - mfa_setup: owner/dispatcher must set up the authenticator app (POST /auth/staff/mfa/setup).
  * - mfa_verify: enter the authenticator code (POST /auth/staff/mfa/verify).
  * - awaiting_approval: customer signed in but the office hasn't approved the account yet.
+ * - account_closed: the customer proved they own the contact, but the office rejected the sign-up
+ *   or disabled the account. No session is issued (POST /auth/portal/verify-code only); the app
+ *   shows "We couldn't open your account, please call the office" with `who.status`.
  */
-export type AuthNextStep = 'done' | 'mfa_setup' | 'mfa_verify' | 'awaiting_approval';
+export type AuthNextStep = 'done' | 'mfa_setup' | 'mfa_verify' | 'awaiting_approval' | 'account_closed';
+
+/** The next steps that come with a session (everything but `account_closed`). */
+export type SessionNextStep = Exclude<AuthNextStep, 'account_closed'>;
 
 export interface AuthSessionResponse {
   who: Who;
-  next: AuthNextStep;
+  next: SessionNextStep;
   /** Absolute expiry of this session (ISO). */
   expiresAt: string;
   /** Native apps only (X-Client-Platform: ios|android). Web gets an HttpOnly cookie instead. */
   token?: string;
 }
+
+/** POST /auth/portal/verify-code for a rejected or disabled account: the code was right, but there is no session. */
+export interface AccountClosedResponse {
+  who: PortalWho;
+  next: 'account_closed';
+}
+
+export type PortalVerifyCodeResponse = AuthSessionResponse | AccountClosedResponse;
 
 export interface MeResponse {
   who: Who;

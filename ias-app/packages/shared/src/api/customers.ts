@@ -8,6 +8,7 @@
  * responses. Dates in responses are ISO 8601 strings.
  */
 import { z } from 'zod';
+import type { PreferredTimeSlot } from '../requests';
 import {
   BUILDING_SHAPES,
   COUNTIES,
@@ -810,6 +811,9 @@ export interface EquipmentHistoryDto {
   attachments: EquipmentAttachmentDto[];
 }
 
+/** Which sign-in contact of a registration received and confirmed a code. */
+export type RegistrationVerifiedChannel = 'phone' | 'email';
+
 export interface RegistrationMatchDto {
   customerId: string;
   type: CustomerType;
@@ -819,17 +823,30 @@ export interface RegistrationMatchDto {
   email: string | null;
   primaryAddress: string | null;
   matchedOn: ('phone' | 'email' | 'name')[];
+  /**
+   * True when the match is on the contact the person proved they own (the verified phone or
+   * email). A name-only match, or a match on a contact nobody has verified, is a hint for the
+   * office, never proof: check before linking the account.
+   */
+  verified: boolean;
 }
 
 export interface RegistrationDto {
   id: string;
   name: string;
+  /** The sign-in contacts: only the one the code went to (phone when given, else email). */
   phone: string | null;
   email: string | null;
   language: Language;
-  /** What the person typed when registering (address, company). */
+  /**
+   * What the person typed when registering (address, company). A second contact typed at sign-up
+   * (e.g. an email next to the phone) is appended here as information, marked "not verified".
+   */
   signupDetails: string | null;
   smsConsent: boolean;
+  /** Which contact confirmed a code; null until the person signs in for the first time. */
+  verifiedChannel: RegistrationVerifiedChannel | null;
+  verifiedAt: string | null;
   createdAt: string;
   suggestedMatches: RegistrationMatchDto[];
 }
@@ -876,7 +893,12 @@ export interface ServiceRequestDto {
   kind: ServiceRequestKind;
   status: ServiceRequestStatus;
   description: string;
+  /** As stored (legacy free text, or the encoded slots + note); show `preferredTimeSlots` and `preferredTimesNote` instead. */
   preferredTimes: string | null;
+  /** Stable choices from the client app, translated at display time (`PREFERRED_TIME_SLOT_LABELS`). */
+  preferredTimeSlots: PreferredTimeSlot[];
+  /** The person's own words about timing, or the whole legacy text. */
+  preferredTimesNote: string | null;
   customer: {
     id: string;
     type: CustomerType;

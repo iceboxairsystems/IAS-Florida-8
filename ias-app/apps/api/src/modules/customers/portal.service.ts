@@ -5,7 +5,7 @@
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import type { PortalHomeDto, PortalMeDto, portalMeUpdateSchema } from '@ias/shared';
+import type { Language, PendingProfileDto, PortalHomeDto, PortalMeDto, portalMeUpdateSchema } from '@ias/shared';
 import type { DbOrTx } from '../../db/client';
 import {
   customerContacts,
@@ -20,6 +20,7 @@ import {
 } from '../../db/schema';
 import { audit } from '../../lib/audit';
 import { badRequest, notFound } from '../../lib/errors';
+import { toPortalWho } from '../auth/dto';
 import { iso, toPortalAddressDto, toPortalMeDto, type PortalUserRow } from './dto';
 import { runAll } from './run-all';
 import { auditSmsConsent, getCustomerRow } from './service';
@@ -105,6 +106,28 @@ export async function updatePortalMe(
   }
   const customer = await getCustomerRow(tx, customerId);
   return toPortalMeDto(updated as PortalUserRow, customer);
+}
+
+/** A sign-up still waiting for approval picks the language of the app and of the messages it gets. */
+export async function updatePendingLanguage(
+  tx: DbOrTx,
+  request: FastifyRequest | null,
+  portalUserId: string,
+  language: Language,
+): Promise<PendingProfileDto> {
+  const [updated] = await tx
+    .update(portalUsers)
+    .set({ language })
+    .where(and(eq(portalUsers.id, portalUserId), isNull(portalUsers.deletedAt)))
+    .returning();
+  if (!updated) throw notFound('Account');
+  await audit(tx, request, {
+    action: 'portal_user.profile_updated',
+    entityType: 'portal_user',
+    entityId: portalUserId,
+    metadata: { customerId: null, fields: ['language'] },
+  });
+  return { pending: true, who: toPortalWho(updated), next: 'awaiting_approval' };
 }
 
 async function mirrorConsentToCustomer(
