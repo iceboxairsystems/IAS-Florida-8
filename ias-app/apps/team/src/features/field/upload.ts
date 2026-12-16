@@ -10,8 +10,14 @@ import { getSessionToken } from '../../lib/session';
 
 /** Messages for failures without an API answer, in the app's language (as the api client does). */
 const FALLBACK = {
-  en: { generic: 'Something went wrong. Please try again.', offline: 'No connection. Check your internet and try again.' },
-  es: { generic: 'Algo salió mal. Inténtalo de nuevo.', offline: 'Sin conexión. Revisa tu internet e inténtalo de nuevo.' },
+  en: {
+    generic: 'Something went wrong. Please try again.',
+    offline: 'No connection. Check your internet and try again.',
+  },
+  es: {
+    generic: 'Algo salió mal. Inténtalo de nuevo.',
+    offline: 'Sin conexión. Revisa tu internet e inténtalo de nuevo.',
+  },
 } as const;
 
 export interface PhotoUploadFields {
@@ -76,14 +82,13 @@ export async function uploadJobPhotos(
         err?.fields,
         err?.requestId,
       );
-      if (xhr.status === 401)
+      // The private demo's access gate (cookie expired): reload to show it; the session is kept.
+      if (xhr.status === 401 && error.code === 'demo_gate_required') window.location.reload();
+      else if (xhr.status === 401)
         window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: error }));
       reject(error);
     };
-    xhr.onerror = () =>
-      reject(
-        new ApiError(0, 'service_unavailable', FALLBACK[language].offline),
-      );
+    xhr.onerror = () => reject(new ApiError(0, 'service_unavailable', FALLBACK[language].offline));
     xhr.ontimeout = xhr.onerror;
     xhr.onabort = () => reject(new DOMException('Upload canceled', 'AbortError'));
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });

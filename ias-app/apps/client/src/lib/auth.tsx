@@ -2,7 +2,15 @@
  * Who is signed in. The source of truth is GET /auth/me (the web session is an
  * HttpOnly cookie we can't read; native apps keep a token in Preferences).
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useQuery, useQueryClient, type QueryObserverResult } from '@tanstack/react-query';
 import type { AuthNextStep, AuthSessionResponse, MeResponse, PortalWho } from '@ias/shared';
 import { ApiError, api, UNAUTHORIZED_EVENT } from './api';
@@ -63,6 +71,9 @@ async function fetchMe(): Promise<MeResponse | null> {
   try {
     return await api.get<MeResponse>('/auth/me');
   } catch (error) {
+    // The private demo's access gate (its cookie expired or was cleared) is not a signed-out session:
+    // the API client reloads the page to show the gate, and the session is still there afterwards.
+    if (error instanceof ApiError && error.code === 'demo_gate_required') throw error;
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
       setHint(false);
       return null;
@@ -72,7 +83,9 @@ async function fetchMe(): Promise<MeResponse | null> {
 }
 
 /** Maps the API's answer to what the app should show. */
-export function sessionStatusOf(me: MeResponse | null | undefined): Exclude<SessionStatus, 'loading' | 'error'> {
+export function sessionStatusOf(
+  me: MeResponse | null | undefined,
+): Exclude<SessionStatus, 'loading' | 'error'> {
   if (!me || me.who.kind !== 'portal') return 'signedOut';
   switch (me.who.status) {
     case 'active':
@@ -93,19 +106,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     queryKey: ME_KEY,
     queryFn: fetchMe,
     staleTime: 60_000,
-    retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status < 500 && error.status !== 0),
+    retry: (count, error) =>
+      count < 2 && !(error instanceof ApiError && error.status < 500 && error.status !== 0),
   });
 
   const [signedOutOnPurpose, setSignedOutOnPurpose] = useState(false);
 
-  const forget = useCallback(async (options: { onPurpose?: boolean } = {}) => {
-    if (options.onPurpose) setSignedOutOnPurpose(true);
-    setHint(false);
-    await setSessionToken(null);
-    await queryClient.cancelQueries();
-    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
-    queryClient.setQueryData(ME_KEY, null);
-  }, [queryClient]);
+  const forget = useCallback(
+    async (options: { onPurpose?: boolean } = {}) => {
+      if (options.onPurpose) setSignedOutOnPurpose(true);
+      setHint(false);
+      await setSessionToken(null);
+      await queryClient.cancelQueries();
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+      queryClient.setQueryData(ME_KEY, null);
+    },
+    [queryClient],
+  );
 
   // Any 401 from the API means the session ended: show sign-in.
   useEffect(() => {
@@ -147,7 +164,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const me = query.data;
-  const status: SessionStatus = query.isPending ? 'loading' : query.isError && me === undefined ? 'error' : sessionStatusOf(me);
+  const status: SessionStatus = query.isPending
+    ? 'loading'
+    : query.isError && me === undefined
+      ? 'error'
+      : sessionStatusOf(me);
   const who = me && me.who.kind === 'portal' ? me.who : null;
 
   const value = useMemo<SessionValue>(

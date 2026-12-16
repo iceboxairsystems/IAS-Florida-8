@@ -226,3 +226,49 @@ account that silently did nothing; yearly agreements shown as "/mo"; "quote on s
 sent and signed at $0; and a job completed with a draft estimate that billed nothing. What was changed for
 each area is recorded in the fixers' changelogs and summarised in `docs/ESTADO.md`; the verification gates
 after the fixes are listed at the end of this section.
+
+## 9. Hosted demo rehearsal (December 16)
+
+The private demo for four invited testers (`render.yaml` at the repository root, guide in
+`docs/DEMO-RENDER.md`) was rehearsed locally as close to Render as a machine gets:
+`node scripts/demo-hosted-rehearsal.cjs` builds the API bundle and both web apps exactly as
+`infra/Dockerfile.demo` does (`VITE_API_URL=""`, `VITE_PREVIEW=true`), starts both services through
+`infra/demo-entrypoint.sh` with `NODE_ENV=production` and `IAS_PREVIEW=true` behind local HTTPS
+terminators, and drives four browser contexts at once (owner and dispatcher on desktop, technician
+and customer on 390 px phones).
+
+What it covers: derived keys, preflight, migrations and a single seed under a lock; the gate on
+pages, assets and API (health open); four people through the gate at once; sign-in, reload,
+sign-out and back without touching the other sessions; one shared visit from the customer's request
+to the dispatcher's booking, the technician's estimate, the customer's signature, completion,
+exactly one invoice, cash payment, the customer's paid bill and the owner's reports; role
+visibility; signed-out behaviour; phone overflow; console errors and 5xx; secrets never in logs.
+
+Found and fixed on the way:
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| H-1 | The compiled `node dist/db/migrate.js` exited 0 doing nothing (tsup code splitting), and once fixed it ran the seed twice (an imported module's own command line was inlined) | One file per entry, commands separated from libraries, demo data refused on foreign databases before any migration; `test/dist-cli.test.ts` runs the real bundle |
+| H-2 | The gate refused every code, the right one too: its page asks for no referrer, so the browser posts with `Origin: null` | `Sec-Fetch-Site` decides; same-origin referrer policy; unit test |
+| H-3 | Two services with their own generated keys and their own disks would not read each other's encrypted values, tokens or photos | One shared `DEMO_KEY_SEED` (env group) and files in the demo database (`STORAGE_DRIVER=database`) |
+| H-4 | After "Approve and sign" the URL changed but the estimate stayed on screen | Page changes no longer wait for the old page's exit animation |
+| H-5 | After "Complete the job" the dialog's dark backdrop could stay over the page | Leaving dialogs, sheets and toasts stop blocking at once and hide themselves after 450 ms if their exit animation has not finished |
+| H-6 | The "Test version" badge floated over the header (logo, EN/ES toggle, call button) on phones | A strip in the page flow above the header, theme colors |
+| H-7 | "Collect payment" opened on Card and asked Stripe for a payment (503) in a demo without card processing | The test build starts on cash; Card still explains that cards are off |
+| H-8 | Customer app gave no feedback for an action tried without network (local rehearsal DR-1) | Offline banner, and submits fail at once with "No connection" |
+| H-9 | When the gate cookie went away (expired after 7 days, or `/__gate/logout`) with the app open, a request in flight got the gate's 401 and both apps treated it as a signed-out session | The gate's 401 (`demo_gate_required`) only reloads the page to show the gate; the session stays (both apps, photo uploads too) |
+
+A note on the browser clock: the rehearsal shifts the date to a weekday morning so "today 12–2 PM"
+is always bookable. Under four simultaneous pages, Playwright's fake clock (both `clock.install`
+and `setFixedTime`) occasionally left motion animations unfinished; with the real clock the same
+four-context probe never did. H-4 and H-5 make the apps independent of that either way.
+
+Final result on the commit that closes these findings: **30 of 30 checks passed** (fresh builds,
+both services through the real entrypoint, four sessions at once). Other gates on the same code:
+typecheck and lint clean; API 959 tests, shared 28, ui 50, client 93, team 166; end-to-end
+journeys 29 of 29.
+
+How to repeat: from `ias-app`, with the local Postgres running (`npm run db:start`), run
+`node scripts/demo-hosted-rehearsal.cjs` (add `--no-build` to reuse the last builds). Logs and
+screenshots go to `.local/demo-hosted-rehearsal/`.
+

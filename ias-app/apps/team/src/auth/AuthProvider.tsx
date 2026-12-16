@@ -4,7 +4,16 @@
  * - iPhone/Android: sign-in responses carry a token, stored with setSessionToken.
  * Any 401 from the API fires UNAUTHORIZED_EVENT (lib/api.ts) and sends the person to sign-in.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '@ias/ui';
@@ -94,7 +103,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState(next);
       return next;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      // The private demo's access gate is not a signed-out session: the API client reloads the page
+      // to show the gate, and the session is still there afterwards.
+      if (
+        error instanceof ApiError &&
+        error.status === 401 &&
+        error.code !== 'demo_gate_required'
+      ) {
         setSessionHint(false);
         setState(SIGNED_OUT);
         return SIGNED_OUT;
@@ -148,7 +163,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      const response = await api.post<AuthSessionResponse>('/auth/staff/login', { email, password });
+      const response = await api.post<AuthSessionResponse>('/auth/staff/login', {
+        email,
+        password,
+      });
       queryClient.clear();
       const next = await applySession(response);
       if (next.who) setLanguage(next.who.language);
@@ -179,7 +197,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [finishSignOut]);
 
   const patchWho = useCallback((patch: Partial<StaffWho>) => {
-    setState((current) => (current.who ? { ...current, who: { ...current.who, ...patch } } : current));
+    setState((current) =>
+      current.who ? { ...current, who: { ...current.who, ...patch } } : current,
+    );
   }, []);
 
   const value = useMemo<AuthContextValue>(

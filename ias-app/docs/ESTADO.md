@@ -48,10 +48,22 @@ fallo. Así se hizo:
     ve los trabajos cancelados, puede reabrir trabajos la oficina, y decenas de textos corregidos en
     inglés y español.
   - **Lista de precios**: los 420 artículos con nombre y descripción en español.
-- **Cómo probarla con tu equipo**: la versión de doble clic (sección siguiente y `docs/LOCAL.md`,
-  sección 0) o, cuando añadas la clave de Render, dos enlaces públicos de prueba con datos de
-  ejemplo y el aviso "versión de prueba" (`docs/OPERATIONS.md`, sección 3b). El video en inglés
-  explica cada sección.
+- **Cómo probarla con tu equipo**: la versión de doble clic (`docs/LOCAL.md`, sección 0) en cada
+  computadora, o la **demo privada en Render** (siguiente sección) para que cuatro personas en sitios
+  distintos entren desde el móvil o el ordenador. El video en inglés explica cada sección.
+
+## Demo privada en Render (prueba con cuatro personas)
+
+- Se crea desde el panel de Render con **New → Blueprint**, rama `claude/gracious-thompson-e1q3fe`,
+  usando el `render.yaml` de la raíz del repositorio. Sin clave de API para nadie y en el plan
+  gratuito. Guía paso a paso: `docs/DEMO-RENDER.md`.
+- Es **privada**: antes de ver nada pide un código de acceso que se escribe en el panel. Las cuatro
+  cuentas de prueba usan una contraseña que también se escribe en el panel; ninguna de las dos está
+  en el repositorio.
+- Base de datos propia y temporal, sin datos reales, sin mensajes reales y sin cobros. No toca
+  Supabase ni la configuración de producción.
+- Ensayada en local tal como corre en Render (misma compilación, mismo arranque, HTTPS y cuatro
+  navegadores a la vez): ver `docs/QA.md`, sección 9.
 
 ## Qué hay
 
@@ -163,9 +175,9 @@ se puede repetir sin riesgo. Detalle en `docs/SUPABASE.md`.
 
 Lo técnico está listo. Falta lo que solo ustedes pueden hacer o decidir:
 
-1. **Para el enlace de prueba del equipo**: una cuenta gratuita en render.com y su clave de API
-   guardada en el entorno de la sesión de Claude (host `api.render.com`). Con eso publicamos la
-   versión de prueba y les pasamos dos enlaces.
+1. **Para la prueba del equipo**: crear la demo privada desde el panel de Render (New → Blueprint,
+   rama `claude/gracious-thompson-e1q3fe`) y escribir allí el código de acceso y la contraseña de
+   las cuentas de prueba. No hace falta ninguna clave de API. Guía: `docs/DEMO-RENDER.md`.
 2. **Responder `docs/POR-CONFIRMAR.md`** (74 puntos; los nuevos son 63 a 74). Los más importantes:
    el diagnóstico (56 y 57), los nombres en español (61) y las facturas vencidas (63).
 3. **Impuestos**: hoy nada cobra impuesto, como pidieron. Cuando pasen la regla se ajusta desde
