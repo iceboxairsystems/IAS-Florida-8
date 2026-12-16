@@ -173,7 +173,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   };
 
   // Demo data relative to the shifted "today"; staff use English by default (the Spanish pass switches).
-  execFileSync(process.execPath, ['--import', CLOCK, '--import', 'tsx', 'src/db/seed.ts'], {
+  execFileSync(process.execPath, ['--import', CLOCK, '--import', 'tsx', 'src/db/seed-cli.ts'], {
     cwd: API_ROOT,
     env: { ...env, SEED_DEMO: 'true' },
     stdio: 'pipe',

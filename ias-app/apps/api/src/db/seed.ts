@@ -19,8 +19,6 @@
  *
  * The first real owner account is created with `npm run create-owner`.
  */
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import {
   DEEP_FREEZE_FIRST_VISIT_AFTER_PAYMENTS,
@@ -41,7 +39,7 @@ import { getSettings } from '../lib/settings';
 import { seedPriceBook, seedPriceBookFromHousecall } from '../modules/pricebook/seed';
 import { addMonths, firstVisitDue, nextVisitDates, VISIT_HORIZON_MONTHS, visitIntervalMonths } from '../modules/memberships/schedule';
 import { addDaysToDate, localTimeToInstant } from '../modules/notifications/time';
-import { createDb, type Database, type DbOrTx } from './client';
+import type { Database, DbOrTx } from './client';
 import {
   businessSettings,
   customerContacts,
@@ -66,7 +64,9 @@ import {
 
 /** Development-only password for every demo staff account. Never valid in production (demo refuses to run there). */
 export const DEMO_PASSWORD = 'IAS-Demo-Pass-2026';
-export const DEMO_OWNER_EMAIL = 'owner@demo.iasflorida.com';
+/** Every demo staff account lives on this domain; migrate.js refuses to load demo data next to other staff. */
+export const DEMO_STAFF_EMAIL_DOMAIN = 'demo.iasflorida.com';
+export const DEMO_OWNER_EMAIL = `owner@${DEMO_STAFF_EMAIL_DOMAIN}`;
 
 export interface SeedOptions {
   demo: boolean;
@@ -593,32 +593,4 @@ async function createDemoData(tx: DbOrTx, options: { passwordHash: string; now: 
     { membershipId: glacier!.id, dueDate: glacierThisVisit, jobId: jobIds[4] ?? null },
     ...glacierNext.map((dueDate) => ({ membershipId: glacier!.id, dueDate })),
   ]);
-}
-
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
-
-async function main(): Promise<void> {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is required');
-  const demo = ['true', '1'].includes(process.env.SEED_DEMO ?? '');
-  const handle = createDb(url, { max: 2 });
-  try {
-    const result = await seed(handle.db, { demo, nodeEnv: process.env.NODE_ENV, log: (line) => console.log(line) });
-    if (result.credentials.length) {
-      console.log('\nDemo sign-in (development only; owner and dispatcher set up two-step verification at first sign-in):');
-      for (const c of result.credentials) console.log(`  ${c.role.padEnd(11)} ${c.email.padEnd(32)} ${c.password}`);
-    }
-    if (!demo) console.log('\nCreate the first owner with: npm run create-owner -w @ias/api -- --email you@iasflorida.com --name "Your Name"');
-  } finally {
-    await handle.close();
-  }
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  main().catch((err: unknown) => {
-    console.error((err as Error).message);
-    process.exit(1);
-  });
 }

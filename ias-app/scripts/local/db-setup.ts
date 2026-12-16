@@ -20,7 +20,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import pg from 'pg';
 import { connectionSettings, createDb } from '../../apps/api/src/db/client';
-import { migrationsFolder, runMigrations } from '../../apps/api/src/db/migrate';
+import { migrationsFolder, runMigrations } from '../../apps/api/src/db/migrations';
 import { seed } from '../../apps/api/src/db/seed';
 
 type Mode = 'demo' | 'supabase';

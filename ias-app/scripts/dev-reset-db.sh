@@ -13,5 +13,5 @@ psql "$ADMIN_URL" -q -c "DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE)" -c "CREA
 cd "$ROOT/apps/api"
 DATABASE_URL="$DB_URL" npx drizzle-kit push --force >/dev/null
 psql "$DB_URL" -q -v ON_ERROR_STOP=1 -c "SET client_min_messages = warning" -f src/db/sql/guards.sql
-DATABASE_URL="$DB_URL" SEED_DEMO=true npx tsx --env-file-if-exists=.env src/db/seed.ts
+DATABASE_URL="$DB_URL" SEED_DEMO=true npx tsx --env-file-if-exists=.env src/db/seed-cli.ts
 echo "Database reset with demo data."

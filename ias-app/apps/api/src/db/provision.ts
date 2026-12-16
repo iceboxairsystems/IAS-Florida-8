@@ -44,7 +44,7 @@ import { DEFAULT_API_POOL_MAX, DEFAULT_WORKER_POOL_MAX } from '../config';
 import { auditAuth, createActionToken } from '../modules/auth/common';
 import { seedPriceBookFromHousecall, type HousecallSeedResult } from '../modules/pricebook/seed';
 import { connectionSettings, createDb, schema, type Database } from './client';
-import { guardsPath, migrationsFolder as defaultMigrationsFolder } from './migrate';
+import { guardsPath, migrationsFolder as defaultMigrationsFolder } from './migrations';
 import { actionTokens, staffUsers } from './schema';
 import { seed } from './seed';
 

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# Temporary bundles built by apps/api/test/dist-cli.test.ts (removed after the run)
+.dist-cli-test-*/
 build/
 coverage/
 .local/

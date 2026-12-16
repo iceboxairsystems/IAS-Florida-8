@@ -35,7 +35,7 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['**/*.test.ts', '**/*.test.tsx', '**/test/**', '**/scripts/**', '**/db/seed.ts', '**/db/migrate.ts'],
+    files: ['**/*.test.ts', '**/*.test.tsx', '**/test/**', '**/scripts/**', '**/db/seed.ts', '**/db/seed-cli.ts', '**/db/migrate.ts'],
     rules: { 'no-console': 'off' },
   },
 );
