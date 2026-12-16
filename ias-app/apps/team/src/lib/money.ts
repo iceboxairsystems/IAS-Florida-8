@@ -59,8 +59,9 @@ export function agingSummary(
  * Rejects letters, negatives, three decimals, ambiguous forms ("1.234", "1,0500") and more than
  * nine whole digits. Returns null when the text isn't a valid amount.
  *
- * TODO: switch to the parser in @ias/shared once it lands there (the API uses the same rule for
- * CSV imports); keep this file's tests as the contract.
+ * TODO(fixer-api merge): replace the body with parseMoneyToCents from @ias/shared once that
+ * commit is merged (the API uses it for CSV imports). The only difference in the shared rule:
+ * "1.234" reads as $1,234 (grouping) where this one refuses it as ambiguous; adjust the test.
  */
 export function parseCentsInput(value: string): number | null {
   const cleaned = value.trim().replace(/[$\s]/g, '');

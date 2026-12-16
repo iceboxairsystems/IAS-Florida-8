@@ -140,10 +140,9 @@ export function useCancelJob(id: string) {
 }
 
 /**
- * Canceled → unscheduled again (same number, history and request link).
- * TODO(fixer-api): POST /team/jobs/:id/reopen is being added with its contract in @ias/shared;
- * this hook codes against that path and a JobDto answer (like cancel). Switch to the shared
- * input/output types once they land.
+ * Reopens a canceled job (same number, history and request link): scheduled again when its
+ * window is still ahead, otherwise unscheduled. No body; the API answers the JobDto.
+ * TODO(fixer-api merge): use JOB_REOPEN_PATH from @ias/shared once that commit is merged.
  */
 export function useReopenJob(id: string) {
   const invalidate = useInvalidateJobs();
