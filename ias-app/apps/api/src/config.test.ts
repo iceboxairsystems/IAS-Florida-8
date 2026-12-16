@@ -16,6 +16,9 @@ const previewEnv = {
   STORAGE_DRIVER: 'local',
   MFA_ENFORCED: 'false',
   DEMO_SIGN_IN_WITHOUT_CODE: 'true',
+  // Required with IAS_PREVIEW=true (lib/demo-policy.ts); test values only.
+  DEMO_GATE_SECRET: 'test-gate-code-2026',
+  SEED_DEMO_PASSWORD: 'orchid-lantern-river-42',
 };
 
 describe('IAS_PREVIEW (hosted preview for the team)', () => {

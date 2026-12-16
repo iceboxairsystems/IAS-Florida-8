@@ -70,6 +70,8 @@ export const DEMO_OWNER_EMAIL = 'owner@demo.iasflorida.com';
 
 export interface SeedOptions {
   demo: boolean;
+  /** Password of the demo staff accounts (hosted demo: SEED_DEMO_PASSWORD, never the documented one). Default: DEMO_PASSWORD, local development only. */
+  password?: string;
   nodeEnv?: string;
   now?: Date;
   log?: (line: string) => void;
@@ -101,12 +103,13 @@ export async function seed(db: Database, options: SeedOptions): Promise<SeedResu
   if (!options.demo) return result;
 
   const [existing] = await db.select({ id: staffUsers.id }).from(staffUsers).where(eq(staffUsers.email, DEMO_OWNER_EMAIL));
-  const credentials = DEMO_STAFF.map((s) => ({ role: s.role, email: s.email, password: DEMO_PASSWORD }));
+  const demoPassword = options.password ?? DEMO_PASSWORD;
+  const credentials = DEMO_STAFF.map((s) => ({ role: s.role, email: s.email, password: demoPassword }));
   if (existing) {
     log('Demo data: already present (kept)');
     return { ...result, demo: 'already_present', credentials };
   }
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  const passwordHash = await hashPassword(demoPassword);
   await db.transaction(async (tx) => createDemoData(tx, { passwordHash, now: options.now ?? new Date() }));
   log('Demo data: created');
   return { ...result, demo: 'created', credentials };
@@ -605,10 +608,17 @@ async function main(): Promise<void> {
   const demo = ['true', '1'].includes(process.env.SEED_DEMO ?? '');
   const handle = createDb(url, { max: 2 });
   try {
-    const result = await seed(handle.db, { demo, nodeEnv: process.env.NODE_ENV, log: (line) => console.log(line) });
+    const customPassword = process.env.SEED_DEMO_PASSWORD?.trim() || undefined;
+    const result = await seed(handle.db, {
+      demo,
+      nodeEnv: process.env.NODE_ENV,
+      ...(customPassword ? { password: customPassword } : {}),
+      log: (line) => console.log(line),
+    });
     if (result.credentials.length) {
       console.log('\nDemo sign-in (development only; owner and dispatcher set up two-step verification at first sign-in):');
-      for (const c of result.credentials) console.log(`  ${c.role.padEnd(11)} ${c.email.padEnd(32)} ${c.password}`);
+      // A password that came from the environment is never echoed.
+      for (const c of result.credentials) console.log(`  ${c.role.padEnd(11)} ${c.email.padEnd(32)} ${customPassword ? '(SEED_DEMO_PASSWORD)' : c.password}`);
     }
     if (!demo) console.log('\nCreate the first owner with: npm run create-owner -w @ias/api -- --email you@iasflorida.com --name "Your Name"');
   } finally {

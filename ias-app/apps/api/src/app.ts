@@ -13,6 +13,8 @@ import { requestSerializer } from './lib/log-redaction';
 import { rateLimitKey } from './lib/rate-limit';
 import { createStorage, type Storage } from './lib/storage';
 import authPlugin from './plugins/auth';
+import demoGatePlugin from './plugins/demo-gate';
+import demoStaticPlugin from './plugins/demo-static';
 import idempotencyPlugin from './plugins/idempotency';
 import { modules } from './modules';
 import { setMfaEnforced } from './modules/auth/dto';
@@ -97,6 +99,8 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(multipart, {
     limits: { fileSize: 15 * 1024 * 1024, files: 10, fields: 20, fieldSize: 64 * 1024 },
   });
+  // Private hosted demo only (IAS_PREVIEW): the access gate runs before any session or route work.
+  await app.register(demoGatePlugin);
   await app.register(authPlugin);
   await app.register(idempotencyPlugin);
 
@@ -174,6 +178,8 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     },
     { prefix: API_PREFIX },
   );
+  // Private hosted demo only (DEMO_SERVE_APP): one web app's build at "/" on this same origin.
+  await app.register(demoStaticPlugin);
 
   return app;
 }

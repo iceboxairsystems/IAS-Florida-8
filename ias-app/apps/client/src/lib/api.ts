@@ -30,7 +30,14 @@ export const api = createApiClient({
   platform: getPlatform(),
   getToken: getSessionToken,
   getLanguage: getUiLanguage,
-  onUnauthorized: (error) => window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: error })),
+  onUnauthorized: (error) => {
+    // Private hosted demo: the gate cookie expired. The gate page lives on this same URL, so a reload shows it.
+    if (error.code === 'demo_gate_required') {
+      window.location.reload();
+      return;
+    }
+    window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: error }));
+  },
 });
 
 export { ApiError };

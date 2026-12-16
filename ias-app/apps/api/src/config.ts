@@ -3,6 +3,7 @@
  * start in production when a required secret is missing or weak.
  */
 import { z } from 'zod';
+import { demoStartupProblems } from './lib/demo-policy';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -72,6 +73,18 @@ const schema = z.object({
    * Never set it on the real deployment.
    */
   IAS_PREVIEW: bool.prefault('false'),
+  /**
+   * Private hosted demo (IAS_PREVIEW=true; docs/OPERATIONS.md section 3b). The access code of the gate
+   * in front of every page, asset and API route (plugins/demo-gate.ts): 12+ characters, required with
+   * IAS_PREVIEW=true; the server refuses to start without it (lib/demo-policy.ts).
+   */
+  DEMO_GATE_SECRET: optionalEnv(z.string()),
+  /** Password of the four demo staff accounts (db/seed.ts via migrate.js): required with IAS_PREVIEW=true, staff password policy. */
+  SEED_DEMO_PASSWORD: optionalEnv(z.string()),
+  /** Serve one web app's build at "/" next to the API (plugins/demo-static.ts): "team" or "client". */
+  DEMO_SERVE_APP: optionalEnv(z.enum(['team', 'client'])),
+  /** Folder of that build; default apps/<app>/dist under the working directory. */
+  DEMO_STATIC_DIR: optionalEnv(z.string()),
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
@@ -166,6 +179,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const production = config.NODE_ENV === 'production';
   // A hosted preview (IAS_PREVIEW) runs without payments, real messages, two-step verification and codes.
   const preview = config.IAS_PREVIEW;
+  if (preview) {
+    // Never an open demo by accident: the gate code and the demo password must exist and be strong enough.
+    const problems = demoStartupProblems(config);
+    if (problems.length) throw new Error(`The hosted demo (IAS_PREVIEW=true) cannot start:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  }
   if (production) {
     const missing: string[] = [];
     if (!preview && (!config.STRIPE_SECRET_KEY)) missing.push('STRIPE_SECRET_KEY');

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import type { Pool } from 'pg';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { demoPasswordProblem } from '../lib/demo-policy';
 import { createDb } from './client';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -58,21 +59,42 @@ export async function runMigrations(url: string): Promise<void> {
   }
 }
 
+/** Advisory lock held while one process migrates and seeds, so two containers starting together take turns. */
+export const MIGRATE_LOCK_KEY = 727_001;
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is required');
-  await runMigrations(url);
-  console.log('Migrations applied');
-  // Hosted preview (IAS_PREVIEW=true) or an explicit SEED_DEMO=true: load the demo data once.
-  // The seed is idempotent: it creates the demo set only when it is absent and never touches real rows.
-  if (process.env.IAS_PREVIEW === 'true' || process.env.SEED_DEMO === 'true') {
-    const { seed } = await import('./seed');
-    const handle = createDb(url, { max: 2 });
-    try {
-      const result = await seed(handle.db, { demo: true });
-      console.log(`Demo data: ${result.demo}`);
-    } finally {
-      await handle.close();
+  const preview = process.env.IAS_PREVIEW === 'true';
+  // The hosted demo seeds its accounts with SEED_DEMO_PASSWORD: refuse before touching the database when it is
+  // missing or weak (lib/demo-policy.ts), so the demo never comes up with the documented development password.
+  const demoPassword = process.env.SEED_DEMO_PASSWORD?.trim() || undefined;
+  if (preview) {
+    const problem = demoPasswordProblem(demoPassword);
+    if (problem) throw new Error(`Refusing to prepare the hosted demo: ${problem}`);
+  }
+  // One session keeps the lock for the whole run (a checked-out client is never closed as idle).
+  const lock = createDb(url, { max: 1, statementTimeoutMs: 0 });
+  const lockClient = await lock.pool.connect();
+  try {
+    await lockClient.query('select pg_advisory_lock($1)', [MIGRATE_LOCK_KEY]);
+    await runMigrations(url);
+    console.log('Migrations applied');
+    // Hosted preview (IAS_PREVIEW=true) or an explicit SEED_DEMO=true: load the demo data once.
+    // The seed is idempotent: it creates the demo set only when it is absent and never touches real rows.
+    if (preview || process.env.SEED_DEMO === 'true') {
+      const { seed } = await import('./seed');
+      const handle = createDb(url, { max: 2 });
+      try {
+        const result = await seed(handle.db, { demo: true, ...(demoPassword ? { password: demoPassword } : {}) });
+        console.log(`Demo data: ${result.demo}`);
+      } finally {
+        await handle.close();
+      }
     }
+  } finally {
+    await lockClient.query('select pg_advisory_unlock($1)', [MIGRATE_LOCK_KEY]).catch(() => undefined);
+    lockClient.release();
+    await lock.close();
   }
 }
