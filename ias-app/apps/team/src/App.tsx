@@ -85,6 +85,8 @@ export const routes: RouteObject[] = [
               screen('/settings/backups', 'backups.manage', () => import('./pages/settings/BackupsPage'), 'BackupsPage'),
               screen('/reports', 'reports.view', () => import('./pages/reports/ReportsPage'), 'ReportsPage'),
               screen('/me', null, () => import('./pages/profile/ProfilePage'), 'ProfilePage'),
+              // Scanned sticker (same path as the customer app prints): the API decides who may see the unit.
+              screen('/q/:token', null, () => import('./pages/qr/QrLandingPage'), 'QrLandingPage'),
               ...fieldRoutes,
               ...estimateRoutes,
               { path: '*', element: <NotFoundPage /> },
