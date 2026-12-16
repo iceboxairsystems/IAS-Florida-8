@@ -121,3 +121,20 @@ Se cargaron los dos archivos de Housecall Pro (132 servicios y 288 materiales) e
 60. **Descuento de miembro (10%)**: se aplica a reparaciones, materiales, mantenimiento, ductos, drenaje, termostatos y calidad del aire; no a diagnósticos, planes, instalaciones ni artículos comerciales.
 61. **Nombres en español**: traducidos por nosotros para los 420 artículos; conviene que el equipo los repase desde la app (se editan ahí).
 62. **Idioma por defecto: inglés** en las dos apps y en los avisos; el español queda como opción del cliente o del empleado.
+
+## Revisión completa (16 de diciembre)
+
+Decisiones que tomamos al corregir lo que encontró la revisión; cualquiera se puede cambiar.
+
+63. **Facturas vencidas**: se consideran vencidas desde el día siguiente a la fecha de vencimiento (hora de Miami). Antes había 24 horas de gracia.
+64. **Factura de $0**: un borrador sin líneas no se puede emitir (la app avisa). Un borrador cuyas líneas quedan en $0 por descuento sí se puede emitir.
+65. **Firma tardía**: si el cliente firma un presupuesto después de que el técnico cerró la visita, la app crea la factura del trabajo aprobado, salvo que la visita ya tenga una factura no anulada.
+66. **Membresías**: cambiar el precio o cancelar una membresía es solo del dueño; despacho puede crear membresías, agendar y anotar mantenimientos.
+67. **Registro de clientes**: solo el contacto que recibe el código (el teléfono si lo dio; si no, el correo) sirve para entrar. Si escribió además un correo o un teléfono, queda como información para la oficina hasta que el cliente lo verifique.
+68. **Clientes rechazados o desactivados**: si intentan entrar con un código válido ven "No pudimos abrir tu cuenta" con el teléfono de la oficina, y reciben un mensaje una sola vez cuando la oficina rechaza el registro.
+69. **"En camino" y "Empezar"**: solo el día de la visita agendada (hora de Miami); el cargo fuera de horario se decide por la ventana agendada con el cliente, no por la hora en que el técnico pulsa Empezar.
+70. **Artículos "cotizar en sitio"**: el técnico pone el precio al añadirlos; un presupuesto con líneas sin precio no se puede enviar ni firmar.
+71. **Texto del modelo 3D** ("Arrastre para girar… Toque un equipo…", en usted): es el texto literal del kit que nos pasaron; el resto de la app tutea. ¿Lo pasamos a tú?
+72. **Sistema adicional en Deep Freeze**: $25 al mes por cada equipo extra, ahora es un ajuste en Configuración.
+73. **Secreto JWT de Supabase**: recomendamos regenerarlo antes de publicar (pasos en `docs/SUPABASE.md`, sección 3); nada depende de él todavía.
+74. **Supabase Free se pausó** tras 7 días sin uso (lo reactivamos el 16 de diciembre). Para datos reales recomendamos el plan Pro ($25 al mes): sin pausas y con copias diarias de la plataforma.

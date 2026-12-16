@@ -1,4 +1,4 @@
-# Estado del proyecto (8 de diciembre de 2026)
+# Estado del proyecto (16 de diciembre de 2026)
 
 Resumen para IAS Florida de lo que está hecho, cómo verlo y lo que falta de su
 parte. Las aplicaciones están **en inglés por defecto**; el español queda como
@@ -22,6 +22,36 @@ npm run local      # arranca todo; Ctrl+C para detener
   verificación en dos pasos; en la real es obligatoria para dueño y despacho). Clientes: teléfono 305-555-0110, sin
   código (en la versión local entran solo con el número; en la real reciben un
   código de seis dígitos por mensaje de texto).
+
+## Revisión completa del 16 de diciembre
+
+Pediste que se revisara cada apartado, cada línea y la base de datos, y que no quedara ningún
+fallo. Así se hizo:
+
+- **8 agentes de revisión** probaron las dos apps, la API y Supabase (pantallas en teléfono y
+  computadora, los dos temas, los dos idiomas, y el código de cada área). Encontraron **122 cosas**:
+  0 críticas, 13 medias, 46 menores y 63 de pulido. El detalle está en `docs/QA.md` ("Wave 3").
+- **5 agentes de corrección** (base de datos e infraestructura, API, app del equipo, app de
+  clientes, textos en español) arreglaron todo lo que no era una decisión de negocio; las decisiones
+  que tomamos mientras tanto están en `docs/POR-CONFIRMAR.md`, puntos 63 a 74.
+- Lo más importante que cambió:
+  - **Registro de clientes más seguro**: solo el contacto que recibe el código sirve para entrar; un
+    registro con el correo de otro cliente ya no engaña a la oficina ni al cliente.
+  - **Base de datos cerrada del todo**: Data API apagado, conexiones solo cifradas, permisos
+    revocados a los roles públicos, nuevas validaciones e índices, y copias de seguridad que **sí se
+    pueden restaurar** (probado con una restauración real).
+  - **Dinero**: cancelar una membresía al final del periodo funciona, no se emiten facturas de $0,
+    los artículos "cotizar en sitio" exigen precio, el cargo fuera de horario sigue la hora agendada,
+    los pagos repetidos por error se ignoran (clave de idempotencia).
+  - **Apps**: una sola forma de escribir importes ("89,99" ya no es $8.999), pantallas de 360 px sin
+    desbordes, títulos de pestaña, avisos de cuenta cerrada, horas reales de la oficina, el técnico
+    ve los trabajos cancelados, puede reabrir trabajos la oficina, y decenas de textos corregidos en
+    inglés y español.
+  - **Lista de precios**: los 420 artículos con nombre y descripción en español.
+- **Cómo probarla con tu equipo**: la versión de doble clic (sección siguiente y `docs/LOCAL.md`,
+  sección 0) o, cuando añadas la clave de Render, dos enlaces públicos de prueba con datos de
+  ejemplo y el aviso "versión de prueba" (`docs/OPERATIONS.md`, sección 3b). El video en inglés
+  explica cada sección.
 
 ## Qué hay
 
@@ -120,40 +150,39 @@ se puede repetir sin riesgo. Detalle en `docs/SUPABASE.md`.
 
 ## Calidad
 
-- Más de 1.000 pruebas automáticas: servidor (seguridad, permisos, precios,
-  facturas, copias), apps y **25 recorridos completos** en navegador (del
-  registro del cliente hasta el cobro, incluidos QR, 3D, español y modo sol).
-- Dos revisiones de seguridad hechas (`docs/SECURITY.md`, secciones 10 y 11):
-  cada rol solo ve lo suyo, un técnico no puede abrir trabajos de otro, un
-  cliente no puede ver datos de otro cliente, los costos nunca salen del dueño.
-- Revisión final de calidad de las dos apps (`docs/QA.md`).
+- Unas 1.300 pruebas automáticas: servidor (924: seguridad, permisos, precios, facturas, copias,
+  registro, membresías, reglas del técnico), apps y paquetes (330) y los recorridos completos en
+  navegador (del registro del cliente hasta el cobro, incluidos QR, 3D, español y modo sol).
+- Tres revisiones de seguridad (`docs/SECURITY.md`, secciones 10 a 12): cada rol solo ve lo suyo, un
+  técnico no puede abrir trabajos de otro, un cliente no puede ver datos de otro cliente, los costos
+  nunca salen del dueño, los enlaces y códigos no quedan en los registros.
+- Revisión completa de las dos apps por 8 agentes independientes (`docs/QA.md`).
 - GitHub revisa todo automáticamente en cada cambio.
 
 ## Qué necesitamos de ustedes
 
 Lo técnico está listo. Falta lo que solo ustedes pueden hacer o decidir:
 
-1. **Supabase, un clic**: en el panel del proyecto IAS APP, *Project Settings →
-   Data API*, **apagar "Enable Data API"**. La aplicación no lo usa y así la
-   base de datos solo se puede tocar desde el servidor.
-2. **Responder `docs/POR-CONFIRMAR.md`** (62 puntos: precios, horarios,
-   decisiones tomadas mientras tanto). Los más importantes son los del
-   diagnóstico (puntos 56 y 57) y los nombres en español de los artículos
-   (punto 61, se corrigen desde la app).
-3. **Impuestos**: hoy nada cobra impuesto, como pidieron. Cuando pasen la regla
-   se ajusta desde Ajustes y la lista de precios.
-4. **Publicar el servidor (Render)**, cuando quieran: hay que pegar en Render la
-   contraseña de la base de datos y la llave `service_role` de Supabase
-   (pasos en `docs/SUPABASE.md` y `docs/OPERATIONS.md`, sección 3).
-5. **Cuentas** para mensajes y pagos: Stripe (pagos), Twilio (mensajes de
-   texto, con registro A2P 10DLC) y un proveedor de correo. Apple Developer
-   ($99/año) y Google Play ($25) para las apps en las tiendas.
-   Costo mensual estimado: **$41–65** (`docs/OPERATIONS.md`, sección 7).
-6. **Exportación de clientes** de Housecall Pro para importarlos.
-7. Una Mac con Xcode para compilar la app de iPhone (Android puede compilarse
-   en cualquier computadora con Android Studio).
-8. **Repositorio privado**: el código no contiene claves, pero conviene mover
-   el repositorio de público a privado antes de publicar las apps.
+1. **Para el enlace de prueba del equipo**: una cuenta gratuita en render.com y su clave de API
+   guardada en el entorno de la sesión de Claude (host `api.render.com`). Con eso publicamos la
+   versión de prueba y les pasamos dos enlaces.
+2. **Responder `docs/POR-CONFIRMAR.md`** (74 puntos; los nuevos son 63 a 74). Los más importantes:
+   el diagnóstico (56 y 57), los nombres en español (61) y las facturas vencidas (63).
+3. **Impuestos**: hoy nada cobra impuesto, como pidieron. Cuando pasen la regla se ajusta desde
+   Ajustes y la lista de precios.
+4. **Supabase**: el Data API ya está apagado y la base cerrada. Quedan dos pasos del dueño antes de
+   publicar: regenerar el secreto JWT (`docs/SUPABASE.md`, sección 3) y pasar al plan Pro cuando
+   haya datos reales (el plan Free se pausa tras 7 días sin uso).
+5. **Publicar la versión real (Render)**, cuando quieran: pegar en Render la contraseña de la base
+   de datos y la llave `service_role` de Supabase (`docs/OPERATIONS.md`, sección 3), y después
+   restringir el acceso a la base de datos a las IP de Render.
+6. **Cuentas** para mensajes y pagos: Stripe (pagos), Twilio (mensajes de texto, con registro A2P
+   10DLC) y un proveedor de correo. Apple Developer ($99/año) y Google Play ($25) para las tiendas.
+   Costos detallados en `docs/COSTOS.md`.
+7. **Exportación de clientes** de Housecall Pro para importarlos.
+8. Una Mac con Xcode para compilar la app de iPhone (Android se compila en cualquier computadora).
+9. **Repositorio privado**: el código no contiene claves, pero conviene mover el repositorio de
+   público a privado antes de publicar las apps.
 
 ## Fuera de esta versión (como pidieron, "por confirmar")
 
