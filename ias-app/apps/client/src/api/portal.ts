@@ -55,15 +55,17 @@ export function useEquipment(id: string | undefined) {
 }
 
 /**
- * Public facts about a sticker, no account needed. Today that is `staffUrl`: the
- * same sticker in IAS Team (PUBLIC_TEAM_APP_URL + /q/ + token) for a technician
- * who scanned it with their own phone. The landing shows nothing when the API
- * has no answer, so the link appears by itself once the endpoint exists.
+ * GET /qr/:token/landing (public, no session; `QrLandingDto` in @ias/shared):
+ * the links a sticker offers before sign-in. Today that is `staffUrl`, the same
+ * sticker in IAS Team (PUBLIC_TEAM_APP_URL + /q/ + token) for a technician who
+ * scanned it with their own phone. Pure string work on the API: it says nothing
+ * about whether the code exists. The landing shows nothing when there is no answer.
  */
 export interface PublicQrLandingDto {
+  token?: string;
   staffUrl?: string | null;
 }
-export const PUBLIC_QR_LANDING_PATH = (token: string): string => `/qr/${encodeURIComponent(token)}`;
+export const PUBLIC_QR_LANDING_PATH = (token: string): string => `/qr/${encodeURIComponent(token)}/landing`;
 
 export function usePublicQrLanding(token: string | null) {
   return useQuery({
