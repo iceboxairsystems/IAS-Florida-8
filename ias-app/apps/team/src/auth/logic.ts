@@ -90,3 +90,29 @@ export function otpauthLabel(uri: string): string | null {
     return null;
   }
 }
+
+const SIGN_IN_NOTICE_KEY = 'ias.signInNotice';
+
+/**
+ * Carries a one-off message to the sign-in screen across a sign-out (the two-step screen uses it when
+ * the account gets locked: the API also ends that half-signed-in session, so the person lands on
+ * sign-in and must read why). sessionStorage, so it never outlives the tab.
+ */
+export function rememberSignInNotice(message: string): void {
+  try {
+    window.sessionStorage.setItem(SIGN_IN_NOTICE_KEY, message);
+  } catch {
+    /* private mode or storage blocked: the message is simply not carried over */
+  }
+}
+
+/** Reads and clears the message left by rememberSignInNotice. */
+export function takeSignInNotice(): string | null {
+  try {
+    const value = window.sessionStorage.getItem(SIGN_IN_NOTICE_KEY);
+    if (value) window.sessionStorage.removeItem(SIGN_IN_NOTICE_KEY);
+    return value || null;
+  } catch {
+    return null;
+  }
+}
