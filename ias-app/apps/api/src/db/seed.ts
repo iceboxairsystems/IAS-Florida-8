@@ -23,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import {
+  DEEP_FREEZE_FIRST_VISIT_AFTER_PAYMENTS,
   DEFAULT_SETTINGS,
   priceInvoice,
   toLocal,
@@ -38,6 +39,7 @@ import {
 import { hashPassword } from '../lib/password';
 import { getSettings } from '../lib/settings';
 import { seedPriceBook, seedPriceBookFromHousecall } from '../modules/pricebook/seed';
+import { addMonths, firstVisitDue, nextVisitDates, VISIT_HORIZON_MONTHS, visitIntervalMonths } from '../modules/memberships/schedule';
 import { addDaysToDate, localTimeToInstant } from '../modules/notifications/time';
 import { createDb, type Database, type DbOrTx } from './client';
 import {
@@ -518,8 +520,21 @@ async function createDemoData(tx: DbOrTx, options: { passwordHash: string; now: 
     false,
   );
 
-  // Memberships: Deep Freeze (María) and Glacier (Brickell Bay Office Center).
-  const dfStart = daysAgo(120);
+  // Memberships: Deep Freeze (María) and Glacier (Brickell Bay Office Center). The visits follow the plan
+  // cadence exactly as the generator (ensureVisitSchedule) would create them, so the daily worker adds
+  // nothing odd: Deep Freeze starts 2 months before last Thursday's tune-up (first visit after the third
+  // payment, then every 6 months); Glacier started a year before this week's quarterly PM (every 3 months).
+  const horizon = addMonths(today.date, VISIT_HORIZON_MONTHS);
+  const dfFirstVisit = addDaysToDate(monday, DEMO_JOBS[0]!.day);
+  const dfStartDate = addMonths(dfFirstVisit, -(DEEP_FREEZE_FIRST_VISIT_AFTER_PAYMENTS - 1));
+  const dfDone = firstVisitDue('deep_freeze', dfStartDate, settings.deepFreezeVisitsPerYear);
+  const dfNext = nextVisitDates({
+    anchor: dfDone,
+    existing: [dfDone],
+    today: today.date,
+    intervalMonths: visitIntervalMonths(settings.deepFreezeVisitsPerYear),
+    horizon,
+  });
   const [deepFreeze] = await tx
     .insert(memberships)
     .values({
@@ -530,17 +545,32 @@ async function createDemoData(tx: DbOrTx, options: { passwordHash: string; now: 
       priceCents: settings.deepFreezeMonthlyCents,
       billingInterval: 'month',
       visitsPerYear: settings.deepFreezeVisitsPerYear,
-      startedAt: dfStart,
+      startedAt: localTimeToInstant(dfStartDate, 10 * 60, tz),
       currentPeriodEnd: new Date(now.getTime() + 20 * 24 * 3600_000),
-      nextMaintenanceDue: addDaysToDate(today.date, 60),
+      nextMaintenanceDue: dfNext[0] ?? null,
       lastMaintenanceAt: at(DEMO_JOBS[0]!.day, '11:00'),
       createdById: dispatcher.id,
     })
     .returning();
   await tx.insert(membershipVisits).values([
-    { membershipId: deepFreeze!.id, dueDate: addDaysToDate(today.date, -4), jobId: jobIds[0] ?? null, completedAt: at(DEMO_JOBS[0]!.day, '11:00') },
-    { membershipId: deepFreeze!.id, dueDate: addDaysToDate(today.date, 60) },
+    { membershipId: deepFreeze!.id, dueDate: dfDone, jobId: jobIds[0] ?? null, completedAt: at(DEMO_JOBS[0]!.day, '11:00') },
+    ...dfNext.map((dueDate) => ({ membershipId: deepFreeze!.id, dueDate })),
   ]);
+
+  const glacierInterval = visitIntervalMonths(settings.glacierVisitsPerYear);
+  const glacierThisVisit = addDaysToDate(monday, DEMO_JOBS[4]!.day);
+  const glacierStartDate = addMonths(glacierThisVisit, -12);
+  const glacierFirstVisit = firstVisitDue('glacier', glacierStartDate, settings.glacierVisitsPerYear);
+  const glacierPast = [0, 1, 2].map((k) => addMonths(glacierFirstVisit, k * glacierInterval)).filter((d) => d < glacierThisVisit);
+  const glacierExisting = [...glacierPast, glacierThisVisit];
+  const glacierNext = nextVisitDates({
+    anchor: glacierFirstVisit,
+    existing: glacierExisting,
+    today: today.date,
+    intervalMonths: glacierInterval,
+    horizon,
+  });
+  const lastGlacierVisit = glacierPast[glacierPast.length - 1];
   const [glacier] = await tx
     .insert(memberships)
     .values({
@@ -551,20 +581,18 @@ async function createDemoData(tx: DbOrTx, options: { passwordHash: string; now: 
       priceCents: 180_000,
       billingInterval: 'quarter',
       visitsPerYear: settings.glacierVisitsPerYear,
-      startedAt: daysAgo(300),
+      startedAt: localTimeToInstant(glacierStartDate, 10 * 60, tz),
       agreementNotes: 'Quarterly preventive maintenance: 1 chiller, 1 cooling tower, AHUs floors 1–6, fan coils floor 7. 4-hour emergency response, 7 AM–10 PM.',
-      nextMaintenanceDue: addDaysToDate(today.date, 90),
+      nextMaintenanceDue: glacierThisVisit,
+      lastMaintenanceAt: lastGlacierVisit ? localTimeToInstant(lastGlacierVisit, 11 * 60, tz) : null,
       createdById: owner.id,
     })
     .returning();
-  await tx.insert(membershipVisits).values(
-    [-270, -180, -90, 0, 90].map((offset) => ({
-      membershipId: glacier!.id,
-      dueDate: addDaysToDate(today.date, offset),
-      ...(offset < 0 ? { completedAt: daysAgo(-offset) } : {}),
-      ...(offset === 0 ? { jobId: jobIds[4] ?? null } : {}),
-    })),
-  );
+  await tx.insert(membershipVisits).values([
+    ...glacierPast.map((dueDate) => ({ membershipId: glacier!.id, dueDate, completedAt: localTimeToInstant(dueDate, 11 * 60, tz) })),
+    { membershipId: glacier!.id, dueDate: glacierThisVisit, jobId: jobIds[4] ?? null },
+    ...glacierNext.map((dueDate) => ({ membershipId: glacier!.id, dueDate })),
+  ]);
 }
 
 // ---------------------------------------------------------------------------

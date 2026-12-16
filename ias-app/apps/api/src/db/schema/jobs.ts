@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -10,6 +11,7 @@ import {
   text,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { id, timestamps, ts } from './columns';
 import {
@@ -21,6 +23,7 @@ import {
   serviceRequestKindEnum,
   serviceRequestStatusEnum,
 } from './enums';
+import { memberships } from './billing';
 import { customers, equipment, portalUsers, properties } from './customers';
 import { staffUsers } from './staff';
 
@@ -43,10 +46,15 @@ export const serviceRequests = pgTable(
     handledById: uuid().references(() => staffUsers.id, { onDelete: 'set null' }),
     handledAt: ts(),
     declineReason: text(),
-    jobId: uuid(),
+    /** The job the office created from this request (jobs is declared below: lazy reference). */
+    jobId: uuid().references((): AnyPgColumn => jobs.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
-  (t) => [index('service_requests_status_idx').on(t.status), index('service_requests_customer_idx').on(t.customerId)],
+  (t) => [
+    index('service_requests_status_idx').on(t.status),
+    index('service_requests_customer_idx').on(t.customerId),
+    index('service_requests_job_idx').on(t.jobId),
+  ],
 );
 
 export const jobs = pgTable(
@@ -62,7 +70,8 @@ export const jobs = pgTable(
       .notNull()
       .references(() => properties.id, { onDelete: 'restrict' }),
     serviceRequestId: uuid().references(() => serviceRequests.id, { onDelete: 'set null' }),
-    membershipId: uuid(),
+    /** Maintenance visit under a membership (billing.ts; a deleted membership leaves the job in place). */
+    membershipId: uuid().references((): AnyPgColumn => memberships.id, { onDelete: 'set null' }),
     type: jobTypeEnum().notNull(),
     status: jobStatusEnum().notNull().default('unscheduled'),
     /** Short title: "No cooling upstairs". */
@@ -100,6 +109,10 @@ export const jobs = pgTable(
     index('jobs_schedule_idx').on(t.scheduledStart),
     index('jobs_customer_idx').on(t.customerId),
     index('jobs_status_idx').on(t.status),
+    // Property history checks, QR access checks and reminders join jobs by property; membership screens by membership.
+    index('jobs_property_idx').on(t.propertyId),
+    index('jobs_membership_idx').on(t.membershipId),
+    check('jobs_estimated_minutes_check', sql`${t.estimatedMinutes} > 0`),
   ],
 );
 
@@ -197,6 +210,7 @@ export const attachments = pgTable(
     index('attachments_owner_idx').on(t.ownerType, t.ownerId),
     index('attachments_customer_idx').on(t.customerId),
     index('attachments_job_idx').on(t.jobId),
+    index('attachments_equipment_idx').on(t.equipmentId),
     uniqueIndex('attachments_storage_key').on(t.storageKey),
   ],
 );

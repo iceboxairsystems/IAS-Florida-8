@@ -1,10 +1,12 @@
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Writable } from 'node:stream';
+import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setupTestApp, testConfig, type TestContext } from '../../test/helpers';
@@ -12,13 +14,17 @@ import { backupRuns } from '../db/schema';
 import type { Logger } from '../modules/notifications/providers';
 import { BACKUP_HEADER_BYTES, BACKUP_MAGIC, createDecryptStream, createEncryptStream } from './backup-crypto';
 import {
+  BACKUP_SCHEMAS,
   KEEP_AT_LEAST,
   backupKey,
   connectionForCli,
   createLocalBackupStore,
   decryptBackupFile,
+  pgBinary,
+  pgCliTlsEnv,
   pruneBackups,
   restoreDump,
+  restoreList,
   runBackup,
   sha256File,
   type BackupObject,
@@ -102,6 +108,49 @@ describe('backup helpers', () => {
     expect(c.env).toEqual({ PGPASSWORD: 's3cr@t' });
   });
 
+  it('restores everything in the archive except the public schema object itself', () => {
+    const toc = [
+      ';',
+      '; Archive created at 2026-12-16 18:00:00 UTC',
+      ';     dbname: ias',
+      ';',
+      '5; 2615 16390 SCHEMA - drizzle ias',
+      '6; 2615 2200 SCHEMA - public pg_database_owner',
+      '3850; 0 0 COMMENT - SCHEMA public pg_database_owner',
+      '3851; 0 0 ACL - SCHEMA public pg_database_owner',
+      "860; 1247 16392 TYPE public actor_type ias",
+      '225; 1259 16396 TABLE public customers ias',
+      '226; 1259 16400 TABLE drizzle __drizzle_migrations ias',
+      '3852; 0 16396 TABLE DATA public customers ias',
+      '3853; 0 0 COMMENT - TABLE public_notes ias',
+      '2613; 2606 17000 CONSTRAINT public customers customers_pkey ias',
+      '2650; 2620 17100 TRIGGER public audit_log audit_log_append_only ias',
+    ].join('\n');
+    const kept = restoreList(toc).split('\n');
+    expect(kept).not.toContain('6; 2615 2200 SCHEMA - public pg_database_owner');
+    expect(kept).not.toContain('3850; 0 0 COMMENT - SCHEMA public pg_database_owner');
+    expect(kept).not.toContain('3851; 0 0 ACL - SCHEMA public pg_database_owner');
+    expect(kept).toHaveLength(toc.split('\n').length - 3);
+    expect(kept).toContain('5; 2615 16390 SCHEMA - drizzle ias');
+    expect(kept).toContain('3853; 0 0 COMMENT - TABLE public_notes ias');
+    expect(kept).toContain('225; 1259 16396 TABLE public customers ias');
+  });
+
+  it('hands DATABASE_SSL_CA to libpq as a private root certificate file, PEM or base64, and cleans it up', async () => {
+    const pem = '-----BEGIN CERTIFICATE-----\nMIIBfake\n-----END CERTIFICATE-----';
+    for (const value of [pem, Buffer.from(pem).toString('base64')]) {
+      const tls = await pgCliTlsEnv(value);
+      const file = tls.env.PGSSLROOTCERT!;
+      expect(file).toMatch(/root\.crt$/);
+      expect(readFileSync(file, 'utf8')).toBe(`${pem}\n`);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      await tls.cleanup();
+      expect(existsSync(file)).toBe(false);
+    }
+    expect(await pgCliTlsEnv(undefined)).toMatchObject({ env: {} });
+    expect((await pgCliTlsEnv('  ')).env).toEqual({});
+  });
+
   it('prunes files past retention but always keeps the newest ones', async () => {
     const now = new Date('2026-12-31T08:00:00Z');
     const day = 24 * 60 * 60 * 1000;
@@ -144,6 +193,11 @@ describe('runBackup (pg_dump integration)', () => {
 
   it('dumps, encrypts, stores and records a backup that restores into a fresh database', async () => {
     await t.customer({ displayName: 'Backup Drill Customer' });
+    // Like production: a migrations journal to carry along, and a schema that is not ours to leave behind.
+    await t.db.execute(sql.raw(`CREATE SCHEMA IF NOT EXISTS drizzle;
+      CREATE TABLE IF NOT EXISTS drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint);
+      INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('deadbeef', 1796084722568);
+      CREATE SCHEMA IF NOT EXISTS qa_probe; CREATE TABLE IF NOT EXISTS qa_probe.t (id int);`));
     const config = testConfig({ BACKUP_ENCRYPTION_KEY: KEY });
     const store = createLocalBackupStore(dir);
     const result = await runBackup({ config, db: t.db, log: silent, store, trigger: 'manual', now: new Date('2026-12-01T08:00:00Z') });
@@ -160,6 +214,16 @@ describe('runBackup (pg_dump integration)', () => {
     const dump = path.join(dir, 'restore.dump');
     await decryptBackupFile(KEY, file, dump);
     expect(readFileSync(dump).subarray(0, 5).toString()).toBe('PGDMP');
+    // Only the application's schemas are in the archive: the migrations journal comes along, platform-like schemas do not.
+    const listing = execFileSync(pgBinary(config, 'pg_restore'), ['--list', dump], { encoding: 'utf8' });
+    expect(listing).toMatch(/ SCHEMA - drizzle /);
+    expect(listing).toMatch(/ TABLE drizzle __drizzle_migrations /);
+    expect(listing).toMatch(/ TABLE DATA drizzle __drizzle_migrations /);
+    expect(listing).toMatch(/ TABLE public customers /);
+    expect(listing).not.toMatch(/qa_probe/);
+    expect(listing).not.toMatch(/ EVENT TRIGGER /);
+    const schemasInArchive = [...listing.matchAll(/ SCHEMA - (\w+)/g)].map((m) => m[1]);
+    expect(schemasInArchive.every((schema) => (BACKUP_SCHEMAS as readonly string[]).includes(schema!))).toBe(true);
     const admin = new pg.Client({ connectionString: config.DATABASE_URL });
     await admin.connect();
     const name = `ias_restore_${randomBytes(4).toString('hex')}`;
@@ -167,12 +231,16 @@ describe('runBackup (pg_dump integration)', () => {
     try {
       const target = new URL(config.DATABASE_URL);
       target.pathname = `/${name}`;
-      await restoreDump({ dumpFile: dump, targetUrl: target.toString(), pgRestore: 'pg_restore' });
+      await restoreDump({ dumpFile: dump, targetUrl: target.toString(), pgRestore: pgBinary(config, 'pg_restore') });
       const restored = new pg.Client({ connectionString: target.toString() });
       await restored.connect();
       const rows = await restored.query<{ display_name: string }>('select display_name from customers');
+      const journal = await restored.query<{ n: string }>('select count(*) as n from drizzle.__drizzle_migrations');
+      const probe = await restored.query<{ present: boolean }>(`select to_regnamespace('qa_probe') is not null as present`);
       await restored.end();
       expect(rows.rows.map((r) => r.display_name)).toEqual(['Backup Drill Customer']);
+      expect(journal.rows[0]!.n).toBe('1');
+      expect(probe.rows[0]!.present).toBe(false);
     } finally {
       await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
       await admin.end();

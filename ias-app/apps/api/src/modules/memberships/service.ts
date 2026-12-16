@@ -162,12 +162,13 @@ export async function ensureVisitSchedule(
       .where(eq(membershipVisits.membershipId, m.id))
       .orderBy(asc(membershipVisits.dueDate));
     const start = localDate(m.startedAt, timezone);
+    // The first visit (plan-derived, or the one the office chose for a Glacier agreement) anchors the cadence;
+    // every existing visit, open or done, suppresses the cadence date it stands in for.
     const anchor = visits[0]?.dueDate ?? firstVisitDue(m.plan, start, m.visitsPerYear);
-    const latest = visits[visits.length - 1]?.dueDate ?? null;
     const from = start > today ? start : today;
     const dates = nextVisitDates({
       anchor,
-      latest,
+      existing: visits.map((v) => v.dueDate),
       today,
       intervalMonths: visitIntervalMonths(m.visitsPerYear),
       horizon: addMonths(from, VISIT_HORIZON_MONTHS),

@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectionSettings, createDb } from '../src/db/client';
 import { migrationsFolder } from '../src/db/migrate';
 import {
+  applyProjectSettings,
   createPgTransport,
   createProxyDb,
   createSupabaseTransport,
@@ -26,8 +27,11 @@ import {
   ManagementApiError,
   parseOwnerSpec,
   provision,
+  revokeStatements,
   schemaTableNames,
+  verify,
   wrapForArrays,
+  type ProjectSettingsApi,
   type Row,
 } from '../src/db/provision';
 import { actionTokens, auditLog, priceBookItems, staffUsers } from '../src/db/schema';
@@ -180,6 +184,27 @@ function fakeApi(respond: (call: ApiCall) => Response) {
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json', ...headers } });
 const REF = 'abcdefghijklmnopqrst';
+const BUCKETS = { filesBucket: 'ias-files', backupsBucket: 'ias-backups' };
+
+/** An in-memory stand-in for the Management API's project settings. */
+function fakeProjectSettings() {
+  const state = { schemas: 'public, graphql_public', ssl: false };
+  const api: ProjectSettingsApi = {
+    dataApi: async () => ({ exposedSchemas: state.schemas.split(/,\s*/).filter(Boolean), note: `exposes ${state.schemas || 'nothing'}` }),
+    setDataApiSchemas: async (schemas) => {
+      state.schemas = schemas.join(', ');
+      return { exposedSchemas: schemas, note: schemas.length ? `exposes ${schemas.join(', ')}` : 'Data API off (no exposed schema)' };
+    },
+    sslEnforcement: async () => ({ enforced: state.ssl, note: state.ssl ? 'enforced' : 'not enforced' }),
+    setSslEnforcement: async (enforced) => {
+      state.ssl = enforced;
+      return { enforced, note: enforced ? 'enforced' : 'not enforced' };
+    },
+    networkRestrictions: async () => ({ openToAll: true, cidrs: ['0.0.0.0/0'], note: 'open' }),
+    pooler: async () => ({ poolSize: null, maxClientConn: null, note: 'connection pooler: 15 (compute default)' }),
+  };
+  return { api, state };
+}
 
 describe('Supabase Management API transport', () => {
   it('posts the SQL to the query endpoint and sends no Authorization header unless a real token is given', async () => {
@@ -221,17 +246,101 @@ describe('Supabase Management API transport', () => {
     expect(waits).toEqual([1000, 1000]);
   });
 
-  it('reads the Data API setting without exposing anything else from the response', async () => {
-    const { fetch } = fakeApi((call) =>
-      call.url.endsWith('/postgrest') ? json({ db_schema: 'public, graphql_public', max_rows: 1000, jwt_secret: 'never-shown' }) : json([], 201),
-    );
+  it('reads the Data API setting without exposing anything else from the response, and turns it off with a PATCH', async () => {
+    let dbSchema = 'public, graphql_public';
+    const { calls, fetch } = fakeApi((call) => {
+      if (!call.url.endsWith('/postgrest')) return json([], 201);
+      if (call.method === 'PATCH') dbSchema = String((call.body as { db_schema: string }).db_schema);
+      return json({ db_schema: dbSchema, max_rows: 1000, ...(call.method === 'GET' ? { jwt_secret: 'never-shown' } : {}) });
+    });
     const t = createSupabaseTransport({ projectRef: REF, fetch });
     const state = await t.dataApi();
     expect(state.exposedSchemas).toEqual(['public', 'graphql_public']);
     expect(JSON.stringify(state)).not.toContain('never-shown');
 
-    const broken = createSupabaseTransport({ projectRef: REF, fetch: fakeApi(() => json({ message: 'nope' }, 403)).fetch });
-    expect((await broken.dataApi()).exposedSchemas).toBeNull();
+    const off = await t.setDataApiSchemas([]);
+    expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { db_schema: '' } });
+    expect(off).toEqual({ exposedSchemas: [], note: 'Data API off (no exposed schema)' });
+    expect((await t.dataApi()).exposedSchemas).toEqual([]);
+    expect((await t.setDataApiSchemas(['public'])).exposedSchemas).toEqual(['public']);
+
+    const broken = createSupabaseTransport({ projectRef: REF, fetch: fakeApi(() => json({ message: 'nope', jwt_secret: 'leak-in-error' }, 403)).fetch });
+    const failed = await broken.dataApi();
+    expect(failed.exposedSchemas).toBeNull();
+    expect(failed.note).not.toContain('leak-in-error');
+    expect(failed.note).not.toContain('nope');
+    const patchErr = (await broken.setDataApiSchemas([]).catch((e: unknown) => e)) as Error;
+    expect(patchErr).toBeInstanceOf(ManagementApiError);
+    expect(patchErr.message).toMatch(/HTTP 403.*response not shown/);
+    expect(patchErr.message).not.toContain('leak-in-error');
+  });
+
+  it('reads and sets SSL enforcement, reads network restrictions and the pooler without keeping connection details', async () => {
+    let enforced = false;
+    const { calls, fetch } = fakeApi((call) => {
+      if (call.url.endsWith('/ssl-enforcement')) {
+        if (call.method === 'PUT') enforced = Boolean((call.body as { requestedConfig: { database: boolean } }).requestedConfig.database);
+        return json({ currentConfig: { database: enforced }, appliedSuccessfully: true });
+      }
+      if (call.url.endsWith('/network-restrictions')) return json({ entitlement: 'allowed', config: { dbAllowedCidrs: ['0.0.0.0/0'], dbAllowedCidrsV6: ['::/0'] }, status: 'applied' });
+      if (call.url.endsWith('/config/database/pooler')) {
+        return json([
+          { identifier: REF, database_type: 'PRIMARY', db_user: 'postgres.secret', db_host: 'db.host', connection_string: 'postgresql://x:[YOUR-PASSWORD]@h/p', default_pool_size: null, max_client_conn: null, pool_mode: 'transaction' },
+        ]);
+      }
+      return json([], 201);
+    });
+    const t = createSupabaseTransport({ projectRef: REF, fetch });
+    expect(await t.sslEnforcement()).toMatchObject({ enforced: false });
+    expect(await t.setSslEnforcement(true)).toMatchObject({ enforced: true });
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', body: { requestedConfig: { database: true } } });
+    expect(await t.sslEnforcement()).toMatchObject({ enforced: true });
+    const network = await t.networkRestrictions();
+    expect(network).toMatchObject({ openToAll: true, cidrs: ['0.0.0.0/0', '::/0'] });
+    const pooler = await t.pooler();
+    expect(pooler).toMatchObject({ poolSize: null, maxClientConn: null });
+    expect(JSON.stringify(pooler)).not.toMatch(/db\.host|postgres\.secret|YOUR-PASSWORD/);
+
+    const restricted = createSupabaseTransport({
+      projectRef: REF,
+      fetch: fakeApi((call) =>
+        call.url.endsWith('/network-restrictions') ? json({ config: { dbAllowedCidrs: ['203.0.113.10/32'], dbAllowedCidrsV6: [] } }) : json({ message: 'nope' }, 500),
+      ).fetch,
+      sleep: async () => undefined,
+    });
+    expect(await restricted.networkRestrictions()).toMatchObject({ openToAll: false, cidrs: ['203.0.113.10/32'] });
+    expect((await restricted.sslEnforcement()).enforced).toBeNull();
+    expect((await restricted.pooler()).poolSize).toBeNull();
+  });
+
+  it('applyProjectSettings turns the Data API off and SSL on, keeps them on request, and reports refusals instead of throwing', async () => {
+    const { api, state } = fakeProjectSettings();
+    const log: string[] = [];
+    const applied = await applyProjectSettings(api, BUCKETS, (l) => log.push(l));
+    expect(applied.dataApi.exposedSchemas).toEqual([]);
+    expect(applied.sslEnforcement.enforced).toBe(true);
+    expect(state).toEqual({ schemas: '', ssl: true });
+    expect(log.some((l) => /Data API turned off/.test(l))).toBe(true);
+    expect(log.some((l) => /SSL enforcement turned on/.test(l))).toBe(true);
+
+    state.schemas = 'public';
+    state.ssl = false;
+    const kept = await applyProjectSettings(api, { ...BUCKETS, dataApi: 'keep', sslEnforcement: 'keep' }, () => undefined);
+    expect(state).toEqual({ schemas: 'public', ssl: false });
+    expect(kept.dataApi.exposedSchemas).toEqual(['public']);
+    expect(kept.sslEnforcement.enforced).toBe(false);
+
+    const refusing: ProjectSettingsApi = {
+      ...api,
+      setDataApiSchemas: async () => Promise.reject(new ManagementApiError(403, 'Supabase Management API PATCH /postgrest failed (HTTP 403): response not shown')),
+      setSslEnforcement: async () => Promise.reject(new ManagementApiError(403, 'Supabase Management API PUT /ssl-enforcement failed (HTTP 403): forbidden')),
+    };
+    const out: string[] = [];
+    const refused = await applyProjectSettings(refusing, BUCKETS, (l) => out.push(l));
+    expect(refused.dataApi).toMatchObject({ exposedSchemas: null });
+    expect(refused.sslEnforcement.enforced).toBe(false);
+    expect(out.join('\n')).toMatch(/could not be turned off/);
+    expect(out.join('\n')).toMatch(/could not be turned on/);
   });
 
   it('runs drizzle through the proxy: rows as arrays for selects, plain rows for execute', async () => {
@@ -356,10 +465,28 @@ describe('provisioning a fresh database (pg transport)', () => {
   it('hardening is harmless on plain Postgres and the proxy path works against a real server', async () => {
     const transport = createPgTransport(url);
     try {
-      const result = await hardenSupabase(transport, { filesBucket: 'ias-files', backupsBucket: 'ias-backups' }, () => undefined);
+      await transport.batch('CREATE SCHEMA IF NOT EXISTS ias_probe; CREATE TABLE IF NOT EXISTS ias_probe.t (id int);');
+      const lines: string[] = [];
+      const result = await hardenSupabase(transport, { filesBucket: 'ias-files', backupsBucket: 'ias-backups' }, (l) => lines.push(l));
       expect(result.rlsTables).toBe(schemaTableNames().length);
-      expect(result.revokedFrom).toEqual([]);
+      expect(result.revokedFrom).toEqual(['PUBLIC']);
       expect(result.buckets).toEqual([]);
+      expect(result.droppedSchemas).toEqual(['ias_probe']);
+      expect(await transport.query(`SELECT to_regnamespace('ias_probe') IS NULL AS gone`)).toEqual([{ gone: true }]);
+      // The test role is no superuser: the RLS event trigger is skipped and leaves no function behind.
+      expect(result.rlsEventTrigger).toBe('unavailable');
+      expect(await transport.query(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'ias_rls_auto_enable'`)).toEqual([{ n: 0 }]);
+      // PUBLIC lost USAGE on public and drizzle and EXECUTE on the guard functions; the owner keeps everything.
+      const [acl] = await transport.query(`SELECT nspacl::text AS acl FROM pg_namespace WHERE nspname = 'public'`);
+      expect(String(acl!.acl)).not.toMatch(/[{,]=U/);
+      expect(await transport.query(`SELECT bool_or(has_function_privilege('pg_signal_backend', p.oid, 'EXECUTE')) AS any FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace`)).toEqual([{ any: false }]);
+      expect(await transport.query(`SELECT has_schema_privilege('pg_signal_backend', 'public', 'USAGE') AS usage`)).toEqual([{ usage: false }]);
+      expect(await transport.query(`SELECT count(*)::int AS n FROM customers`)).toEqual([{ n: 0 }]);
+      expect(revokeStatements(['PUBLIC', 'anon']).join('\n')).toContain('REVOKE ALL ON SCHEMA public FROM PUBLIC, anon;');
+      // A second run changes nothing and reports the same.
+      const rerun = await hardenSupabase(transport, { filesBucket: 'ias-files', backupsBucket: 'ias-backups' }, () => undefined);
+      expect(rerun.droppedSchemas).toEqual([]);
+      expect(lines.some((l) => /dropped leftover schema/.test(l))).toBe(true);
       await expect(hardenSupabase(transport, { filesBucket: 'Bad Name', backupsBucket: 'x' }, () => undefined)).rejects.toThrow(/bucket name/);
 
       // The same drizzle code the Management API transport runs, with parameters inlined and JSON rows, on a real Postgres.
@@ -374,6 +501,47 @@ describe('provisioning a fresh database (pg transport)', () => {
       expect(viaProxy).toEqual({ id: row!.id, invitedAt: row!.invitedAt, codes: null });
       const again = await ensureOwners(proxy, { owners: [owner], language: 'en', teamAppUrl: TEAM_URL }, () => undefined);
       expect(again[0]!.status).toBe('invite_pending');
+    } finally {
+      await transport.close();
+    }
+  });
+
+  it('verifies the project settings: Data API off and SSL on pass, kept ones warn, refusals fail, the open network and the pooler inform', async () => {
+    const transport = createPgTransport(url);
+    try {
+      const verifyWith = async (supabase: typeof BUCKETS & { dataApi?: 'off' | 'keep'; sslEnforcement?: 'on' | 'keep' }, api: ProjectSettingsApi) => {
+        const project = await applyProjectSettings(api, supabase, () => undefined);
+        return Object.fromEntries((await verify(transport, { guards: { triggers: [], constraints: [] }, migrationsFolder: migrationsFolder(), owners: [], supabase, project })).map((c) => [c.name, c]));
+      };
+      const applied = await verifyWith(BUCKETS, fakeProjectSettings().api);
+      expect(applied['Data API']).toMatchObject({ ok: true, warning: false });
+      expect(applied['SSL enforcement']).toMatchObject({ ok: true, warning: false });
+      expect(applied['network restrictions']).toMatchObject({ ok: false, warning: true });
+      expect(applied['network restrictions']!.detail).toMatch(/go-live/);
+      expect(applied['connection pooler']).toMatchObject({ ok: true, warning: true });
+      expect(applied['connection pooler']!.detail).toMatch(/API \(5\) \+ worker \(4\)/);
+      expect(applied['RLS event trigger']).toMatchObject({ ok: false, warning: true });
+      expect(applied['schemas']).toMatchObject({ ok: true });
+      expect(applied['Data API roles without privileges']).toMatchObject({ ok: true });
+
+      const kept = await verifyWith({ ...BUCKETS, dataApi: 'keep', sslEnforcement: 'keep' }, fakeProjectSettings().api);
+      expect(kept['Data API']).toMatchObject({ ok: false, warning: true });
+      expect(kept['SSL enforcement']).toMatchObject({ ok: false, warning: true });
+
+      const refusing: ProjectSettingsApi = {
+        ...fakeProjectSettings().api,
+        setDataApiSchemas: async () => Promise.reject(new ManagementApiError(403, 'refused')),
+        setSslEnforcement: async () => Promise.reject(new ManagementApiError(403, 'refused')),
+      };
+      const failed = await verifyWith(BUCKETS, refusing);
+      expect(failed['Data API']).toMatchObject({ ok: false, warning: false });
+      expect(failed['SSL enforcement']).toMatchObject({ ok: false, warning: false });
+
+      // A schema that is not in the repository is reported.
+      await transport.batch('CREATE SCHEMA IF NOT EXISTS stray_schema');
+      const stray = Object.fromEntries((await verify(transport, { guards: { triggers: [], constraints: [] }, migrationsFolder: migrationsFolder(), owners: [], supabase: null })).map((c) => [c.name, c]));
+      expect(stray['schemas']).toMatchObject({ ok: false, warning: true, detail: 'not in the repository: stray_schema' });
+      await transport.batch('DROP SCHEMA stray_schema');
     } finally {
       await transport.close();
     }

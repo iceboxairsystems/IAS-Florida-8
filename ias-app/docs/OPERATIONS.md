@@ -13,13 +13,23 @@ One codebase (`apps/api`), two processes, one PostgreSQL database:
 | API | `node apps/api/dist/server.js` | `npm run dev:api` | HTTP API for both apps, Stripe and Twilio webhooks |
 | Worker | `node apps/api/dist/worker.js` | `npm run worker -w @ias/api` | Sends messages, reminders, autopay, estimate expiry, cleanup, daily backups |
 | Migrations | `node apps/api/dist/db/migrate.js` | `npm run db:migrate -w @ias/api` | Applies schema migrations, then the integrity guards (`src/db/sql/guards.sql`) |
-| Provision | `node apps/api/dist/db/provision.js --via pg --owner "Name <email>"` | `npm run db:provision -w @ias/api -- ...` | Everything a production database needs in one idempotent command: migrations (recorded like `db:migrate`), guards, Supabase hardening (RLS, no Data API privileges, buckets), settings + price book, owner accounts with invite links, verification. `--via supabase --project <ref>` runs it over HTTPS through the Supabase Management API (no TCP needed). See section 3. |
+| Provision | `node apps/api/dist/db/provision.js --via pg --owner "Name <email>"` | `npm run db:provision -w @ias/api -- ...` | Everything a production database needs in one idempotent command: migrations (recorded like `db:migrate`), guards, Supabase hardening (RLS plus an event trigger that keeps it on, no privileges for PUBLIC or the Data API roles, private buckets, Data API off, SSL enforcement on), settings + price book, owner accounts with invite links, verification. `--via supabase --project <ref>` runs it over HTTPS through the Supabase Management API (no TCP needed). See section 3. |
 | Seed | `node apps/api/dist/seed.js` | `npm run db:seed -w @ias/api` | Default settings + price book; `SEED_DEMO=true` adds demo data (never in production) |
 | First owner | `node apps/api/dist/create-owner.js --email ... --name ...` | `npm run create-owner -w @ias/api -- ...` | Prints a one-time invite link for the first owner (`db:provision --owner` does the same for several owners) |
 
 Both processes can run together in one container (`infra/start.sh`), or as two
 services. Running several workers is safe: each scheduled task takes a
-PostgreSQL advisory lock, so only one of them runs it at a time.
+PostgreSQL advisory lock, so only one of them runs it at a time; one worker runs
+at most `WORKER_POOL_MAX / 2` tasks at a time (each holds its lock connection
+plus one for queries), the rest start on the following 5-second ticks.
+
+Two ways to build a database, one result: migrated databases (Supabase, the local
+launcher's embedded PostgreSQL) carry `drizzle.__drizzle_migrations`, while
+`scripts/dev-reset-db.sh` builds the shared development database with
+`drizzle-kit push` and has no journal, so `db:migrate` is not for it. Both paths
+end with the same catalog (columns, constraints, foreign keys, indexes, enums,
+triggers; compared after migration 0003), and `drizzle-kit check` guards the
+migration folder.
 
 ### Worker schedule
 
@@ -51,8 +61,8 @@ real values. `apps/api/.env.example` is the development template. Empty values
 |---|---|---|
 | `NODE_ENV` | yes | `production` on servers. Production refuses to start with console SMS/email, local file storage or missing Stripe keys. |
 | `DATABASE_URL` | yes | Supabase session pooler: `postgresql://postgres.<ref>:<DB PASSWORD>@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require` (see "Database connection" in section 3). `sslmode` is honored by the app: `require` = TLS without certificate verification (a warning is logged once), `verify-full` = verified with `DATABASE_SSL_CA`. |
-| `DATABASE_SSL_CA` | no | The provider's CA certificate (PEM text, or base64 of it) for `sslmode=verify-full`. Supabase: Project Settings → Database → SSL configuration → Download certificate. |
-| `DATABASE_POOL_MAX` | no | Default 10 (the worker uses 10 of its own) |
+| `DATABASE_SSL_CA` | no | The provider's CA certificate (PEM text, or base64 of it) for `sslmode=verify-full`. Supabase: Project Settings → Database → SSL configuration → Download certificate. Also handed to `pg_dump`/`pg_restore` (as `PGSSLROOTCERT`) for the backups. |
+| `DATABASE_POOL_MAX` | no | API connections, default **5**. `WORKER_POOL_MAX`: worker connections, default **4** (two tasks at a time, each with its lock connection plus one for queries). Both set per service in `infra/render.yaml`; see "Connection budget" in section 3 before raising them. |
 | `APP_ENCRYPTION_KEY`, `APP_HMAC_KEY` | yes | `openssl rand -base64 32` each, different. **Back them up with the backup key**: a restored database needs the same keys (two-step secrets, codes). |
 | `PORT`, `HOST`, `LOG_LEVEL`, `TRUST_PROXY` | no | `TRUST_PROXY=1` behind Render's load balancer |
 | `CORS_ORIGINS`, `PUBLIC_CLIENT_APP_URL`, `PUBLIC_TEAM_APP_URL` | yes | App URLs; Capacitor apps add `capacitor://localhost,https://localhost` |
@@ -111,13 +121,36 @@ Postgres provider remain possible (`STORAGE_DRIVER=s3`, any `DATABASE_URL`).
      --invites-file owner-invites.txt     # links go to this file (mode 600) instead of the terminal
    # Or with a direct connection (DATABASE_URL or --database-url): node apps/api/dist/db/provision.js --via pg --owner ...
    ```
-   It applies the migrations (recorded exactly like `db:migrate`, which is then a no-op), the guards, the Supabase hardening (row level security on every table, no privileges for the Data API roles `anon`/`authenticated`/`service_role`, the private buckets `ias-files` and `ias-backups`), the settings and price book seeds, the owner accounts (active, role owner, no password; each gets a single-use 72 h invite link, re-issued only with `--reissue-invites`) and prints a verification report; exit code 1 when anything is missing. Behind a corporate proxy, Node's `fetch` needs `NODE_USE_ENV_PROXY=1`.
-3. **Data API** (owner, Supabase dashboard → Project Settings → Data API): turn it **off**, or remove `public` from the exposed schemas. The app never uses it; `db:provision` reports its state (RLS and the revoked privileges already make it return nothing).
+   It applies the migrations (recorded exactly like `db:migrate`, which is then a no-op), the guards, the Supabase hardening, the settings and price book seeds, the owner accounts (active, role owner, no password; each gets a single-use 72 h invite link, re-issued only with `--reissue-invites`) and prints a verification report; exit code 1 when anything is missing. Run it **without `--owner`** when you only want to apply a schema or hardening change: an owner whose invite expired would otherwise get a new link (that is the hand-over step, not a side effect). Behind a corporate proxy, Node's `fetch` needs `NODE_USE_ENV_PROXY=1`.
+
+   The Supabase hardening, every step idempotent and checked by the report (16 December 2026 run: all `[ok]`, network restrictions `[warn]`):
+   - row level security on every table in `public`, and the event trigger `ias_ensure_rls` (function `public.ias_rls_auto_enable`) that turns it on for any table created later outside provisioning;
+   - no privilege for **PUBLIC** or the Data API roles `anon`/`authenticated`/`service_role` on the `public` and `drizzle` schemas (USAGE included: Supabase grants it to everyone by default), their tables, sequences and functions, now and by default for new objects. Only `postgres` (the app's role, owner of everything) keeps access; `dashboard_user` loses USAGE on `public` too, which the dashboard does not need (its SQL editor and table editor run as `postgres`): `GRANT USAGE ON SCHEMA public TO dashboard_user;` is the one-line undo if some dashboard page ever needs it;
+   - the leftover QA schema `ias_probe` dropped; schemas that are not in the repository are reported;
+   - the private buckets `ias-files` and `ias-backups`;
+   - through the Management API (only with `--via supabase`): the **Data API turned off** (`PATCH /v1/projects/<ref>/postgrest` with an empty `db_schema`, exactly what the dashboard toggle and the Supabase CLI do; `--data-api keep` only reports it) and **SSL enforcement turned on** (`PUT /v1/projects/<ref>/ssl-enforcement`; `--ssl-enforcement keep` only reports it); the network restrictions and the pooler's pool size are read for the report.
+
+   Secret hygiene: `GET /v1/projects/<ref>/postgrest` returns the project's **JWT secret** next to the Data API setting. `db:provision` keeps only `db_schema` and never quotes that response in logs or errors; never run that GET by hand in a terminal or chat whose output is stored (see docs/SECURITY.md, section 11, for the rotation it caused once).
+3. **Data API**: off since 16 December 2026, by `db:provision` (report line `[ok] Data API: Data API off (no exposed schema)`). The app never uses it (it connects to Postgres directly and to Supabase Storage); RLS and the revoked privileges would make it return nothing anyway. To turn it back on for some reason: `--data-api keep` on later runs, then the dashboard (Project Settings → Data API) or `PATCH /postgrest` with `db_schema: "public"`.
 4. **Database connection for Render** (`DATABASE_URL`):
    ```
    postgresql://postgres.nuxgncnfmuabxlgfsvvy:<DB PASSWORD>@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require
    ```
-   - **Session pooler, port 5432**, not the transaction pooler (6543): the worker takes session-level advisory locks (`pg_try_advisory_lock`) so only one worker runs each task, and the app sets `statement_timeout` per connection; both need a dedicated server connection for the life of the client connection, which only session mode gives. Prepared statements and `SET` also work there. Keep `DATABASE_POOL_MAX` (10) + the worker's 10 under the pooler's client limit.
+   - **Session pooler, port 5432**, not the transaction pooler (6543): the worker takes session-level advisory locks (`pg_try_advisory_lock`) so only one worker runs each task, and the app sets `statement_timeout` per connection; both need a dedicated server connection for the life of the client connection, which only session mode gives. Prepared statements and `SET` also work there.
+   - **Connection budget.** In session mode every client connection holds one server connection, and Supavisor keeps **15** server connections per user/database pair on the Nano and Micro compute tiers (`default_pool_size`, Project Settings → Database → Connection pooling; the report line `connection pooler` shows the current value). The project's `max_connections` is 60, of which Supabase's own services use some. The limiting number is therefore 15, not the 200 client connections of the pooler:
+
+     | Who | Server connections | Why |
+     |---|---|---|
+     | API (`DATABASE_POOL_MAX`) | 5 | Short queries; node-postgres queues requests when all 5 are busy and gives up after 10 s |
+     | Worker (`WORKER_POOL_MAX`) | 4 | At most 2 tasks at a time (`maxConcurrent = WORKER_POOL_MAX / 2`), each with its lock connection plus one for queries |
+     | Pre-deploy migration (`preDeployCommand`) | 1 | Runs while the old API and the worker are still up |
+     | **Steady state** | **9 of 15** | |
+     | Deploy overlap (old API 5 + new API 5 + worker 4 + migration 1) | 15 of 15 | Render starts the new instance before stopping the old one; pools open lazily and idle connections close after 30 s, so the real peak is lower |
+     | `db:provision --via pg` next to the steady state | 2 (11 of 15) | `--via supabase` uses the Management API, not the pooler |
+
+     Raising either pool only makes sense together with a bigger `default_pool_size` (Micro and above keep 15 by default; the dashboard allows more, within `max_connections`) or a larger compute tier.
+   - **SSL enforcement** is on (by `db:provision`): the database refuses unencrypted connections; the app already connects with TLS (`sslmode=require`; `verify-full` + `DATABASE_SSL_CA` recommended).
+   - **Network restrictions (go-live step).** The database still accepts connections from any address (`[warn] network restrictions`); only the password protects it until then. After the first Render deploy, read each service's static outbound IPs (Render dashboard → the service → **Connect** → **Outbound**; both services list the same three addresses per region) and allow them plus the operator's IP for `psql`: dashboard → Project Settings → Database → **Network Restrictions** → Add, or `POST /v1/projects/<ref>/network-restrictions/apply` with `{"dbAllowedCidrs":["<ip>/32", ...],"dbAllowedCidrsV6":[]}`. Provisioning through `--via supabase` and the dashboard keep working (they do not use the database port); `db:provision --via pg` and restores need a listed address. Re-check the list when Render changes a region or its IP ranges (it announces them).
    - **Not the direct host** `db.nuxgncnfmuabxlgfsvvy.supabase.co`: it resolves to IPv6 only (the IPv4 add-on costs extra) and Render's outbound traffic is IPv4. The pooler host is IPv4.
    - `sslmode=require` encrypts without verifying the certificate (the app logs one warning). For `verify-full`, download Supabase's CA (Project Settings → Database → SSL configuration) and set `DATABASE_SSL_CA` to its text.
    - The password is the project's database password (Project Settings → Database → Reset database password if lost). URL-encode special characters (`@` → `%40`, `#` → `%23`, `/` → `%2F`).
@@ -145,8 +178,15 @@ Image build: `docker build -f infra/Dockerfile -t ias-api .` from `ias-app/`.
 
 ## 5. Backups and restore
 
-**What**: `pg_dump --format=custom` of the whole database, every day at 3:00 AM
-local time (and on demand: team app "Back up now", or `npx tsx src/scripts/backup.ts`).
+**What**: `pg_dump --format=custom --schema=public --schema=drizzle` of the
+application's schemas (the tables with their guards, and the migrations journal),
+every day at 3:00 AM local time (and on demand: team app "Back up now", or
+`npx tsx src/scripts/backup.ts`). A Supabase project also holds `auth`, `storage`,
+`realtime`, `vault`, `extensions` and platform event triggers: they belong to
+Supabase, are recreated with every project, and `postgres` could not restore them
+into another project or a plain PostgreSQL anyway, so they are left out on
+purpose. `DATABASE_SSL_CA`, when set, is handed to `pg_dump` and `pg_restore` as
+`PGSSLROOTCERT`, so `sslmode=verify-full` works for them too.
 
 **How**: the dump is streamed through AES-256-GCM with `BACKUP_ENCRYPTION_KEY`
 into a temporary file, uploaded to the backup bucket as
@@ -176,8 +216,10 @@ the bucket elsewhere if the owner wants the files in the backup plan.
 ### Restore
 
 Always restore into a **new, empty** database first, check it, then point the
-app at it (change `DATABASE_URL` and redeploy). From a machine with the
-repository, Node 22 and `pg_restore` ≥ the dump's version:
+app at it (change `DATABASE_URL` and redeploy). The target can be a **new
+Supabase project** (its session pooler URL; the `public` schema it comes with is
+used as is, `drizzle` is created by the archive) or any empty **PostgreSQL 17**.
+From a machine with the repository, Node 22 and `pg_restore` ≥ the dump's version:
 
 ```bash
 cd ias-app/apps/api
@@ -185,18 +227,26 @@ cd ias-app/apps/api
 #   STORAGE_DRIVER=supabase + SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY   (Supabase Storage, bucket ias-backups)
 #   or S3_ENDPOINT + BACKUP_S3_BUCKET + its keys                          (S3/R2)
 npx tsx --env-file=.env src/scripts/restore.ts --list
-createdb ...   # or create a new database/branch in the provider's dashboard
+createdb ...   # or create a new database/project in the provider's dashboard
 npx tsx --env-file=.env src/scripts/restore.ts \
   --key backups/2026/12/01/ias-20261201T080000Z.dump.enc \
   --target "postgres://USER:PASS@HOST/ias_restored?sslmode=require"
-npm run db:migrate   # with DATABASE_URL=the restored database, if the app is newer than the backup
+# Then, against the restored database: migrations newer than the backup, guards and (on Supabase) the hardening and buckets.
+npm run db:provision -- --via pg --database-url "postgres://USER:PASS@HOST/ias_restored?sslmode=require"
 ```
 
 The script downloads the file, checks its sha256, decrypts and verifies it into
-a temporary file, and only then runs `pg_restore --no-owner --no-privileges
---single-transaction --exit-on-error`. It refuses to write into the live
-`DATABASE_URL` unless given `--clean --force`. `--decrypt-only out.dump`
+a temporary file, lists the archive's table of contents and drops the one entry
+for the `public` schema object itself (every target already has that schema; on
+Supabase it is owned by the platform), and only then runs `pg_restore --no-owner
+--no-privileges --single-transaction --exit-on-error --use-list=...`. It refuses
+to write into the live `DATABASE_URL` unless given `--clean --force` (which drops
+the archive's objects first, never the schema). `--decrypt-only out.dump`
 produces a plain archive for manual inspection (`pg_restore --list out.dump`).
+With `DATABASE_SSL_CA` set, `pg_restore` verifies a `sslmode=verify-full` target
+against the same CA; a target signed by another CA takes `sslrootcert=/path` in
+its URL. No whole-database archive exists from before 16 December 2026 (the first
+production backup has not run yet), so every backup follows this format.
 
 Manual equivalent (no Node): strip the 20-byte header and 16-byte tag and
 decrypt with any AES-256-GCM tool using the IV at offset 8 and the header as AAD.
@@ -205,8 +255,21 @@ decrypt with any AES-256-GCM tool using the IV at offset 8 and the header as AAD
 
 1. In the team app, check the last backup is green and less than 25 hours old.
 2. Restore the newest backup into a scratch database (`ias_drill_YYYYMM`) with the command above.
-3. Check counts against production: `select count(*) from customers; select count(*) from invoices; select max(created_at) from jobs;`
+3. Check counts against production: `select count(*) from customers; select count(*) from invoices; select max(created_at) from jobs;` (or the per-table count query below).
 4. Delete the scratch database. Note the date and the duration in the operations log.
+
+Drill log:
+
+| Date | Source | Steps | Result |
+|---|---|---|---|
+| 16 Dec 2026 | Development database (`127.0.0.1:54329/ias`, PostgreSQL 16.15, demo data + QA records: 20 customers, 28 jobs, 7 invoices, 6 payments, 434 price book items) | `npx tsx src/scripts/backup.ts` with the local store (287 KB encrypted archive, **1.8 s**); `CREATE DATABASE ias_drill_202612`; `npx tsx src/scripts/restore.ts --file <archive> --target postgres://…/ias_drill_202612` (**2.0 s**); row counts of all 34 tables, `max(created_at)` of jobs, the 6 guard triggers compared between source and copy; `DROP DATABASE ias_drill_202612` | Identical: 34/34 tables same counts, same last job time, 6 triggers, no foreign schema in the copy |
+
+Per-table count query (`information_schema` only, works on any size):
+
+```sql
+select table_name, (xpath('/row/cnt/text()', query_to_xml(format('select count(*) as cnt from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int as n
+from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1;
+```
 
 ## 6. Monitoring
 
@@ -258,7 +321,7 @@ Costs grow mainly with SMS volume and stored photos.
 3. Anything after the backup time must be re-entered: check Stripe (payments) and Twilio logs (messages) for that window.
 
 **Suspected security incident** (leaked keys, unknown sign-ins)
-1. Rotate the exposed secret (Stripe, Twilio, SMTP, the Supabase service_role key or database password, R2 tokens) in its console and in Render.
+1. Rotate the exposed secret (Stripe, Twilio, SMTP, the Supabase service_role key / legacy JWT secret or database password, R2 tokens) in its console and in Render (Supabase steps: docs/SECURITY.md, section 11, "Rotating the Supabase legacy JWT secret").
 2. Revoke all sessions: `update sessions set revoked_at = now() where revoked_at is null;`
 3. Review `audit_log` for the period. Rotating `APP_ENCRYPTION_KEY`/`APP_HMAC_KEY` invalidates two-step setups and codes: staff re-enrol. Never rotate `BACKUP_ENCRYPTION_KEY` without keeping the old one for older backups.
 4. Notify affected customers if personal data was exposed (Florida's breach law, FIPA, requires notice within 30 days).

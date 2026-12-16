@@ -1,6 +1,7 @@
 import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { id, ts } from './columns';
-import { otpPurposeEnum, sessionSubjectEnum } from './enums';
+import { actionTokenPurposeEnum, clientPlatformEnum, otpPurposeEnum, pushPlatformEnum, sessionSubjectEnum } from './enums';
+import { staffUsers } from './staff';
 
 /**
  * Sign-in sessions for staff and portal users. The client holds a random
@@ -23,8 +24,8 @@ export const sessions = pgTable(
     revokedAt: ts(),
     ip: text(),
     userAgent: text(),
-    /** "web", "ios", "android". */
-    platform: text(),
+    /** Where the session was opened from: web, ios or android (null for sessions issued before this was recorded). */
+    platform: clientPlatformEnum(),
   },
   (t) => [uniqueIndex('sessions_token_hash_key').on(t.tokenHash), index('sessions_subject_idx').on(t.subjectType, t.subjectId)],
 );
@@ -53,9 +54,10 @@ export const actionTokens = pgTable(
   {
     id: id(),
     tokenHash: text().notNull(),
-    /** "staff_invite" | "staff_password_reset" */
-    purpose: text().notNull(),
-    staffUserId: uuid().notNull(),
+    purpose: actionTokenPurposeEnum().notNull(),
+    staffUserId: uuid()
+      .notNull()
+      .references(() => staffUsers.id, { onDelete: 'cascade' }),
     expiresAt: ts().notNull(),
     consumedAt: ts(),
     createdAt: ts().notNull().defaultNow(),
@@ -73,7 +75,7 @@ export const pushDevices = pgTable(
     id: id(),
     subjectType: sessionSubjectEnum().notNull(),
     subjectId: uuid().notNull(),
-    platform: text().notNull(),
+    platform: pushPlatformEnum().notNull(),
     token: text().notNull(),
     createdAt: ts().notNull().defaultNow(),
     lastSeenAt: ts().notNull().defaultNow(),

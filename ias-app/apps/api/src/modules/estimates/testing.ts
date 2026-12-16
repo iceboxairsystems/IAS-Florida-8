@@ -4,7 +4,7 @@
  */
 import { vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import type { MembershipPlan, MembershipStatus } from '@ias/shared';
+import type { GlacierBillingInterval, MembershipPlan, MembershipStatus } from '@ias/shared';
 import type { DbOrTx } from '../../db/client';
 import { jobAssignments, jobs, memberships, payments } from '../../db/schema';
 
@@ -70,7 +70,7 @@ export async function createMembership(
     status?: MembershipStatus;
     startedAt?: Date;
     priceCents?: number;
-    billingInterval?: string;
+    billingInterval?: GlacierBillingInterval;
   } = {},
 ): Promise<string> {
   const [row] = await db

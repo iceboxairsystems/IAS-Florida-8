@@ -3,7 +3,9 @@ import { eq, sql } from 'drizzle-orm';
 import { DEFAULT_SETTINGS } from '@ias/shared';
 import { setupTestApp, type TestContext } from '../../test/helpers';
 import { verifyPassword } from '../lib/password';
-import { businessSettings, customers, estimates, invoices, jobs, memberships, payments, staffUsers } from './schema';
+import { ensureVisitSchedule } from '../modules/memberships/service';
+import { addMonths, visitIntervalMonths } from '../modules/memberships/schedule';
+import { businessSettings, customers, estimates, invoices, jobs, memberships, membershipVisits, payments, staffUsers } from './schema';
 import { DEMO_OWNER_EMAIL, DEMO_PASSWORD, seed } from './seed';
 
 let t: TestContext;
@@ -53,6 +55,36 @@ describe('seed', () => {
     expect(again.demo).toBe('already_present');
     expect(await count(customers)).toBe(14);
     expect(await count(staffUsers)).toBe(4);
+  });
+
+  it('seeds membership visits on the plan cadence, so the generator adds nothing to them', async () => {
+    const now = new Date('2026-12-16T16:00:00Z'); // Wednesday; this week's Monday is Dec 14
+    await seed(t.db, { demo: true, now });
+    const plans = await t.db.select().from(memberships);
+    for (const m of plans) {
+      const visits = await t.db.select().from(membershipVisits).where(eq(membershipVisits.membershipId, m.id)).orderBy(membershipVisits.dueDate);
+      const dates = visits.map((v) => v.dueDate);
+      const interval = visitIntervalMonths(m.visitsPerYear);
+      // Consecutive visits are exactly one interval apart, from the first one.
+      for (let i = 1; i < dates.length; i++) expect(dates[i]).toBe(addMonths(dates[0]!, i * interval));
+      expect(m.nextMaintenanceDue).toBe(visits.find((v) => !v.completedAt)!.dueDate);
+      // Running the daily generator on the demo data changes nothing (wave 3 F-7: no near-duplicate visits).
+      await ensureVisitSchedule(t.db, m.id, now);
+      const after = await t.db.select({ d: membershipVisits.dueDate }).from(membershipVisits).where(eq(membershipVisits.membershipId, m.id)).orderBy(membershipVisits.dueDate);
+      expect(after.map((v) => v.d)).toEqual(dates);
+    }
+    const deepFreeze = plans.find((m) => m.plan === 'deep_freeze')!;
+    const dfVisits = await t.db.select().from(membershipVisits).where(eq(membershipVisits.membershipId, deepFreeze.id)).orderBy(membershipVisits.dueDate);
+    // Last Thursday's tune-up is the completed first visit; the next is six months later.
+    expect(dfVisits[0]).toMatchObject({ dueDate: '2026-12-10' });
+    expect(dfVisits[0]!.completedAt).toBeInstanceOf(Date);
+    expect(dfVisits[0]!.jobId).not.toBeNull();
+    expect(dfVisits.slice(1).map((v) => v.dueDate)).toEqual(['2027-06-10', '2027-12-10']);
+    const glacier = plans.find((m) => m.plan === 'glacier')!;
+    const glVisits = await t.db.select().from(membershipVisits).where(eq(membershipVisits.membershipId, glacier.id)).orderBy(membershipVisits.dueDate);
+    expect(glVisits.map((v) => v.dueDate)).toEqual(['2026-03-14', '2026-06-14', '2026-09-14', '2026-12-14', '2027-03-14', '2027-06-14', '2027-09-14', '2027-12-14']);
+    expect(glVisits.filter((v) => v.completedAt).length).toBe(3);
+    expect(glVisits[3]!.jobId).not.toBeNull();
   });
 
   it('refuses demo data in production', async () => {

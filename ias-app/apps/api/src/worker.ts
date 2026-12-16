@@ -21,8 +21,9 @@ const log = pino({
   base: { service: 'ias-worker' },
   redact: { paths: ['password', 'token', '*.password', '*.token', '*.authorization'], censor: '[redacted]' },
 });
-// Each running task holds one connection for its lock plus the ones it queries with.
-const handle = createDb(config.DATABASE_URL, { max: 10 });
+// Each running task holds one connection for its lock plus one for its queries; the scheduler runs at most
+// WORKER_POOL_MAX / 2 tasks at a time so the lock connections can never starve the queries.
+const handle = createDb(config.DATABASE_URL, { max: config.WORKER_POOL_MAX });
 const providers = createProviders(config, log);
 const storage = createStorage(config);
 
@@ -35,7 +36,7 @@ const timeZone = async () => {
 };
 
 const tasks = buildWorkerTasks({ config, db: handle.db, log, storage, providers });
-const scheduler = createScheduler({ db: handle.db, pool: handle.pool, log, tasks, timeZone });
+const scheduler = createScheduler({ db: handle.db, pool: handle.pool, log, tasks, timeZone, maxConcurrent: Math.max(1, Math.floor(config.WORKER_POOL_MAX / 2)) });
 
 process.on('unhandledRejection', (err) => log.error({ err }, 'unhandled rejection in worker'));
 process.on('uncaughtException', (err) => log.error({ err }, 'uncaught exception in worker'));

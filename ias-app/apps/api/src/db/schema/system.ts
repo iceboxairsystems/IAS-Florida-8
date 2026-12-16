@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { BusinessSettings } from '@ias/shared';
 import { id, timestamps, ts } from './columns';
 import {
@@ -35,12 +35,16 @@ export const auditLog = pgTable(
 );
 
 /** Single row (id = 1) holding the owner-editable business rules. */
-export const businessSettings = pgTable('business_settings', {
-  id: integer().primaryKey().default(1),
-  values: jsonb().$type<BusinessSettings>().notNull(),
-  updatedById: uuid().references(() => staffUsers.id, { onDelete: 'set null' }),
-  updatedAt: ts().notNull().defaultNow(),
-});
+export const businessSettings = pgTable(
+  'business_settings',
+  {
+    id: integer().primaryKey().default(1),
+    values: jsonb().$type<BusinessSettings>().notNull(),
+    updatedById: uuid().references(() => staffUsers.id, { onDelete: 'set null' }),
+    updatedAt: ts().notNull().defaultNow(),
+  },
+  (t) => [check('business_settings_single_row_check', sql`${t.id} = 1`)],
+);
 
 /** Editable text for each automatic message, per channel and language. */
 export const notificationTemplates = pgTable(

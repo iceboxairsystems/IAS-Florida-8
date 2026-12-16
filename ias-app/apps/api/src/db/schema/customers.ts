@@ -74,7 +74,12 @@ export const customerContacts = pgTable(
     smsConsentSource: text(),
     ...timestamps(),
   },
-  (t) => [index('customer_contacts_customer_idx').on(t.customerId)],
+  (t) => [
+    index('customer_contacts_customer_idx').on(t.customerId),
+    // Inbound texts, consent checks and portal linking look contacts up by phone or e-mail.
+    index('customer_contacts_phone_idx').on(t.phone),
+    index('customer_contacts_email_idx').on(t.email),
+  ],
 );
 
 /**
