@@ -9,6 +9,27 @@ cuentas de ningún servicio, ni tarjeta.
 Solo se hace una vez la parte de instalar; después, cada vez que quieras
 probarla, es **un solo comando**: `npm run local`.
 
+## 0. La forma más fácil: doble clic
+
+Dentro de la carpeta `ias-app` hay dos archivos pensados para quien no quiere
+tocar la Terminal:
+
+- **Mac:** `Start IAS Florida (Mac).command`
+- **Windows:** `Start IAS Florida (Windows).cmd`
+
+Doble clic y listo: si la computadora no tiene Node.js, descarga una copia
+privada dentro de la carpeta del proyecto (unos 50 MB, una sola vez, sin
+instalar nada en el sistema), instala los paquetes la primera vez (unos
+minutos) y arranca las dos aplicaciones; el navegador se abre solo. La ventana
+que se abre es la que mantiene todo funcionando: para parar, Ctrl+C o cerrarla.
+
+- En Mac, la primera vez puede decir que el archivo es de un desarrollador no
+  identificado: clic derecho sobre el archivo → **Abrir** → **Abrir**.
+- En Windows, si sale "Windows protegió su PC": **Más información → Ejecutar de
+  todas formas**.
+
+Si prefieres hacerlo paso a paso, o algo falla, sigue con las secciones 1 a 5.
+
 ---
 
 ## 1. Lo que necesitas

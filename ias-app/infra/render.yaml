@@ -7,6 +7,9 @@
 # docs/SUPABASE.md and docs/OPERATIONS.md section 3):
 #   ias-api     web service, health check /api/v1/health, migrations before each deploy
 #   ias-worker  background worker: messages, reminders, autopay, backups
+# Plus the two web apps as free static sites (the API address is baked in at build time):
+#   ias-team-web    apps/team  -> team.iasflorida.com
+#   ias-client-web  apps/client -> app.iasflorida.com
 # Cheaper variant (one service, ~$7/month less): delete ias-worker and set
 # dockerCommand of ias-api to `infra/start.sh` (runs API + worker together).
 # Before the first deploy, provision the database once (idempotent):
@@ -46,6 +49,68 @@ services:
         value: production
       - fromGroup: ias-config
       - fromGroup: ias-secrets
+
+  # The web apps: Vite builds served as static files, SPA rewrite, long cache for hashed assets.
+  # Custom domains (team.iasflorida.com, app.iasflorida.com) are attached in the Render dashboard.
+  - type: web
+    name: ias-team-web
+    runtime: static
+    rootDir: ias-app
+    buildCommand: npm ci --workspace @ias/team --no-audit --no-fund && npm run build --workspace @ias/team
+    staticPublishPath: apps/team/dist
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        value: https://api.iasflorida.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+
+  - type: web
+    name: ias-client-web
+    runtime: static
+    rootDir: ias-app
+    buildCommand: npm ci --workspace @ias/client --no-audit --no-fund && npm run build --workspace @ias/client
+    staticPublishPath: apps/client/dist
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        value: https://api.iasflorida.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
 
 envVarGroups:
   - name: ias-config
