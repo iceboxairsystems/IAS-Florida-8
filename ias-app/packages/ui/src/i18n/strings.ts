@@ -175,6 +175,7 @@ const en = {
   'event.resumed': 'Resumed',
   'event.completed': 'Completed',
   'event.canceled': 'Canceled',
+  'event.reopened': 'Job reopened',
   'event.note': 'Note',
 
   /* Status labels */
@@ -396,6 +397,7 @@ const es: Record<UiStringKey, string> = {
   'event.resumed': 'Reanudado',
   'event.completed': 'Terminado',
   'event.canceled': 'Cancelado',
+  'event.reopened': 'Trabajo reabierto',
   'event.note': 'Nota',
 
   'status.job.unscheduled': 'Sin agendar',

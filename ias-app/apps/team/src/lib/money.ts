@@ -1,24 +1,23 @@
 /**
  * Small money and aging helpers for the office screens (pure, unit-tested).
  */
-import type { InvoiceSummaryDto } from '@ias/shared';
-import { daysBetween, localDate } from './time';
+import { parseMoneyToCents, type InvoiceSummaryDto } from '@ias/shared';
 
 export const AGING_BUCKETS = ['current', '1_30', '31_60', '61_90', '90_plus'] as const;
 export type AgingBucket = (typeof AGING_BUCKETS)[number];
 
 /**
- * What the aging helpers need from an invoice. `daysOverdue` is the API's own count (grace
- * included); until every API answer carries it, the list falls back to local dates, but only
- * once the API's `overdue` flag is set, so a badge and a day count never disagree.
+ * What the aging helpers need from an invoice: the API's own verdict. `daysOverdue` is counted
+ * by the API in business-time-zone calendar days (overdue from the day after the due date, no
+ * grace), and `overdue` is true exactly when it is above zero, so a badge and a day count never
+ * disagree and the app never computes dates itself.
  */
-export type OverdueInfo = Pick<InvoiceSummaryDto, 'dueAt' | 'overdue'> & { daysOverdue?: number };
+export type OverdueInfo = Pick<InvoiceSummaryDto, 'overdue' | 'daysOverdue'>;
 
-/** Whole days an invoice is past due on `today`: 0 until the API calls it overdue, then at least 1. */
-export function daysOverdue(invoice: OverdueInfo, today: string): number {
-  if (!invoice.overdue || !invoice.dueAt) return 0;
-  if (typeof invoice.daysOverdue === 'number') return Math.max(1, Math.round(invoice.daysOverdue));
-  return Math.max(1, daysBetween(localDate(invoice.dueAt), today));
+/** Whole days an invoice is past due per the API: 0 until it calls the invoice overdue, then at least 1. */
+export function daysOverdue(invoice: OverdueInfo): number {
+  if (!invoice.overdue) return 0;
+  return Math.max(1, Math.round(invoice.daysOverdue));
 }
 
 export function agingBucket(days: number): AgingBucket {
@@ -32,7 +31,6 @@ export function agingBucket(days: number): AgingBucket {
 /** Unpaid balance per aging bucket. */
 export function agingSummary(
   invoices: (OverdueInfo & Pick<InvoiceSummaryDto, 'balanceCents' | 'status'>)[],
-  today: string,
 ): Record<AgingBucket, { count: number; balanceCents: number }> {
   const out = Object.fromEntries(AGING_BUCKETS.map((b) => [b, { count: 0, balanceCents: 0 }])) as Record<
     AgingBucket,
@@ -41,50 +39,37 @@ export function agingSummary(
   for (const invoice of invoices) {
     if (invoice.status !== 'open' && invoice.status !== 'partially_paid') continue;
     if (invoice.balanceCents <= 0) continue;
-    const bucket = agingBucket(daysOverdue(invoice, today));
+    const bucket = agingBucket(daysOverdue(invoice));
     out[bucket].count += 1;
     out[bucket].balanceCents += invoice.balanceCents;
   }
   return out;
 }
 
+/** Amounts above this ($999,999,999.99, nine whole digits) are typos, whatever the parser says. */
+const MAX_WHOLE_DIGITS = 9;
+
 /**
  * The ONE parser for money typed by a person in IAS Team (estimate prices and costs,
  * cash/check amounts, refunds, settings, price book, Glacier prices). Always integer cents.
  *
- * Accepts both decimal conventions, so "89,99" is $89.99 for Spanish-speaking staff and
- * "1,250.00" is $1,250.00 for English-speaking staff:
- *   "105.93" · "$1,050" · "1,250.00" · "1050.5" · "105." · ".5"  (US)
- *   "89,99" · "12,5" · "1.250,00"                                (decimal comma / European grouping)
- * Rejects letters, negatives, three decimals, ambiguous forms ("1.234", "1,0500") and more than
- * nine whole digits. Returns null when the text isn't a valid amount.
- *
- * TODO(fixer-api merge): replace the body with parseMoneyToCents from @ias/shared once that
- * commit is merged (the API uses it for CSV imports). The only difference in the shared rule:
- * "1.234" reads as $1,234 (grouping) where this one refuses it as ambiguous; adjust the test.
+ * The rule is `parseMoneyToCents` from @ias/shared, the same one the API applies to price-book
+ * imports, so "89,99" is $89.99 for Spanish-speaking staff and "1,250.00" is $1,250.00 for
+ * English-speaking staff: the last separator followed by one or two digits is the decimal mark,
+ * followed by exactly three digits it groups thousands ("1.234" and "1,250" are both one
+ * thousand and something). This wrapper only forgives a half-typed decimal ("105." and ".5")
+ * and refuses more than nine whole digits. Returns null when the text isn't a valid amount.
  */
 export function parseCentsInput(value: string): number | null {
   const cleaned = value.trim().replace(/[$\s]/g, '');
-  if (!cleaned) return null;
-  let normalized: string;
-  if (/^\d+,\d{1,2}$/.test(cleaned)) {
-    // "89,99": a comma followed by one or two digits is a decimal comma.
-    normalized = cleaned.replace(',', '.');
-  } else if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(cleaned)) {
-    // "1.250,00": European grouping with a decimal comma.
-    normalized = cleaned.replace(/\./g, '').replace(',', '.');
-  } else if (!cleaned.includes(',') || /^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(cleaned)) {
-    // "1,250.00" / "$1,050": US grouping; "12.5" / "105." / ".5": no grouping at all.
-    normalized = cleaned.replace(/,/g, '');
-  } else {
-    return null;
-  }
-  const match = /^(\d*)(?:\.(\d{0,2}))?$/.exec(normalized);
-  if (!match) return null;
-  const [, whole = '', fraction = ''] = match;
-  if (!whole && !fraction) return null;
-  if (whole.length > 9) return null;
-  return Number(whole || '0') * 100 + Number(fraction.padEnd(2, '0'));
+  if (!/\d/.test(cleaned)) return null;
+  // "105." → "105", ".5" → "0.5": harmless while typing, meaningless to the shared rule.
+  const forgiving = cleaned.replace(/^\./, '0.').replace(/\.$/, '');
+  if (!forgiving) return null;
+  const cents = parseMoneyToCents(forgiving);
+  if (cents === null) return null;
+  if (String(Math.floor(cents / 100)).length > MAX_WHOLE_DIGITS) return null;
+  return cents;
 }
 
 /** Cents → plain editable text, two decimals, no float drift: 105000 → "1050.00", -5 → "-0.05"; null → "". */

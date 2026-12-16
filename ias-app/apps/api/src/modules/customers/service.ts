@@ -1302,7 +1302,7 @@ export async function rejectRegistration(
   id: string,
   reason: string,
 ): Promise<PortalUserRow> {
-  await getPendingRegistration(tx, id);
+  const user = await getPendingRegistration(tx, id);
   const [updated] = await tx
     .update(portalUsers)
     .set({ status: 'rejected', rejectedReason: reason })
@@ -1315,6 +1315,14 @@ export async function rejectRegistration(
     entityType: 'portal_user',
     entityId: id,
     metadata: { reason },
+  });
+  // The person asked for this account: tell them once (their sign-in contact, their language) and how to reach us.
+  await notify(tx, {
+    key: 'registration_rejected',
+    portalUserId: id,
+    vars: { customerName: user.name, reason },
+    dedupeKey: `registration_rejected:${id}`,
+    related: { type: 'portal_user', id },
   });
   return updated;
 }

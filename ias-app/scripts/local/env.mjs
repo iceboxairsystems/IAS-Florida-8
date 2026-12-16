@@ -209,7 +209,9 @@ export function composeApiEnv({ mode, base, supabase = {}, ports, databaseUrl, l
     CORS_ORIGINS: origins.join(','),
     PUBLIC_CLIENT_APP_URL: client,
     PUBLIC_TEAM_APP_URL: team,
-    PUBLIC_API_URL: `http://127.0.0.1:${ports.api}`,
+    // No PUBLIC_API_URL here: the apps reach the API through their own origin (the Vite proxy), so the
+    // API's file links stay relative. An absolute http://127.0.0.1:<api> link would be another origin
+    // for the browser and the apps' content security policy would block every photo thumbnail.
     COOKIE_SECURE: 'false',
     // Demo: the sample accounts sign in with the password alone. Real data: two-step stays mandatory.
     MFA_ENFORCED: mode === 'demo' ? 'false' : 'true',

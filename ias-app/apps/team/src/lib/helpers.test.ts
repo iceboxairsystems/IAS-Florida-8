@@ -57,7 +57,14 @@ describe('money helpers', () => {
     expect(parseCentsInput(text)).toBe(cents);
   });
 
-  it.each(['', '$', 'abc', '1.234', '1,0500', '1,23,4', '-5', '1e3', '12.3.4', '89,999,', '1234567890', '1.250,000'])(
+  it('reads "1.234" as one thousand two hundred thirty-four dollars (the shared grouping rule, same as the API import)', () => {
+    expect(parseCentsInput('1.234')).toBe(123400);
+    expect(parseCentsInput('1,234')).toBe(123400);
+    // Three digits after the last separator always group, whatever the separators ("1.250,000" is $1,250,000).
+    expect(parseCentsInput('1.250,000')).toBe(125000000);
+  });
+
+  it.each(['', '$', 'abc', '1,0500', '1,23,4', '-5', '1e3', '12.3.4', '89,999,', '1234567890', '.', '$.'])(
     'rejects %j',
     (text) => {
       expect(parseCentsInput(text)).toBeNull();
@@ -92,28 +99,23 @@ describe('money helpers', () => {
   });
 
   it('ages unpaid invoices by days past due, following the API', () => {
-    expect(daysOverdue({ dueAt: null, overdue: false }, '2026-12-01')).toBe(0);
-    expect(daysOverdue({ dueAt: '2026-12-05T17:00:00Z', overdue: false }, '2026-12-01')).toBe(0);
-    // The due date has passed but the API has not called it overdue yet (its day of grace): no count, no badge.
-    expect(daysOverdue({ dueAt: '2026-11-30T17:00:00Z', overdue: false }, '2026-12-01')).toBe(0);
-    expect(daysOverdue({ dueAt: '2026-11-01T17:00:00Z', overdue: true }, '2026-12-01')).toBe(30);
-    // The API's own number wins when it sends one.
-    expect(daysOverdue({ dueAt: '2026-11-01T17:00:00Z', overdue: true, daysOverdue: 29 }, '2026-12-01')).toBe(29);
-    expect(daysOverdue({ dueAt: '2026-11-30T23:00:00Z', overdue: true }, '2026-12-01')).toBe(1);
+    // The API decides: no count and no badge until it calls the invoice overdue, then its own number.
+    expect(daysOverdue({ overdue: false, daysOverdue: 0 })).toBe(0);
+    expect(daysOverdue({ overdue: true, daysOverdue: 30 })).toBe(30);
+    expect(daysOverdue({ overdue: true, daysOverdue: 1 })).toBe(1);
+    // A badge never says "0 days" (the two fields come from one rule, so this is only a guard).
+    expect(daysOverdue({ overdue: true, daysOverdue: 0 })).toBe(1);
     expect(agingBucket(0)).toBe('current');
     expect(agingBucket(30)).toBe('1_30');
     expect(agingBucket(45)).toBe('31_60');
     expect(agingBucket(90)).toBe('61_90');
     expect(agingBucket(91)).toBe('90_plus');
-    const summary = agingSummary(
-      [
-        { dueAt: '2026-12-10T17:00:00Z', balanceCents: 1000, status: 'open', overdue: false },
-        { dueAt: '2026-11-20T17:00:00Z', balanceCents: 2000, status: 'partially_paid', overdue: true },
-        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 4000, status: 'open', overdue: true, daysOverdue: 122 },
-        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 9999, status: 'paid', overdue: false },
-      ],
-      '2026-12-01',
-    );
+    const summary = agingSummary([
+      { balanceCents: 1000, status: 'open', overdue: false, daysOverdue: 0 },
+      { balanceCents: 2000, status: 'partially_paid', overdue: true, daysOverdue: 11 },
+      { balanceCents: 4000, status: 'open', overdue: true, daysOverdue: 122 },
+      { balanceCents: 9999, status: 'paid', overdue: false, daysOverdue: 0 },
+    ]);
     expect(summary.current).toEqual({ count: 1, balanceCents: 1000 });
     expect(summary['1_30']).toEqual({ count: 1, balanceCents: 2000 });
     expect(summary['90_plus']).toEqual({ count: 1, balanceCents: 4000 });

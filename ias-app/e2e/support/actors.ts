@@ -167,7 +167,8 @@ export async function signInCustomerUi(page: Page, phoneDigits: string, phoneE16
   await page.goto(`${CLIENT_URL}/sign-in`);
   const since = messageCount();
   await page.getByLabel(/^(Mobile phone|Teléfono celular)$/).fill(phoneDigits);
-  await page.getByRole('button', { name: /^(Send my code|Enviar mi código)$/ }).click();
+  // "Sign in" / "Entrar" on a demo API that signs people in without a code.
+  await page.getByRole('button', { name: /^(Send my code|Enviar mi código|Sign in|Entrar)$/ }).click();
   const code = await waitForCode(phoneE164, since);
   // Six digits sign in on their own.
   await page.getByLabel(/^(6-digit code|Código de 6 dígitos)$/).fill(code);
@@ -209,7 +210,7 @@ export async function customerActor(
   if (existsSync(file)) {
     await actor.page.goto(CLIENT_URL);
     const home = actor.page.getByRole('navigation').first();
-    const signedOut = actor.page.getByRole('link', { name: /^(Sign in|Entrar)$/ }).or(actor.page.getByRole('button', { name: /^(Send my code|Enviar mi código)$/ }));
+    const signedOut = actor.page.getByRole('link', { name: /^(Sign in|Entrar)$/ }).or(actor.page.getByRole('button', { name: /^(Send my code|Enviar mi código|Sign in|Entrar)$/ }));
     await expect(home.or(signedOut).first()).toBeVisible();
     if (await home.isVisible()) {
       await ensurePortalLanguage(actor.page, options.language ?? 'en');

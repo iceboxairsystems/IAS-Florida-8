@@ -3,7 +3,7 @@
  * profile is updated too, so text messages and emails follow.
  */
 import { useEffect, useRef } from 'react';
-import type { Language, PortalMeDto } from '@ias/shared';
+import type { Language, PortalMeUpdateResponse } from '@ias/shared';
 import { useI18n } from '@ias/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
@@ -40,16 +40,19 @@ export function LanguageSync() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileLanguage, whoId]);
 
-  // Local toggle → save to the profile (approved accounts only; pending ones can't edit yet).
+  // Local toggle → save to the profile. An account still waiting for approval may change its
+  // language too (the API answers a PendingProfileDto, not a profile, so nothing is cached then).
   useEffect(() => {
     listener = (next) => {
       if (!session.who || next === session.who.language) return;
       session.patchWho({ language: next });
       applied.current = `${session.who.id}:${next}`;
-      if (session.status !== 'active') return;
+      if (session.status !== 'active' && session.status !== 'pending') return;
       api
-        .patch<PortalMeDto>('/portal/me', { language: next })
-        .then((me) => queryClient.setQueryData(qk.me, me))
+        .patch<PortalMeUpdateResponse>('/portal/me', { language: next })
+        .then((me) => {
+          if (!('pending' in me)) queryClient.setQueryData(qk.me, me);
+        })
         .catch(() => {
           /* The UI already switched; the profile will be retried on the next change. */
         });

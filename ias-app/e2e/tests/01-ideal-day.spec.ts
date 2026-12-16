@@ -49,7 +49,7 @@ test('a. a new customer registers, the office approves and links a new customer,
   await page.getByLabel('Text me about my visits and account').check();
   await page.getByRole('checkbox', { name: /I agree to the Terms of Service/ }).check();
   const since = messageCount();
-  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('button', { name: /^(Create account|Create my account)$/ }).click();
 
   const code = await waitForCode(CUSTOMER.phone, since);
   await page.getByLabel('6-digit code').fill(code);
@@ -264,7 +264,7 @@ test('c. the technician works the job on a phone: en route, inspection, photo, e
   await page.getByRole('button', { name: 'Complete job' }).click();
   const complete = page.getByRole('dialog');
   await complete.getByLabel(/Work summary/).fill('Replaced the dual run capacitor. System cooling normally.');
-  await complete.getByRole('button', { name: 'Complete & create invoice' }).click();
+  await complete.getByRole('button', { name: /^(Complete & create invoice|Complete the job)$/ }).click();
   await expect(page.getByText('Job completed')).toBeVisible();
 
   const invoice = await one<{ id: string; status: string; items_cents: number; tax_cents: number; total_cents: number }>(

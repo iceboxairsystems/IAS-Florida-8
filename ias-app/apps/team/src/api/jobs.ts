@@ -14,6 +14,7 @@ import type {
   StaffMemberBasic,
   UpdateJobInput,
 } from '@ias/shared';
+import { JOB_REOPEN_PATH } from '@ias/shared';
 import { api } from '../lib/api';
 import { dashboardKeys } from './dashboard';
 
@@ -142,12 +143,11 @@ export function useCancelJob(id: string) {
 /**
  * Reopens a canceled job (same number, history and request link): scheduled again when its
  * window is still ahead, otherwise unscheduled. No body; the API answers the JobDto.
- * TODO(fixer-api merge): use JOB_REOPEN_PATH from @ias/shared once that commit is merged.
  */
 export function useReopenJob(id: string) {
   const invalidate = useInvalidateJobs();
   return useMutation({
-    mutationFn: () => api.post<JobDto>(`/team/jobs/${id}/reopen`),
+    mutationFn: () => api.post<JobDto>(JOB_REOPEN_PATH(id)),
     onSuccess: invalidate,
   });
 }

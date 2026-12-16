@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import type { Language, PortalCodeRequestedResponse, PortalRegisterInput } from '@ias/shared';
 import { Button, Checkbox, Input, SegmentedControl, Textarea, useI18n } from '@ias/ui';
+import { useBusiness } from '../../api/business';
 import { AuthCard, AuthLayout } from '../../components/AuthLayout';
 import { Rich } from '../../components/Rich';
 import { ApiError, api } from '../../lib/api';
@@ -20,6 +21,8 @@ type Errors = Partial<Record<'name' | 'phone' | 'email' | 'terms' | 'form', stri
 export function RegisterScreen() {
   const t = useAppT();
   usePageTitle(t('register.title'));
+  // A demo API signs the person in at once and sends nothing: the form must not promise a text message.
+  const { signInWithoutCode } = useBusiness();
   const navigate = useNavigate();
   const location = useLocation();
   // The account's language is the one on screen: the header EN/ES toggle and the control below both set it.
@@ -148,7 +151,7 @@ export function RegisterScreen() {
                 inputMode="tel"
                 autoComplete="tel-national"
                 placeholder={t('signin.phonePlaceholder')}
-                hint={t('register.phoneHint')}
+                hint={signInWithoutCode ? t('register.demoPhoneHint') : t('register.phoneHint')}
                 value={form.phone}
                 onChange={(e) => set('phone', formatPhoneInput(e.target.value))}
                 error={errors.phone}
@@ -234,7 +237,7 @@ export function RegisterScreen() {
             ) : null}
 
             <Button type="submit" size="lg" fullWidth loading={submitting}>
-              {submitting ? t('register.submitting') : t('register.submit')}
+              {submitting ? t('register.submitting') : signInWithoutCode ? t('register.demoSubmit') : t('register.submit')}
             </Button>
           </form>
         </AuthCard>

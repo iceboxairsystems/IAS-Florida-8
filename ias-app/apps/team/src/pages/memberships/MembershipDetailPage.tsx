@@ -61,6 +61,8 @@ function MembershipView({ m, back }: { m: TeamMembershipDto; back: ReturnType<ty
   const who = useWho();
   const intervalLabel = useIntervalLabel();
   const canManage = hasPermission(who, 'memberships.manage');
+  // Ending a membership and changing an agreement's price or billing are the owner's call (memberships.terms).
+  const canTerms = hasPermission(who, 'memberships.terms');
   const [dialog, setDialog] = useState<'cancel' | 'edit' | null>(null);
   const used = m.visits.filter((v) => v.completedAt).length;
   const active = m.status !== 'canceled';
@@ -95,7 +97,7 @@ function MembershipView({ m, back }: { m: TeamMembershipDto; back: ReturnType<ty
                 {t('common.edit')}
               </Button>
             ) : null}
-            {canManage && active && !m.cancelAtPeriodEnd ? (
+            {canTerms && active && !m.cancelAtPeriodEnd ? (
               <Button variant="outline" iconLeft={<XCircle aria-hidden />} onClick={() => setDialog('cancel')}>
                 {t('memberships.cancel')}
               </Button>
@@ -190,7 +192,7 @@ function MembershipView({ m, back }: { m: TeamMembershipDto; back: ReturnType<ty
         </div>
       </div>
       {dialog === 'cancel' ? <CancelDialog m={m} onClose={() => setDialog(null)} /> : null}
-      {dialog === 'edit' ? <EditGlacierDialog m={m} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'edit' ? <EditGlacierDialog m={m} canTerms={canTerms} onClose={() => setDialog(null)} /> : null}
     </>
   );
 }
@@ -274,8 +276,14 @@ function CancelDialog({ m, onClose }: { m: TeamMembershipDto; onClose: () => voi
   );
 }
 
-function EditGlacierDialog({ m, onClose }: { m: TeamMembershipDto; onClose: () => void }) {
+/**
+ * Edits a Glacier agreement. The price and the billing interval are sent only when the signed-in
+ * person may change the terms (owner): the API answers 403 to anyone else, so a dispatcher sees
+ * them read-only and saves visits and notes alone.
+ */
+function EditGlacierDialog({ m, canTerms, onClose }: { m: TeamMembershipDto; canTerms: boolean; onClose: () => void }) {
   const t = useAppT();
+  const f = useFormatters();
   const toast = useToast();
   const intervalLabel = useIntervalLabel();
   const { update } = useMembershipActions();
@@ -284,7 +292,7 @@ function EditGlacierDialog({ m, onClose }: { m: TeamMembershipDto; onClose: () =
   const [visits, setVisits] = useState(String(m.visitsPerYear));
   const [notes, setNotes] = useState(m.agreementNotes ?? '');
   const [error, setError] = useState<string | null>(null);
-  const cents = parseCentsInput(price);
+  const cents = canTerms ? parseCentsInput(price) : m.priceCents;
   return (
     <Dialog
       open
@@ -302,7 +310,14 @@ function EditGlacierDialog({ m, onClose }: { m: TeamMembershipDto; onClose: () =
             onClick={async () => {
               if (cents == null) return;
               try {
-                await update.mutateAsync({ id: m.id, input: { priceCents: cents, billingInterval: billing, visitsPerYear: Number(visits), agreementNotes: notes.trim() || null } });
+                await update.mutateAsync({
+                  id: m.id,
+                  input: {
+                    ...(canTerms ? { priceCents: cents, billingInterval: billing } : {}),
+                    visitsPerYear: Number(visits),
+                    agreementNotes: notes.trim() || null,
+                  },
+                });
                 toast.success(t('common.saved'));
                 onClose();
               } catch (err) {
@@ -316,21 +331,39 @@ function EditGlacierDialog({ m, onClose }: { m: TeamMembershipDto; onClose: () =
       }
     >
       <div className="grid gap-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Input label={t('memberships.price')} inputMode="decimal" leading="$" value={price} onChange={(e) => setPrice(e.target.value)} />
-          <Select
-            label={t('memberships.interval')}
-            value={billing}
-            onChange={(e) => setBilling(e.target.value as GlacierBillingInterval)}
-            options={GLACIER_BILLING_INTERVALS.map((i) => ({ value: i, label: intervalLabel(i) }))}
-          />
-          <Select
-            label={t('memberships.visitsPerYear')}
-            value={visits}
-            onChange={(e) => setVisits(e.target.value)}
-            options={VISITS_PER_YEAR_OPTIONS.map((v) => ({ value: String(v), label: String(v) }))}
-          />
-        </div>
+        {canTerms ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label={t('memberships.price')} inputMode="decimal" leading="$" value={price} onChange={(e) => setPrice(e.target.value)} />
+            <Select
+              label={t('memberships.interval')}
+              value={billing}
+              onChange={(e) => setBilling(e.target.value as GlacierBillingInterval)}
+              options={GLACIER_BILLING_INTERVALS.map((i) => ({ value: i, label: intervalLabel(i) }))}
+            />
+            <Select
+              label={t('memberships.visitsPerYear')}
+              value={visits}
+              onChange={(e) => setVisits(e.target.value)}
+              options={VISITS_PER_YEAR_OPTIONS.map((v) => ({ value: String(v), label: String(v) }))}
+            />
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              label={t('memberships.visitsPerYear')}
+              value={visits}
+              onChange={(e) => setVisits(e.target.value)}
+              options={VISITS_PER_YEAR_OPTIONS.map((v) => ({ value: String(v), label: String(v) }))}
+            />
+            <div className="text-sm">
+              <div className="text-caption text-subtle">{t('memberships.price')}</div>
+              <div className="font-semibold">
+                {f.money(m.priceCents)} / {intervalLabel(m.billingInterval)}
+              </div>
+              <p className="mt-1 text-caption text-muted">{t('memberships.termsOwnerOnly')}</p>
+            </div>
+          </div>
+        )}
         <Textarea label={t('memberships.agreementNotes')} value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} autoGrow />
         {error ? (
           <p role="alert" className="rounded-md border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">

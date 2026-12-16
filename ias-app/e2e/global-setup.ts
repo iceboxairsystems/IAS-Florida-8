@@ -156,7 +156,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     CORS_ORIGINS: [CLIENT_URL, TEAM_URL, `http://localhost:${PORTS.client}`, `http://localhost:${PORTS.team}`].join(','),
     PUBLIC_CLIENT_APP_URL: CLIENT_URL,
     PUBLIC_TEAM_APP_URL: TEAM_URL,
-    PUBLIC_API_URL: API_URL,
+    // No PUBLIC_API_URL: the browsers reach this API through each app's own origin (the Vite proxy), so
+    // file links must stay relative; an absolute one would point at another origin and the apps' CSP
+    // (img-src) would block every photo. Set it only where the API is reached at that address directly.
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_DIR: STORAGE_DIR,
     SMS_PROVIDER: 'console',

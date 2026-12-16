@@ -7,6 +7,7 @@ import type {
   PortalPropertyCreateInput,
   PortalPropertyDto,
   PortalQrLookupDto,
+  QrLandingDto,
 } from '@ias/shared';
 import { api, isRetryable } from '../lib/api';
 import { qk } from './keys';
@@ -61,16 +62,12 @@ export function useEquipment(id: string | undefined) {
  * scanned it with their own phone. Pure string work on the API: it says nothing
  * about whether the code exists. The landing shows nothing when there is no answer.
  */
-export interface PublicQrLandingDto {
-  token?: string;
-  staffUrl?: string | null;
-}
 export const PUBLIC_QR_LANDING_PATH = (token: string): string => `/qr/${encodeURIComponent(token)}/landing`;
 
 export function usePublicQrLanding(token: string | null) {
   return useQuery({
     queryKey: ['qr-landing', token ?? ''],
-    queryFn: () => api.get<PublicQrLandingDto>(PUBLIC_QR_LANDING_PATH(token ?? '')),
+    queryFn: () => api.get<QrLandingDto>(PUBLIC_QR_LANDING_PATH(token ?? '')),
     enabled: Boolean(token),
     retry: false,
     staleTime: 10 * 60_000,

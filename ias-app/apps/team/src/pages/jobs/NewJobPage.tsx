@@ -18,12 +18,14 @@ import {
   Textarea,
   TimeWindowPicker,
   useFormatters,
+  useI18n,
   useToast,
   type TimeWindow,
 } from '@ias/ui';
 import {
   JOB_TYPES,
   createJobSchema,
+  preferredTimesText,
   type CustomerListItemDto,
   type JobType,
   type ScheduleResultDto,
@@ -55,6 +57,7 @@ const DURATIONS = [30, 60, 90, 120, 180, 240, 360, 480];
 
 export function NewJobPage() {
   const t = useAppT();
+  const { language } = useI18n();
   const warningText = useWarningText();
   const toast = useToast();
   const navigate = useNavigate();
@@ -107,10 +110,10 @@ export function NewJobPage() {
     setType(r.customer.type === 'commercial' && mapped === 'maintenance' ? 'commercial_maintenance' : mapped);
     setEmergency(r.kind === 'emergency');
     setSummary(r.description.split('\n')[0]!.slice(0, 120));
-    setDescription(
-      [r.description, r.preferredTimes ? `${t('requests.preferred')}: ${r.preferredTimes}` : null].filter(Boolean).join('\n\n'),
-    );
-  }, [request.data, t]);
+    // The preferred times come as stable keys: written into the job in the office's language.
+    const preferred = preferredTimesText({ slots: r.preferredTimeSlots, note: r.preferredTimesNote }, language);
+    setDescription([r.description, preferred ? `${t('requests.preferred')}: ${preferred}` : null].filter(Boolean).join('\n\n'));
+  }, [request.data, t, language]);
 
   // Pick the customer's first active address automatically.
   const properties = useMemo(() => (detail.data?.properties ?? []).filter((p) => !p.archivedAt), [detail.data]);

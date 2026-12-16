@@ -38,6 +38,8 @@ export const visits = defineDictionaries({
     'visit.when': 'When',
     'visit.who': 'Technician',
     'visit.timeline': 'Updates',
+    // Overrides the design-system label ("Job reopened"): the customer reads about a visit.
+    'event.reopened': 'Visit reopened',
     'visit.timeline.empty': 'Updates appear here when your technician is on the way.',
     'visit.workSummary': 'What we did',
     'visit.findings': 'What we found',
@@ -147,6 +149,7 @@ export const visits = defineDictionaries({
     'visit.when': 'Cuándo',
     'visit.who': 'Técnico',
     'visit.timeline': 'Novedades',
+    'event.reopened': 'Visita reactivada',
     'visit.timeline.empty': 'Aquí verás las novedades cuando tu técnico vaya en camino.',
     'visit.workSummary': 'Lo que hicimos',
     'visit.findings': 'Lo que encontramos',

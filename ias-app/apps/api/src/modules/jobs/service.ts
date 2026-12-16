@@ -944,8 +944,9 @@ export async function cancelJob(
 /**
  * Reopens a canceled job: back to scheduled when its window is still ahead,
  * otherwise unscheduled (the window is cleared so the office books a new one).
- * The number, history, technicians and request link are kept. Refused while a
- * non-void invoice exists for the job.
+ * The number, history, technicians and request link are kept (a `reopened`
+ * timeline event records the old cancel reason). Refused while a non-void
+ * invoice exists for the job.
  */
 export async function reopenJob(
   db: Database,
@@ -977,8 +978,8 @@ export async function reopenJob(
       .where(eq(jobs.id, job.id))
       .returning();
     if (!updated) throw notFound('Job');
-    await addEvent(tx, job.id, 'note', actor, {
-      note: `Job reopened${job.cancelReason ? ` (had been canceled: ${job.cancelReason})` : ''}`,
+    await addEvent(tx, job.id, 'reopened', actor, {
+      note: job.cancelReason ? `Had been canceled: ${job.cancelReason}` : null,
       at: now,
     });
     await audit(tx, request, {

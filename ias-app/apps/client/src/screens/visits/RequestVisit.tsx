@@ -13,7 +13,7 @@ import { haptic } from '../../lib/haptics';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { ApiError } from '../../lib/api';
 import { useBackOr } from '../../lib/navigation';
-import { PREFERRED_TIMES_NOTE_MAX, PREFERRED_TIME_SLOTS, encodePreferredTimes, type PreferredTimeSlot } from '../../lib/preferredTimes';
+import { PREFERRED_TIMES_NOTE_MAX, PREFERRED_TIME_SLOTS, type PreferredTimeSlot } from '../../lib/preferredTimes';
 import { useAppT, type AppKey } from '../../i18n';
 import { askAfterVisitRequest } from '../../push/push';
 
@@ -73,10 +73,9 @@ export function RequestVisitScreen() {
         propertyId: property.id,
         equipmentId: equipmentId && equipment.some((e) => e.id === equipmentId) ? equipmentId : null,
         description: description.trim(),
-        // Stable keys plus the note, so the office and the customer each read them in their own language.
+        // Stable keys (in the shared order) plus the note, so the office and the customer each read them in their own language.
         preferredTimeSlots: times.length ? PREFERRED_TIME_SLOTS.filter((slot) => times.includes(slot)) : undefined,
         preferredTimesNote: timeNote.trim() || undefined,
-        preferredTimes: encodePreferredTimes(times, timeNote) ?? undefined,
       });
       setSent(true);
       haptic('success');

@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Page, RegistrationApproveResultDto, RegistrationDto } from '@ias/shared';
 import { setupTestApp, type TestActor, type TestContext } from '../../../test/helpers';
-import { auditLog, customerContacts, customers, portalUsers, sessions } from '../../db/schema';
+import { auditLog, customerContacts, customers, notifications as notificationRows, portalUsers, sessions } from '../../db/schema';
 import * as notifications from '../notifications/service';
 
 let t: TestContext;
@@ -272,7 +272,8 @@ describe('POST /team/registrations/:id/approve', () => {
 });
 
 describe('POST /team/registrations/:id/reject', () => {
-  it('rejects a sign-up with a reason and signs the person out', async () => {
+  it('rejects a sign-up with a reason, signs the person out and tells them once', async () => {
+    const notify = vi.spyOn(notifications, 'notify');
     const signup = await pendingSignup();
     const res = await api('POST', `/registrations/${signup.id}/reject`, dispatcher, {
       reason: 'Not a customer',
@@ -283,10 +284,30 @@ describe('POST /team/registrations/:id/reject', () => {
     expect(row!.rejectedReason).toBe('Not a customer');
     const [session] = await t.db.select().from(sessions).where(eq(sessions.subjectId, signup.id));
     expect(session!.revokedAt).toBeTruthy();
+    // The outcome goes to the sign-in contact, in the person's language, with the office's reason and phone.
+    expect(notify).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        key: 'registration_rejected',
+        portalUserId: signup.id,
+        vars: { customerName: 'Carlos Mendez', reason: 'Not a customer' },
+        dedupeKey: `registration_rejected:${signup.id}`,
+      }),
+    );
+    const queued = await t.db
+      .select({ channel: notificationRows.channel, status: notificationRows.status, body: notificationRows.body, language: notificationRows.language, destination: notificationRows.destination })
+      .from(notificationRows)
+      .where(eq(notificationRows.key, 'registration_rejected'));
+    const sms = queued.find((n) => n.channel === 'sms');
+    expect(sms).toMatchObject({ status: 'queued', language: 'es', destination: '+13055550142' });
+    expect(sms!.body).toContain('no pudimos abrir tu cuenta en la app: Not a customer');
+    expect(queued.find((n) => n.channel === 'email')).toMatchObject({ status: 'queued', destination: 'carlos@example.com' });
     expect(
       (await api('POST', `/registrations/${signup.id}/reject`, dispatcher, { reason: 'again' }))
         .statusCode,
     ).toBe(409);
+    // Rejecting is final: no second message was queued by the refused repeat.
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it('validates and checks permissions', async () => {

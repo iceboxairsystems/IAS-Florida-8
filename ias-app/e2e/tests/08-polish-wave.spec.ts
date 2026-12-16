@@ -250,7 +250,19 @@ test('the technician adds price list items from a subcategory and by part number
 
   const tab = page.getByRole('tablist', { name: 'Options' }).getByRole('tab').first();
   await expect(tab).toContainText('2 items');
-  await expect(tab).toContainText(money(book.capacitorService.unitPriceCents + part.unitPriceCents));
+  // The option's total is the priced one: the two items, plus the Saturday after-hours fee the booked
+  // window carries (the fee follows the window, not the moment the technician taps "start") and tax.
+  const estimateId = /\/estimates\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+  const techApi = await staffApi(browser, 'carlos');
+  const priced = (await (await techApi.get(`team/estimates/${estimateId}`)).json()) as {
+    options: { pricing: { itemsCents: number; feesCents: number; totalCents: number; appliedRules: { code: string }[] } }[];
+  };
+  await techApi.dispose();
+  const pricing = priced.options[0]!.pricing;
+  expect(pricing.itemsCents).toBe(book.capacitorService.unitPriceCents + part.unitPriceCents);
+  expect(pricing.appliedRules.map((r) => r.code)).toContain('after_hours_fee_charged');
+  expect(pricing.feesCents).toBeGreaterThan(0);
+  await expect(tab).toContainText(money(pricing.totalCents));
   await expect(page.getByText(book.capacitorService.name).first()).toBeVisible();
   await expect(page.getByText(part.name).first()).toBeVisible();
   expect(tech.errors).toEqual([]);

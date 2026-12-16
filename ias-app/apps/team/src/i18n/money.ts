@@ -162,6 +162,7 @@ export const money = defineDictionaries({
     'memberships.cancelNow': 'Right now',
     'memberships.cancelNowBody': 'Benefits stop today. No refund for the current period.',
     'memberships.cancelNoPeriod': 'This agreement has no paid period on file, so the cancellation takes effect right now and benefits stop today.',
+    'memberships.termsOwnerOnly': 'Only the owner changes the price or billing of an agreement.',
     'memberships.canceled': 'Membership canceled',
     'memberships.editAgreement': 'Edit agreement',
 
@@ -372,6 +373,7 @@ export const money = defineDictionaries({
     'memberships.cancelNow': 'Ahora mismo',
     'memberships.cancelNowBody': 'Los beneficios terminan hoy. No se reembolsa el período actual.',
     'memberships.cancelNoPeriod': 'Este contrato no tiene un período pagado registrado, así que la cancelación aplica ahora mismo y los beneficios terminan hoy.',
+    'memberships.termsOwnerOnly': 'Solo el dueño cambia el precio o la facturación de un acuerdo.',
     'memberships.canceled': 'Membresía cancelada',
     'memberships.editAgreement': 'Editar contrato',
 

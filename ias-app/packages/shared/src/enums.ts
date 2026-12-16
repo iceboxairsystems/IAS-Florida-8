@@ -87,6 +87,8 @@ export const JOB_EVENT_TYPES = [
   'resumed',
   'completed',
   'canceled',
+  /** A canceled job brought back (scheduled again or waiting for a date). */
+  'reopened',
   'note',
 ] as const;
 export type JobEventType = (typeof JOB_EVENT_TYPES)[number];
@@ -148,6 +150,8 @@ export const NOTIFICATION_KEYS = [
   'login_code',
   'registration_received',
   'registration_approved',
+  /** One-time message when the office does not approve a sign-up ("call us"). */
+  'registration_rejected',
   'job_scheduled',
   'job_rescheduled',
   'job_canceled',

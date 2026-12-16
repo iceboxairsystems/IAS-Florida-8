@@ -178,6 +178,12 @@ export interface PublicBusinessInfoDto {
   phone: string;
   phoneDisplay: string;
   email: string;
+  /**
+   * True only on a demo API (DEMO_SIGN_IN_WITHOUT_CODE): customers are signed in as soon as they
+   * give their phone or email, and no text message or email goes out, so the app says so instead
+   * of promising a code. Always false in production.
+   */
+  signInWithoutCode: boolean;
 }
 
 /**

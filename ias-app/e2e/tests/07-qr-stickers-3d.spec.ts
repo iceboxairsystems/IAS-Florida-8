@@ -102,7 +102,7 @@ test('c. a phone that is not signed in gets the IAS Florida page, signs in and c
   await expect(page).toHaveURL(/\/sign-in/);
   const since = messageCount();
   await page.getByLabel('Mobile phone').fill(MARIA.digits);
-  await page.getByRole('button', { name: 'Send my code' }).click();
+  await page.getByRole('button', { name: /^(Send my code|Sign in)$/ }).click();
   await page.getByLabel('6-digit code').fill(await waitForCode(MARIA.phone, since));
 
   await expect(page).toHaveURL(new RegExp(`/equipment/${unitId}$`));

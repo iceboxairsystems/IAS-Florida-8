@@ -8,6 +8,7 @@ import {
   Pause,
   Play,
   PlayCircle,
+  RotateCcw,
   StickyNote,
   Truck,
   UserMinus,
@@ -35,6 +36,7 @@ export const JOB_EVENT_META: Record<JobEventType, { icon: LucideIcon; tone: Tone
   resumed: { icon: PlayCircle, tone: 'accent', labelKey: 'event.resumed' },
   completed: { icon: CircleCheckBig, tone: 'success', labelKey: 'event.completed' },
   canceled: { icon: CircleX, tone: 'danger', labelKey: 'event.canceled' },
+  reopened: { icon: RotateCcw, tone: 'primary', labelKey: 'event.reopened' },
   note: { icon: StickyNote, tone: 'info', labelKey: 'event.note' },
 };
 

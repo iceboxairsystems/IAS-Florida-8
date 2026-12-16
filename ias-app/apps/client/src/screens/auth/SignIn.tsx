@@ -1,8 +1,9 @@
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, Mail, MessageSquareText, Phone, RotateCw, ShieldX } from 'lucide-react';
-import type { AuthSessionResponse, PortalCodeRequestedResponse, PortalWho } from '@ias/shared';
+import type { AuthSessionResponse, PortalCodeRequestedResponse, PortalVerifyCodeResponse } from '@ias/shared';
 import { Button, Input, SegmentedControl, buttonClasses, useFormatters, useNow } from '@ias/ui';
+import { useBusiness } from '../../api/business';
 import { AuthCard, AuthLayout } from '../../components/AuthLayout';
 import { CodeInput } from '../../components/CodeInput';
 import { Rich } from '../../components/Rich';
@@ -39,12 +40,6 @@ export interface SignInLocationState {
   registered?: { contact: ContactPayload; method: ContactMethod; value: string; demoCode?: string; form?: RegisterFormDraft };
 }
 
-/**
- * POST /auth/portal/verify-code: a session, or `account_closed` when the code was
- * right but the office rejected the sign-up or disabled the account (no session;
- * the app says to call the office).
- */
-type VerifyCodeResponse = AuthSessionResponse | { who: PortalWho; next: 'account_closed' };
 
 function sendErrorKind(error: unknown): SendErrorKind {
   if (error instanceof ApiError) {
@@ -112,7 +107,9 @@ export function SignInScreen() {
   const verifyCode = async (contact: ContactPayload, code: string) => {
     dispatch({ type: 'verify' });
     try {
-      const response = await api.post<VerifyCodeResponse>('/auth/portal/verify-code', { ...contact, code });
+      // A session, or `account_closed` when the code was right but the office rejected the sign-up or
+      // disabled the account (no session; the app says to call the office).
+      const response = await api.post<PortalVerifyCodeResponse>('/auth/portal/verify-code', { ...contact, code });
       if (response.next === 'account_closed') {
         dispatch({ type: 'closed' });
         return;
@@ -221,6 +218,8 @@ function ContactStep({
 }) {
   const t = useAppT();
   const navigate = useNavigate();
+  // On a demo API the person is signed in as soon as the contact is accepted and nothing is sent.
+  const { signInWithoutCode } = useBusiness();
   const inputRef = useRef<HTMLInputElement>(null);
   const phone = state.method === 'phone';
 
@@ -249,7 +248,7 @@ function ContactStep({
         {t('signin.backToWelcome')}
       </button>
       <h1 className="font-display text-title font-normal text-fg">{t('signin.title')}</h1>
-      <p className="mt-1.5 text-[0.9375rem] text-muted">{t('signin.subtitle')}</p>
+      <p className="mt-1.5 text-[0.9375rem] text-muted">{signInWithoutCode ? t('signin.demoSubtitle') : t('signin.subtitle')}</p>
 
       <form className="mt-6 flex flex-col gap-5" onSubmit={onSubmit} noValidate>
         <div className="flex flex-col gap-2">
@@ -290,7 +289,7 @@ function ContactStep({
         />
 
         <Button type="submit" size="lg" fullWidth loading={state.sending}>
-          {state.sending ? t('signin.sending') : t('signin.send')}
+          {signInWithoutCode ? (state.sending ? t('signin.demoSending') : t('signin.demoSend')) : state.sending ? t('signin.sending') : t('signin.send')}
         </Button>
       </form>
     </AuthCard>

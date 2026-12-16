@@ -733,8 +733,8 @@ function printBox({ mode, ports, setup }) {
         `  ${formatPhone(user.phone).padEnd(15)} ${(user.customer ?? user.name).padEnd(18)} ${c.dim(status)}`,
       );
     }
-    lines.push(c.bold('  Customers sign in with the phone number alone in this demo (no code).'));
-    lines.push(c.bold('  En esta demo los clientes entran solo con el número de teléfono (sin código).'));
+    lines.push(c.bold('  Customers sign in with the phone number alone in this demo: type it and press "Sign in" (no code, no text message).'));
+    lines.push(c.bold('  En esta demo los clientes entran solo con el teléfono: escríbelo y pulsa "Entrar" (sin código, no llega ningún SMS).'));
   } else {
     lines.push(`${c.bold('IAS Team sign-in')}: your own account (password + authenticator app).`);
     lines.push(c.dim('Entra a IAS Team con tu propia cuenta (contraseña + app autenticadora).'));
