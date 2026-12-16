@@ -17,9 +17,7 @@ import {
   inArray,
   isNotNull,
   isNull,
-  lt,
   lte,
-  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -42,7 +40,13 @@ import {
   savedPaymentMethods,
 } from '../../db/schema';
 import { auditSystem } from '../../lib/audit';
-import { badRequest, notFound } from '../../lib/errors';
+import { notFound } from '../../lib/errors';
+import {
+  beforeCursor,
+  decodeMicrosCursor,
+  encodeMicrosCursor,
+  epochMicros,
+} from '../../lib/keyset';
 import { getSettings } from '../../lib/settings';
 import { notify } from '../notifications/service';
 import { calendarDateText, clientLink, messageContext, planName } from '../payments/messages';
@@ -491,19 +495,6 @@ export async function teamMembershipDto(
   return toTeamMembershipDto(await loadView(db, row), customer?.displayName ?? '');
 }
 
-function encodeCursor(row: { createdAt: Date; id: string }): string {
-  return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString('base64url');
-}
-
-function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string } | null {
-  if (!cursor) return null;
-  const [at, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
-  const createdAt = new Date(at ?? '');
-  if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/.test(id))
-    throw badRequest('Invalid cursor');
-  return { createdAt, id };
-}
-
 export async function listTeamMemberships(
   db: Database,
   query: MembershipListQuery,
@@ -512,17 +503,15 @@ export async function listTeamMemberships(
   if (query.status) where.push(eq(memberships.status, query.status));
   if (query.plan) where.push(eq(memberships.plan, query.plan));
   if (query.customerId) where.push(eq(memberships.customerId, query.customerId));
-  const cursor = decodeCursor(query.cursor);
-  if (cursor) {
-    where.push(
-      or(
-        lt(memberships.createdAt, cursor.createdAt),
-        and(eq(memberships.createdAt, cursor.createdAt), lt(memberships.id, cursor.id)),
-      )!,
-    );
-  }
+  // Exact to the microsecond (lib/keyset.ts): memberships created within the same millisecond are never skipped.
+  const cursor = decodeMicrosCursor(query.cursor);
+  if (cursor) where.push(beforeCursor(memberships.createdAt, memberships.id, cursor));
   const rows = await db
-    .select({ membership: memberships, customerName: customers.displayName })
+    .select({
+      membership: memberships,
+      customerName: customers.displayName,
+      micros: sql<string>`${epochMicros(memberships.createdAt)}::text`,
+    })
     .from(memberships)
     .innerJoin(customers, eq(customers.id, memberships.customerId))
     .where(and(...where))
@@ -536,6 +525,9 @@ export async function listTeamMemberships(
   const last = page[page.length - 1];
   return {
     items: views.map((v, i) => toTeamMembershipDto(v, page[i]!.customerName)),
-    nextCursor: rows.length > query.limit && last ? encodeCursor(last.membership) : null,
+    nextCursor:
+      rows.length > query.limit && last
+        ? encodeMicrosCursor(last.micros, last.membership.id)
+        : null,
   };
 }

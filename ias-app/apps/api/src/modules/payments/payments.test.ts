@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupTestApp, type TestContext } from '../../../test/helpers';
 import { auditLog, invoices, payments } from '../../db/schema';
@@ -632,6 +632,47 @@ describe('payment lists', () => {
     expect(res.json().items.map((p: { amountCents: number }) => p.amountCents)).toEqual([100]);
     expect(res.json().items[0]).not.toHaveProperty('stripePaymentIntentId');
     expect(res.json().items[0].invoiceNumber).toBe(a.invoice.number);
+  });
+
+  it('pages through payments made within the same millisecond without skipping or repeating any', async () => {
+    const owner = await t.staff('owner');
+    const { customer, invoice } = await customerWithInvoice();
+    // Three payments in the same millisecond (.123), a few microseconds apart: a cursor kept as a
+    // JavaScript Date (milliseconds) skipped the last one.
+    for (let i = 0; i < 3; i++) {
+      await t.db.insert(payments).values({
+        invoiceId: invoice.id,
+        customerId: customer.id,
+        method: 'cash',
+        channel: 'offline',
+        status: 'succeeded',
+        amountCents: 100,
+        createdAt: new Date('2026-12-16T15:00:00.123Z'),
+      });
+    }
+    // The microseconds go in through SQL (a JavaScript Date has milliseconds only): +1, +2, +3 µs.
+    await t.db.execute(sql`
+      UPDATE payments SET created_at = created_at + make_interval(secs => numbered.n / 1000000.0)
+      FROM (SELECT id AS rid, row_number() OVER (ORDER BY id) AS n FROM payments WHERE invoice_id = ${invoice.id}) numbered
+      WHERE payments.id = numbered.rid`);
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 3; page++) {
+      const res = await t.app.inject({
+        method: 'GET',
+        url: `/api/v1/team/payments?limit=2${cursor ? `&cursor=${cursor}` : ''}`,
+        headers: owner.headers,
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json<{ items: { id: string }[]; nextCursor: string | null }>();
+      seen.push(...body.items.map((p) => p.id));
+      cursor = body.nextCursor;
+      if (!cursor) break;
+    }
+    expect(seen).toHaveLength(3);
+    expect(new Set(seen).size).toBe(3);
+    const bad = await t.app.inject({ method: 'GET', url: '/api/v1/team/payments?limit=2&cursor=not-a-cursor', headers: owner.headers });
+    expect(bad.statusCode).toBe(400);
   });
 
   it('paginates the office list and scopes technicians to their jobs', async () => {

@@ -3,7 +3,7 @@
  * on-site), cash/check recorded by the office, refunds, and payment lists.
  * Amounts always come from the database, never from the client.
  */
-import { and, count, desc, eq, inArray, lt, ne, or, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import {
   formatMoney,
@@ -21,6 +21,12 @@ import type { Database, DbOrTx } from '../../db/client';
 import { invoices, payments, savedPaymentMethods } from '../../db/schema';
 import { audit, auditSystem } from '../../lib/audit';
 import { badRequest, conflict, notFound } from '../../lib/errors';
+import {
+  beforeCursor,
+  decodeMicrosCursor,
+  encodeMicrosCursor,
+  epochMicros,
+} from '../../lib/keyset';
 import {
   getPublishableKey,
   getStripe,
@@ -393,45 +399,33 @@ async function invoiceNumberFor(db: DbOrTx, invoiceId: string | null): Promise<n
 // Lists
 // ---------------------------------------------------------------------------
 
-function encodeCursor(row: { createdAt: Date; id: string }): string {
-  return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString('base64url');
-}
-
-function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string } | null {
-  if (!cursor) return null;
-  const [at, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
-  const createdAt = new Date(at ?? '');
-  if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/.test(id))
-    throw badRequest('Invalid cursor');
-  return { createdAt, id };
-}
-
 async function pagePayments(
   db: Database,
   where: SQL[],
   query: { cursor?: string | undefined; limit: number },
 ): Promise<{ rows: (PaymentRow & { invoiceNumber: number | null })[]; nextCursor: string | null }> {
-  const cursor = decodeCursor(query.cursor);
-  if (cursor) {
-    where.push(
-      or(
-        lt(payments.createdAt, cursor.createdAt),
-        and(eq(payments.createdAt, cursor.createdAt), lt(payments.id, cursor.id)),
-      )!,
-    );
-  }
+  // Exact to the microsecond (lib/keyset.ts): payments made within the same millisecond are never skipped.
+  const cursor = decodeMicrosCursor(query.cursor);
+  if (cursor) where.push(beforeCursor(payments.createdAt, payments.id, cursor));
   const rows = await db
-    .select({ payment: payments, invoiceNumber: invoices.number })
+    .select({
+      payment: payments,
+      invoiceNumber: invoices.number,
+      micros: sql<string>`${epochMicros(payments.createdAt)}::text`,
+    })
     .from(payments)
     .leftJoin(invoices, eq(invoices.id, payments.invoiceId))
     .where(and(...where))
     .orderBy(desc(payments.createdAt), desc(payments.id))
     .limit(query.limit + 1);
-  const page = rows
-    .slice(0, query.limit)
-    .map((r) => ({ ...r.payment, invoiceNumber: r.invoiceNumber ?? null }));
-  const last = page[page.length - 1];
-  return { rows: page, nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null };
+  const kept = rows.slice(0, query.limit);
+  const page = kept.map((r) => ({ ...r.payment, invoiceNumber: r.invoiceNumber ?? null }));
+  const last = kept[kept.length - 1];
+  return {
+    rows: page,
+    nextCursor:
+      rows.length > query.limit && last ? encodeMicrosCursor(last.micros, last.payment.id) : null,
+  };
 }
 
 /** The customer's payment history (open intents and canceled attempts are hidden). */
