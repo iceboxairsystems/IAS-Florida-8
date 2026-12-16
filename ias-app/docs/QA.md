@@ -264,9 +264,14 @@ and `setFixedTime`) occasionally left motion animations unfinished; with the rea
 four-context probe never did. H-4 and H-5 make the apps independent of that either way.
 
 Final result on the commit that closes these findings: **30 of 30 checks passed** (fresh builds,
-both services through the real entrypoint, four sessions at once). Other gates on the same code:
-typecheck and lint clean; API 959 tests, shared 28, ui 50, client 93, team 166; end-to-end
-journeys 29 of 29.
+both services through the real entrypoint, four sessions at once). Other gates: typecheck and lint
+clean; API 960 tests, shared 28, ui 50, client 93, team 166; end-to-end journeys 29 of 29; the local
+four-role rehearsal (`npm run demo:check` against `npm run local`) 26 of 26, offline retry included.
+
+CI also caught one older bug while this ran: the payment and membership lists kept their page
+cursor in milliseconds while Postgres keeps microseconds, so a row created in the same millisecond as
+the last row of a page could be skipped. Both lists now page on exact microseconds
+(`apps/api/src/lib/keyset.ts`), with a regression test.
 
 How to repeat: from `ias-app`, with the local Postgres running (`npm run db:start`), run
 `node scripts/demo-hosted-rehearsal.cjs` (add `--no-build` to reuse the last builds). Logs and

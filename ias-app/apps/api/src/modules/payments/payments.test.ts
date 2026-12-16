@@ -658,13 +658,10 @@ describe('payment lists', () => {
     const seen: string[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < 3; page++) {
-      const res = await t.app.inject({
-        method: 'GET',
-        url: `/api/v1/team/payments?limit=2${cursor ? `&cursor=${cursor}` : ''}`,
-        headers: owner.headers,
-      });
+      const url: string = `/api/v1/team/payments?limit=2${cursor ? `&cursor=${cursor}` : ''}`;
+      const res = await t.app.inject({ method: 'GET', url, headers: owner.headers });
       expect(res.statusCode).toBe(200);
-      const body = res.json<{ items: { id: string }[]; nextCursor: string | null }>();
+      const body = res.json() as { items: { id: string }[]; nextCursor: string | null };
       seen.push(...body.items.map((p) => p.id));
       cursor = body.nextCursor;
       if (!cursor) break;
