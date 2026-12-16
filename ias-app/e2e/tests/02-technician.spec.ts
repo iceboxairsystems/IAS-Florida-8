@@ -62,7 +62,7 @@ test('completing a job with a sent but unsigned estimate warns that only the dia
   await expect(complete.getByRole('link', { name: 'Let the customer sign first' })).toHaveAttribute('href', /\/estimates\/[0-9a-f-]{36}\/sign\?from=/);
 
   await complete.getByLabel(/Work summary/).fill('Diagnosed a sticking reversing valve. Quote left with the customer.');
-  await complete.getByRole('button', { name: 'Complete & create invoice' }).click();
+  await complete.getByRole('button', { name: /^(Complete & create invoice|Complete the job)$/ }).click();
   await expect(page.getByText('Job completed')).toBeVisible();
 
   // The diagnostic fee + the Saturday after-hours fee, each taxed only if the settings say so.

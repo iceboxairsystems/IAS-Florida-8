@@ -10,10 +10,12 @@ export const STAFF_KEYS: ReadonlySet<NotificationKey> = new Set(['staff_invite',
 
 /**
  * Messages the person asked for themselves (or that are internal to the
- * team), so they don't need recorded text-message consent.
+ * team), so they don't need recorded text-message consent. The outcome of a
+ * sign-up the person started is one of them: a single answer to their request.
  */
 export const CONSENT_EXEMPT_KEYS: ReadonlySet<NotificationKey> = new Set([
   'login_code',
+  'registration_rejected',
   'staff_invite',
   'staff_password_reset',
 ]);

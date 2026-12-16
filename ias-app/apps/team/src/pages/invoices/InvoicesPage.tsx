@@ -23,7 +23,6 @@ import type { InvoiceStatus, InvoiceSummaryDto } from '@ias/shared';
 import { useInvoiceList, type InvoiceFilters } from '../../api/invoices';
 import { AGING_BUCKETS, agingSummary, daysOverdue, type AgingBucket } from '../../lib/money';
 import { useRememberedParams } from '../../lib/prefs';
-import { todayLocal } from '../../lib/time';
 import { usePageTitle } from '../../lib/title';
 import { useAppT, usePlural } from '../../i18n';
 
@@ -64,8 +63,7 @@ export function InvoicesPage() {
     setParams(next, { replace: true });
   };
   const list = useInvoiceList({ ...filtersFor(tab), q: q || undefined });
-  const today = todayLocal();
-  const aging = useMemo(() => (tab === 'unpaid' ? agingSummary(list.items, today) : null), [tab, list.items, today]);
+  const aging = useMemo(() => (tab === 'unpaid' ? agingSummary(list.items) : null), [tab, list.items]);
   const totalUnpaid = aging ? AGING_BUCKETS.reduce((sum, b) => sum + aging[b].balanceCents, 0) : 0;
 
   const columns: DataTableColumn<InvoiceSummaryDto>[] = [
@@ -93,7 +91,7 @@ export function InvoicesPage() {
       header: t('invoices.col.due'),
       sortValue: (r) => (r.dueAt ? new Date(r.dueAt) : null),
       cell: (r) => {
-        const days = r.balanceCents > 0 && r.status !== 'void' && r.status !== 'draft' ? daysOverdue(r, today) : 0;
+        const days = r.balanceCents > 0 && r.status !== 'void' && r.status !== 'draft' ? daysOverdue(r) : 0;
         return (
           <span className="flex flex-col">
             <span className="tabular-nums text-muted">{r.dueAt ? f.date(r.dueAt, 'medium') : '—'}</span>

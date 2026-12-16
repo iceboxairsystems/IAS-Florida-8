@@ -21,10 +21,11 @@ import {
   Textarea,
   cn,
   useFormatters,
+  useI18n,
   useIsDesktop,
   useToast,
 } from '@ias/ui';
-import { SERVICE_REQUEST_STATUSES, type ServiceRequestDto, type ServiceRequestStatus } from '@ias/shared';
+import { SERVICE_REQUEST_STATUSES, preferredTimesText, type ServiceRequestDto, type ServiceRequestStatus } from '@ias/shared';
 import { useDeclineRequest, useRequest, useRequests } from '../../api/customers';
 import { LinkButton } from '../../components/LinkButton';
 import { errorMessage } from '../../lib/errors';
@@ -153,11 +154,14 @@ export function RequestsPage() {
 function RequestDetail({ id, bare = false }: { id: string; bare?: boolean }) {
   const t = useAppT();
   const f = useFormatters();
+  const { language } = useI18n();
   const request = useRequest(id);
   const [declineOpen, setDeclineOpen] = useState(false);
   if (request.isError) return <ErrorState onRetry={() => void request.refetch()} />;
   if (!request.data) return <Skeleton className="h-96 w-full rounded-xl" />;
   const r = request.data;
+  // The customer picked stable keys (and maybe wrote a note); the office reads them in its own language.
+  const preferred = preferredTimesText({ slots: r.preferredTimeSlots, note: r.preferredTimesNote }, language);
   const content = (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -181,10 +185,10 @@ function RequestDetail({ id, bare = false }: { id: string; bare?: boolean }) {
       </div>
 
       <dl className="grid gap-5 sm:grid-cols-2">
-        {r.preferredTimes ? (
+        {preferred ? (
           <div>
             <dt className="eyebrow mb-1 text-subtle">{t('requests.preferred')}</dt>
-            <dd className="font-semibold">{r.preferredTimes}</dd>
+            <dd className="font-semibold">{preferred}</dd>
           </div>
         ) : null}
         {r.property ? (

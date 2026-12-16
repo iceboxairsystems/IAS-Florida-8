@@ -3,51 +3,22 @@
  * the person's own note, so the office and the customer each read them in their
  * language later (never as translated sentences).
  *
- * Mirrors the `requests` module of @ias/shared (same keys, same " · " separator
- * in the one stored text) so rows written by either side read back the same.
- * Once the shared module ships, these can become re-exports of it.
+ * The keys, the separator and the codec are the shared contract (@ias/shared
+ * `requests`), the same the API stores and the team app reads; only the reading
+ * of an API answer (`preferredTimesOf`) lives here.
  */
-export const PREFERRED_TIME_SLOTS = ['asap', 'weekdayMorning', 'weekdayAfternoon', 'saturday'] as const;
-export type PreferredTimeSlot = (typeof PREFERRED_TIME_SLOTS)[number];
+import { isPreferredTimeSlot, parsePreferredTimes, type PreferredTimes } from '@ias/shared';
 
-/** Separator between the parts in the stored text. */
-export const PREFERRED_TIMES_SEPARATOR = ' · ';
-/** Longest note the app sends (the whole stored text stays under the API's 500). */
-export const PREFERRED_TIMES_NOTE_MAX = 300;
-
-export interface PreferredTimes {
-  slots: PreferredTimeSlot[];
-  note: string | null;
-}
-
-const SLOT_SET: ReadonlySet<string> = new Set(PREFERRED_TIME_SLOTS);
-
-export function isPreferredTimeSlot(value: string): value is PreferredTimeSlot {
-  return SLOT_SET.has(value);
-}
-
-/** The one-text form older API versions store: keys in canonical order, then the note (null when empty). */
-export function encodePreferredTimes(slots: readonly PreferredTimeSlot[], note: string | null | undefined): string | null {
-  const unique = PREFERRED_TIME_SLOTS.filter((slot) => slots.includes(slot));
-  const trimmed = note?.trim() ?? '';
-  const parts = [...unique, ...(trimmed ? [trimmed] : [])];
-  return parts.length ? parts.join(PREFERRED_TIMES_SEPARATOR) : null;
-}
-
-/** Slots and note back from the stored text. Legacy free text ("Weekday mornings · call first") comes back as the note. */
-export function parsePreferredTimes(stored: string | null | undefined): PreferredTimes {
-  if (!stored) return { slots: [], note: null };
-  const slots: PreferredTimeSlot[] = [];
-  const rest: string[] = [];
-  for (const part of stored.split(PREFERRED_TIMES_SEPARATOR)) {
-    const value = part.trim();
-    if (!value) continue;
-    if (isPreferredTimeSlot(value)) {
-      if (!slots.includes(value)) slots.push(value);
-    } else rest.push(value);
-  }
-  return { slots, note: rest.length ? rest.join(PREFERRED_TIMES_SEPARATOR) : null };
-}
+export {
+  PREFERRED_TIMES_NOTE_MAX,
+  PREFERRED_TIMES_SEPARATOR,
+  PREFERRED_TIME_SLOTS,
+  encodePreferredTimes,
+  isPreferredTimeSlot,
+  parsePreferredTimes,
+  type PreferredTimeSlot,
+  type PreferredTimes,
+} from '@ias/shared';
 
 /** The request's preferred times: the API's parsed fields when it sends them, otherwise parsed from the stored text. */
 export function preferredTimesOf(request: {

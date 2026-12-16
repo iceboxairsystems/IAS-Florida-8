@@ -34,6 +34,8 @@ export const settingsPublicRoutes: FastifyPluginAsync = async (app) => {
       phone: COMPANY.phoneE164,
       phoneDisplay: COMPANY.phone,
       email: COMPANY.replyToEmail,
+      // The demo switch is refused outside development/test, so this is false wherever customers are real.
+      signInWithoutCode: app.deps.config.DEMO_SIGN_IN_WITHOUT_CODE,
     };
   });
 };

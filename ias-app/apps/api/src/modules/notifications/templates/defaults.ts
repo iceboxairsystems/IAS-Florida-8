@@ -135,6 +135,37 @@ Entra con tu número de teléfono o tu correo. Te enviaremos un código de un so
     },
   },
 
+  // Sent once, when the office does not approve a sign-up: the person asked for the account, so they
+  // learn the outcome and how to reach us (the reason is the one the office typed).
+  registration_rejected: {
+    sms: {
+      en: {
+        body: `{{companyName}}: Hi {{customerName}}, we couldn't open your account in the app: {{reason}}. Please call us at {{companyPhone}} and we'll sort it out. ${STOP_EN}`,
+      },
+      es: {
+        body: `{{companyName}}: Hola {{customerName}}, no pudimos abrir tu cuenta en la app: {{reason}}. Llámanos al {{companyPhone}} y lo resolvemos. ${STOP_ES}`,
+      },
+    },
+    email: {
+      en: {
+        subject: "We couldn't open your account",
+        body: `Hi {{customerName}},
+
+We reviewed your sign-up for the {{companyName}} app and couldn't open the account: {{reason}}.
+
+If you are a {{companyName}} customer, call us at {{companyPhone}} and we'll fix it right away.`,
+      },
+      es: {
+        subject: 'No pudimos abrir tu cuenta',
+        body: `Hola {{customerName}}:
+
+Revisamos tu registro en la app de {{companyName}} y no pudimos abrir la cuenta: {{reason}}.
+
+Si eres cliente de {{companyName}}, llámanos al {{companyPhone}} y lo resolvemos enseguida.`,
+      },
+    },
+  },
+
   job_scheduled: {
     sms: {
       en: {

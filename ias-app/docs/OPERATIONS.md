@@ -77,7 +77,7 @@ real values. `apps/api/.env.example` is the development template. Empty values
 | `SMS_PROVIDER` | yes | `twilio` in production, `console` in development (prints messages, including sign-in codes, to the worker log) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | yes | Twilio Console → Account info |
 | `TWILIO_MESSAGING_SERVICE_SID` | yes* | Recommended (carries the A2P 10DLC campaign and opt-out handling). *Or `TWILIO_FROM_NUMBER`. |
-| `PUBLIC_API_URL` | yes | Public base URL of the API exactly as Twilio calls it, e.g. `https://api.iasflorida.com` (no path). Used to verify Twilio's signatures; without it the SMS webhook answers 503. |
+| `PUBLIC_API_URL` | yes | Public base URL of the API exactly as browsers and Twilio reach it, e.g. `https://api.iasflorida.com` (no path). Used to verify Twilio's signatures (without it the SMS webhook answers 503) and to make file and PDF links absolute. Leave it empty wherever the apps reach the API through their own origin (the local demo and the e2e suite proxy `/api`): links then stay relative, and the apps' content security policy only allows images from their own origin and `VITE_API_URL`. |
 | `EMAIL_PROVIDER` | yes | `smtp` in production |
 | `SMTP_URL` | yes | e.g. `smtps://USER:PASS@smtp.postmarkapp.com:465` |
 | `EMAIL_FROM` | no | Default `IAS Florida <no-reply@iasflorida.com>`; replies go to `jobs@iasflorida.com` (Reply-To) |

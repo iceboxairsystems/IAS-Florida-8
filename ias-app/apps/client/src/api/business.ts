@@ -28,6 +28,8 @@ export const BUSINESS_DEFAULTS: PublicBusinessInfoDto = {
   phone: COMPANY.phone,
   phoneDisplay: formatUsPhone(COMPANY.phone),
   email: COMPANY.email,
+  // Until the API answers, the screens talk about the code (the real behaviour); a demo API flips this.
+  signInWithoutCode: false,
 };
 
 export function useBusiness(): PublicBusinessInfoDto {

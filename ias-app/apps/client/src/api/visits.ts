@@ -6,7 +6,6 @@ import type {
   PortalVisitDto,
 } from '@ias/shared';
 import { api } from '../lib/api';
-import type { PreferredTimeSlot } from '../lib/preferredTimes';
 import { visitRefreshMs } from '../lib/visits';
 import { qk } from './keys';
 import { usePaged } from './paged';
@@ -31,15 +30,8 @@ export function useRequests() {
   return usePaged<PortalServiceRequestDto>(qk.requests, '/portal/requests');
 }
 
-/**
- * What the app sends: the shared input plus the stable time choices and the note
- * as separate fields (the newer API stores those; older versions only read
- * `preferredTimes`, which carries the same keys and note in one text).
- */
-export type CreateRequestInput = PortalServiceRequestCreateInput & {
-  preferredTimeSlots?: PreferredTimeSlot[];
-  preferredTimesNote?: string;
-};
+/** What the app sends: the shared input (kind, address, unit, description, stable time choices and the note). */
+export type CreateRequestInput = PortalServiceRequestCreateInput;
 
 export function useCreateRequest() {
   const qc = useQueryClient();

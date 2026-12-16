@@ -183,11 +183,12 @@ cuenta puede activarla desde **Mi cuenta** dentro de IAS Team.
 
 En la versión real, los clientes entran con su número de teléfono y un **código
 de 6 dígitos que les llega por mensaje de texto** (o por correo). En la versión
-local **no hace falta el código**: entran solo con el número.
+local **no hace falta el código**: entran solo con el número, y la propia app lo
+dice ("Versión de prueba: no se envía ningún mensaje de texto ni correo").
 
 1. En IAS Florida escribe el teléfono **305-555-0110** (María Rodríguez, una
-   clienta con casa, equipos, visitas y facturas) y pulsa **Enviar mi código**.
-2. Entras directo, sin escribir nada más.
+   clienta con casa, equipos, visitas y facturas) y pulsa **Entrar**.
+2. Entras directo, sin escribir nada más: no llega ningún SMS ni correo.
 
 La app de clientes también abre en inglés. Con el botón **EN / ES** de arriba se
 cambia a español, y ese idioma queda guardado en el perfil del cliente: sus

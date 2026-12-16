@@ -393,7 +393,8 @@ describe('reopening a canceled job (team-office-a F-1)', () => {
     expect(reopened.json<JobDto>().window).not.toBeNull();
     expect(notifiedKeys()).toEqual(['job_scheduled']);
     const events = await t.db.select().from(jobEvents).where(eq(jobEvents.jobId, future.id));
-    expect(events.some((e) => e.type === 'note' && e.note?.startsWith('Job reopened'))).toBe(true);
+    // A typed event the apps label ("Job reopened"), with the old cancel reason as its note.
+    expect(events.filter((e) => e.type === 'reopened').map((e) => e.note)).toEqual(['Had been canceled: Customer fixed it']);
     const [audit] = await t.db.select().from(auditLog).where(and(eq(auditLog.entityId, future.id), eq(auditLog.action, 'job.reopened')));
     expect(audit!.metadata).toMatchObject({ status: 'scheduled', windowKept: true, previousCancelReason: 'Customer fixed it' });
 

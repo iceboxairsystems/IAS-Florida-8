@@ -23,6 +23,12 @@ beforeEach(async () => t.reset());
 afterAll(async () => t.close());
 
 describe('DEMO_SIGN_IN_WITHOUT_CODE=true', () => {
+  it('tells the customer app through the public business info that no code is sent', async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/api/v1/business-info' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().signInWithoutCode).toBe(true);
+  });
+
   it('request-code answers with the code and it signs the customer in', async () => {
     const customer = await t.customer();
     await t.portalUser(customer.id, { phone: '+13055550199', status: 'active' });

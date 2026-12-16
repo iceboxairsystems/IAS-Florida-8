@@ -761,6 +761,8 @@ export const PORTAL_TIMELINE_EVENT_TYPES = [
   'started',
   'completed',
   'canceled',
+  // A canceled visit brought back by the office (the type only; the office's note stays internal).
+  'reopened',
 ] as const satisfies readonly JobEventType[];
 
 export interface PortalTimelineEventDto {

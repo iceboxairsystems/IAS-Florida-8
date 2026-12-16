@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, Globe2, Mail, MessageSquareText, MessageSquareOff, Phone, Sparkles, UserCheck, UserPlus, UserX } from 'lucide-react';
+import { BadgeCheck, Building2, Globe2, Mail, MessageSquareText, MessageSquareOff, Phone, ShieldAlert, Sparkles, UserCheck, UserPlus, UserX } from 'lucide-react';
 import {
   Avatar,
   Badge,
@@ -20,7 +20,7 @@ import {
   useFormatters,
   useToast,
 } from '@ias/ui';
-import type { CustomerListItemDto, CustomerType, RegistrationDto } from '@ias/shared';
+import type { CustomerListItemDto, CustomerType, RegistrationDto, RegistrationMatchDto } from '@ias/shared';
 import { searchCustomers, useRegistrationActions, useRegistrations } from '../../api/customers';
 import { errorMessage } from '../../lib/errors';
 import { usePageTitle } from '../../lib/title';
@@ -59,6 +59,19 @@ export function RegistrationsPage() {
 
 type Choice = { kind: 'match'; customerId: string } | { kind: 'other'; customer: CustomerListItemDto | null } | { kind: 'new' };
 
+/**
+ * Which suggested customers the office may see. A match on the contact the person proved they
+ * own (`verified`) is a real match. A match by name alone is a hint to check by hand. A match
+ * on a phone or email nobody verified is never shown: it would point the office at someone
+ * else's account on the word of a stranger.
+ */
+export function presentableMatches(matches: readonly RegistrationMatchDto[]): { verified: RegistrationMatchDto[]; byName: RegistrationMatchDto[] } {
+  return {
+    verified: matches.filter((m) => m.verified),
+    byName: matches.filter((m) => !m.verified && m.matchedOn.length === 1 && m.matchedOn[0] === 'name'),
+  };
+}
+
 function splitName(name: string): { firstName: string; lastName: string } {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return { firstName: parts[0] ?? '', lastName: '' };
@@ -70,7 +83,10 @@ function RegistrationCard({ registration: r }: { registration: RegistrationDto }
   const f = useFormatters();
   const toast = useToast();
   const { approve, reject } = useRegistrationActions();
-  const firstMatch = r.suggestedMatches[0];
+  const matches = presentableMatches(r.suggestedMatches);
+  const shown = [...matches.verified, ...matches.byName];
+  // Only a verified match is a safe default; a name-only hint waits for the office to decide.
+  const firstMatch = matches.verified[0];
   const [choice, setChoice] = useState<Choice>(firstMatch ? { kind: 'match', customerId: firstMatch.customerId } : { kind: 'new' });
   const [canApprove, setCanApprove] = useState(true);
   const [type, setType] = useState<CustomerType>('residential');
@@ -81,15 +97,17 @@ function RegistrationCard({ registration: r }: { registration: RegistrationDto }
 
   const radioValue = choice.kind === 'match' ? choice.customerId : choice.kind;
   const options = [
-    ...r.suggestedMatches.map((m) => ({
+    ...shown.map((m) => ({
       value: m.customerId,
       icon: m.type === 'commercial' ? Building2 : UserCheck,
       title: m.displayName,
       description: [m.primaryAddress, m.phone ? f.phone(m.phone) : null, m.email].filter(Boolean).join(' · '),
-      badge: t('registrations.matchedOn', { fields: m.matchedOn.map((x) => t(`registrations.match.${x}`)).join(', ') }),
+      badge: m.verified
+        ? t('registrations.matchedVerified', { fields: m.matchedOn.map((x) => t(`registrations.match.${x}`)).join(', ') })
+        : t('registrations.matchedNameOnly'),
     })),
     // With suggested matches above it reads "Or find another customer"; alone it is simply "Find an existing customer".
-    { value: 'other', icon: Globe2, title: t(r.suggestedMatches.length ? 'registrations.searchOther' : 'registrations.searchExisting') },
+    { value: 'other', icon: Globe2, title: t(shown.length ? 'registrations.searchOther' : 'registrations.searchExisting') },
     { value: 'new', icon: UserPlus, title: t('registrations.createNew'), description: t('registrations.newCustomerTitle', { name: r.name }) },
   ];
 
@@ -144,6 +162,16 @@ function RegistrationCard({ registration: r }: { registration: RegistrationDto }
             ) : null}
           </ul>
           <div className="mt-3 flex flex-wrap gap-1.5">
+            {/* The contact a code was confirmed on is the only one worth trusting; the rest is what the person typed. */}
+            {r.verifiedChannel ? (
+              <Badge tone="success" icon={BadgeCheck}>
+                {t(r.verifiedChannel === 'phone' ? 'registrations.verifiedPhone' : 'registrations.verifiedEmail')}
+              </Badge>
+            ) : (
+              <Badge tone="warning" icon={ShieldAlert}>
+                {t('registrations.notVerified')}
+              </Badge>
+            )}
             <Badge>{r.language === 'es' ? t('common.speaksSpanish') : t('common.speaksEnglish')}</Badge>
             {r.smsConsent ? (
               <Badge tone="success" icon={MessageSquareText}>
@@ -164,17 +192,17 @@ function RegistrationCard({ registration: r }: { registration: RegistrationDto }
         <div className="min-w-0">
           {/* With matches the heading is "Suggested matches" and the radio group's legend stays for screen readers;
               without them the legend itself is the visible heading, so "Choose how to approve" appears once. */}
-          {r.suggestedMatches.length ? (
+          {shown.length ? (
             <div className="mb-2 flex items-center gap-2">
               <Sparkles aria-hidden className="size-4 text-accent" />
-              <h3 className="font-semibold">{t('registrations.matches')}</h3>
+              <h3 className="font-semibold">{t(matches.verified.length ? 'registrations.matches' : 'registrations.matchesNameOnly')}</h3>
             </div>
           ) : (
             <p className="mb-3 text-sm text-muted">{t('registrations.noMatches')}</p>
           )}
           <RadioCards
             legend={t('registrations.choose')}
-            hideLegend={r.suggestedMatches.length > 0}
+            hideLegend={shown.length > 0}
             columns={1}
             value={radioValue}
             onChange={(v) => setChoice(v === 'new' ? { kind: 'new' } : v === 'other' ? { kind: 'other', customer: null } : { kind: 'match', customerId: v })}

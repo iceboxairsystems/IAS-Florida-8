@@ -112,6 +112,8 @@ describe('GET /business-info (public)', () => {
     expect(body.deepFreezeMonthlyCents).toBe(DEFAULT_SETTINGS.deepFreezeMonthlyCents);
     expect(body.diagnosticFeeCents).toBe(DEFAULT_SETTINGS.diagnosticFeeCents);
     expect(body.emergencyDispatchUntil).toBe('22:00');
+    // Real sign-in: the app keeps promising (and sending) a code.
+    expect(body.signInWithoutCode).toBe(false);
     expect(res.headers['cache-control']).toContain('public');
   });
 

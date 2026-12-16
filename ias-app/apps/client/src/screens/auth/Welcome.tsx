@@ -48,9 +48,10 @@ export function WelcomeScreen() {
               {t('welcome.register')}
             </Link>
           </div>
+          {/* A demo API signs people in at once and sends nothing: never promise a code there. */}
           <p className="mt-4 flex items-center gap-2 text-caption text-subtle">
             <KeyRound aria-hidden className="size-4 text-primary" />
-            {t('welcome.noPassword')}
+            {business.signInWithoutCode ? t('welcome.demoNote') : t('welcome.noPassword')}
           </p>
 
           <motion.ul
