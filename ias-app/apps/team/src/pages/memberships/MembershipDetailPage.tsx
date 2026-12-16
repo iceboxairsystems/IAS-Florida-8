@@ -113,7 +113,7 @@ function MembershipView({ m, back }: { m: TeamMembershipDto; back: ReturnType<ty
             memberSince={m.startedAt ?? undefined}
             nextVisit={m.nextMaintenanceDue ? `${m.nextMaintenanceDue}T17:00:00Z` : undefined}
             priceCents={m.priceCents}
-            interval={m.billingInterval === 'quarter' ? 'quarter' : 'month'}
+            interval={m.billingInterval === 'quarter' || m.billingInterval === 'year' ? m.billingInterval : 'month'}
             visits={{ used, total: m.visitsPerYear }}
             showPerks
           />
@@ -209,7 +209,10 @@ function CancelDialog({ m, onClose }: { m: TeamMembershipDto; onClose: () => voi
   const f = useFormatters();
   const toast = useToast();
   const { cancel } = useMembershipActions();
-  const [mode, setMode] = useState<'period_end' | 'immediate'>('period_end');
+  // Without a paid period on file (Glacier agreements billed by invoice) the API cancels at once,
+  // so the dialog only offers what will really happen.
+  const hasPeriod = Boolean(m.currentPeriodEnd);
+  const [mode, setMode] = useState<'period_end' | 'immediate'>(hasPeriod ? 'period_end' : 'immediate');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   return (
@@ -219,6 +222,7 @@ function CancelDialog({ m, onClose }: { m: TeamMembershipDto; onClose: () => voi
       role="alertdialog"
       size="lg"
       title={t('memberships.cancelTitle', { plan: t(`membership.${m.plan}`), name: m.customerName })}
+      description={hasPeriod ? undefined : t('memberships.cancelNoPeriod')}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -243,20 +247,22 @@ function CancelDialog({ m, onClose }: { m: TeamMembershipDto; onClose: () => voi
       }
     >
       <div className="grid gap-4">
-        <RadioCards
-          legend={t('memberships.cancelWhen')}
-          columns={1}
-          value={mode}
-          onChange={setMode}
-          options={[
-            {
-              value: 'period_end',
-              title: t('memberships.cancelPeriodEnd'),
-              description: t('memberships.cancelPeriodEndBody', { date: m.currentPeriodEnd ? f.date(m.currentPeriodEnd, 'medium') : '—' }),
-            },
-            { value: 'immediate', title: t('memberships.cancelNow'), description: t('memberships.cancelNowBody') },
-          ]}
-        />
+        {hasPeriod ? (
+          <RadioCards
+            legend={t('memberships.cancelWhen')}
+            columns={1}
+            value={mode}
+            onChange={setMode}
+            options={[
+              {
+                value: 'period_end',
+                title: t('memberships.cancelPeriodEnd'),
+                description: t('memberships.cancelPeriodEndBody', { date: f.date(m.currentPeriodEnd!, 'medium') }),
+              },
+              { value: 'immediate', title: t('memberships.cancelNow'), description: t('memberships.cancelNowBody') },
+            ]}
+          />
+        ) : null}
         <Textarea label={t('common.reason')} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} optional />
         {error ? (
           <p role="alert" className="rounded-md border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">

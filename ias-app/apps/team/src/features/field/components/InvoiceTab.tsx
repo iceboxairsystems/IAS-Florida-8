@@ -48,11 +48,13 @@ export function InvoiceTab({
     );
   }
   if (!invoiceId || !invoice.data) {
+    // Signed after completion: the work is approved but nobody has built its invoice yet.
+    const approved = job.estimates.find((e) => e.status === 'approved');
     return (
       <EmptyState
         icon={<Receipt aria-hidden />}
-        title={t('field.invoice.none')}
-        description={t('field.invoice.noneHint')}
+        title={approved ? t('field.invoice.approvedPending') : t('field.invoice.none')}
+        description={approved ? t('field.invoice.approvedPendingHint', { number: approved.displayNumber }) : t('field.invoice.noneHint')}
       />
     );
   }

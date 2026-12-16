@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -37,7 +37,7 @@ import {
   useIsDesktop,
   useToast,
 } from '@ias/ui';
-import { errorMessage } from '../../../lib/errors';
+import { errorMessage, isNotFound } from '../../../lib/errors';
 import { haptic } from '../../../lib/haptics';
 import { useJob, useSaveFinding } from '../api';
 import { DraftStatus } from '../components/DraftStatus';
@@ -56,6 +56,7 @@ import {
 } from '../inspection';
 import { isFieldEditable } from '../jobState';
 import { STICKY_BAR_CLASS, useStickyBarSpace } from '../stickyBar';
+import { usePageTitle } from '../../../lib/title';
 
 const RESULT_STYLE: Record<FindingResult, { on: string; icon: typeof Check }> = {
   ok: {
@@ -74,7 +75,11 @@ const RESULT_STYLE: Record<FindingResult, { on: string; icon: typeof Check }> = 
 
 const RESULTS: FindingResult[] = ['ok', 'attention', 'repair'];
 
-/** Per-equipment inspection: the default checklist (ok / attention / repair + note), readings and the overall result. */
+/**
+ * Inspection of one piece of equipment (the unit checklist + readings) or of the visit's general
+ * findings (ducts, drains, thermostat… with their own short checklist): ok / attention / repair
+ * per item, a note, and the overall result.
+ */
 export function InspectionPage() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
@@ -92,7 +97,14 @@ export function InspectionPage() {
     );
   }
   if (job.isError)
-    return <ErrorState onRetry={() => void job.refetch()} retrying={job.isFetching} />;
+    return (
+      <ErrorState
+        title={isNotFound(job.error) ? t('field.job.notFound') : undefined}
+        description={isNotFound(job.error) ? t('field.job.notFoundHint') : undefined}
+        onRetry={isNotFound(job.error) ? undefined : () => void job.refetch()}
+        retrying={job.isFetching}
+      />
+    );
 
   const unit = equipmentId ? job.data.equipment.find((e) => e.id === equipmentId) : undefined;
   if (equipmentId && !unit) return <ErrorState title={t('field.inspection.notFound')} />;
@@ -123,13 +135,16 @@ function InspectionEditor({
   const save = useSaveFinding(job.id);
   const draft = useDraft<InspectionForm>(
     draftKey('finding', job.id, unit?.id ?? 'general'),
-    () => inspectionFromFinding(finding),
+    () => inspectionFromFinding(finding, unit ? 'unit' : 'general'),
     { isEmpty: isInspectionEmpty },
   );
   const form = draft.value;
   const setForm = draft.setValue;
   const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
   const [newItem, setNewItem] = useState('');
+  // Custom items are free text ("Thermostat batteries"): ids come from the position, never the text.
+  const baseId = useId();
+  const itemDomId = (index: number) => `${baseId}-item-${index}`;
   const editable = isFieldEditable(job);
   const desktop = useIsDesktop();
   useStickyBarSpace(editable && !desktop);
@@ -140,6 +155,7 @@ function InspectionEditor({
     ? unit.name || t(`equipment.type.${unit.type}`)
     : t('field.findings.generalTitle');
   const back = `/field/jobs/${job.id}?tab=equipment`;
+  usePageTitle(`${t('field.inspection.eyebrow')} · ${title}`);
 
   const setResult = (key: string, result: FindingResult) =>
     setForm((f) => {
@@ -234,7 +250,7 @@ function InspectionEditor({
         </div>
 
         <ul className="flex flex-col gap-2.5">
-          {items.map((key) => {
+          {items.map((key, index) => {
             const entry = form.checklist[key];
             const result = entry?.result;
             const showNote =
@@ -255,7 +271,7 @@ function InspectionEditor({
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span id={`item-${key}`} className="min-w-0 text-[0.9375rem] font-bold text-fg">
+                  <span id={itemDomId(index)} className="min-w-0 text-[0.9375rem] font-bold text-fg">
                     {label(key)}
                   </span>
                   {editable && !showNote ? (
@@ -271,7 +287,7 @@ function InspectionEditor({
                 </div>
                 <div
                   role="radiogroup"
-                  aria-labelledby={`item-${key}`}
+                  aria-labelledby={itemDomId(index)}
                   className="mt-2.5 grid grid-cols-3 gap-2"
                 >
                   {RESULTS.map((value) => {

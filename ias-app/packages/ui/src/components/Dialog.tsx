@@ -148,7 +148,10 @@ export interface ConfirmDialogProps {
   icon?: ReactNode;
 }
 
-/** Yes/no confirmation. Shows a spinner while an async onConfirm runs. */
+/**
+ * Yes/no confirmation. Shows a spinner while an async onConfirm runs and closes itself once it
+ * resolves; a rejected onConfirm leaves the dialog open so the caller can show the error.
+ */
 export function ConfirmDialog({
   open,
   onClose,
@@ -185,9 +188,13 @@ export function ConfirmDialog({
               setBusy(true);
               try {
                 await onConfirm();
-              } finally {
+              } catch {
+                // The caller has shown the error (toast / inline); the dialog stays open for another try.
                 setBusy(false);
+                return;
               }
+              setBusy(false);
+              onClose();
             }}
           >
             {confirmLabel ?? t('ui.confirm')}

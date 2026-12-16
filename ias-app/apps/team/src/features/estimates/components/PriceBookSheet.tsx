@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Check, Plus, Search } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Check, Plus, Search, Tag } from 'lucide-react';
 import {
   PRICE_BOOK_CATEGORIES,
   type Language,
@@ -8,9 +8,11 @@ import {
   type PriceBookItemDto,
 } from '@ias/shared';
 import {
+  Button,
   Combobox,
   EmptyState,
   ErrorState,
+  Input,
   MoneyText,
   Sheet,
   Skeleton,
@@ -20,9 +22,11 @@ import {
 } from '@ias/ui';
 import { api } from '../../../lib/api';
 import { errorMessage } from '../../../lib/errors';
+import { parseCentsInput } from '../../../lib/money';
 import { filterPriceBookItems, subcategoriesOf } from '../../../pages/pricebook/model';
 import { useAddLine, usePriceBook } from '../api';
 import { useEstimatesT } from '../i18n';
+import { stripQuoteSuffix } from '../totals';
 
 /** Name and description as the customer will read them on the estimate. */
 export function itemName(item: PriceBookItemDto, language: Language): string {
@@ -82,6 +86,10 @@ export function PriceBookSheet({
   const [added, setAdded] = useState<Record<string, number>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  // A "quote on site" item has no list price: the technician types the quoted amount before the line exists.
+  const [quoting, setQuoting] = useState<PriceBookItemDto | null>(null);
+  const [quotePrice, setQuotePrice] = useState('');
+  const [quoteError, setQuoteError] = useState<string | undefined>();
 
   const counts = useMemo(() => {
     const map = new Map<PriceBookCategory, number>();
@@ -97,13 +105,14 @@ export function PriceBookSheet({
     [book.data, category, subcategory],
   );
 
-  const addItem = (item: PriceBookItemDto) => {
+  const addItem = (item: PriceBookItemDto, priced?: { unitPriceCents: number; description: string }) => {
     setBusyId(item.id);
     add.mutate(
-      { optionId, input: { priceBookItemId: item.id, quantity: 1 } },
+      { optionId, input: { priceBookItemId: item.id, quantity: 1, ...(priced ?? {}) } },
       {
         onSuccess: () => {
           setAdded((a) => ({ ...a, [item.id]: (a[item.id] ?? 0) + 1 }));
+          setQuoting(null);
           // The row's check mark is the visible feedback; screen readers hear this.
           setAnnouncement(
             `${t('estimates.pricebook.added', { option: optionName })}: ${itemName(item, language)}`,
@@ -117,6 +126,29 @@ export function PriceBookSheet({
         onSettled: () => setBusyId(null),
       },
     );
+  };
+
+  /** Tap on an item: priced items go straight on the estimate; a $0 one asks for its price first. */
+  const pick = (item: PriceBookItemDto) => {
+    if (item.unitPriceCents > 0) {
+      addItem(item);
+      return;
+    }
+    setQuoting(item);
+    setQuotePrice('');
+    setQuoteError(undefined);
+  };
+
+  const submitQuote = (event: FormEvent) => {
+    event.preventDefault();
+    if (!quoting) return;
+    const cents = parseCentsInput(quotePrice);
+    if (cents === null || cents <= 0) {
+      setQuoteError(t('estimates.line.priceInvalid'));
+      return;
+    }
+    setQuoteError(undefined);
+    addItem(quoting, { unitPriceCents: cents, description: stripQuoteSuffix(itemName(quoting, language)) });
   };
 
   return (
@@ -139,7 +171,7 @@ export function PriceBookSheet({
           placeholder={t('estimates.pricebook.searchPlaceholder')}
           leading={<Search aria-hidden />}
           value={null}
-          onChange={(item) => item && addItem(item)}
+          onChange={(item) => item && pick(item)}
           minChars={1}
           debounceMs={200}
           // Typing searches the whole list: a part number or a name must be found even while a category chip narrows the list below.
@@ -221,6 +253,41 @@ export function PriceBookSheet({
         ) : null}
       </div>
 
+      {quoting ? (
+        <form
+          onSubmit={submitQuote}
+          className="my-3 grid gap-3 rounded-xl border border-accent/40 bg-accent/8 p-4"
+          aria-label={t('estimates.pricebook.quoteTitle', { item: stripQuoteSuffix(itemName(quoting, language)) })}
+        >
+          <div className="flex items-start gap-2.5">
+            <Tag aria-hidden className="mt-0.5 size-5 shrink-0 text-accent" />
+            <div className="min-w-0">
+              <div className="font-bold text-fg">
+                {t('estimates.pricebook.quoteTitle', { item: stripQuoteSuffix(itemName(quoting, language)) })}
+              </div>
+              <p className="text-sm text-muted">{t('estimates.pricebook.quoteHint')}</p>
+            </div>
+          </div>
+          <Input
+            label={t('estimates.pricebook.quotePrice')}
+            inputMode="decimal"
+            leading={<span className="font-semibold text-subtle">$</span>}
+            value={quotePrice}
+            onChange={(e) => setQuotePrice(e.target.value)}
+            error={quoteError}
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setQuoting(null)}>
+              {t('estimates.common.cancel')}
+            </Button>
+            <Button type="submit" loading={busyId === quoting.id} iconLeft={<Plus aria-hidden />}>
+              {t('estimates.line.addLine')}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
       {book.isPending ? (
         <div className="flex flex-col gap-2 py-2">
           {Array.from({ length: 6 }, (_, i) => (
@@ -240,7 +307,7 @@ export function PriceBookSheet({
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => addItem(item)}
+                  onClick={() => pick(item)}
                   disabled={busyId === item.id}
                   className="group flex w-full items-center gap-3 py-3 text-left disabled:opacity-60"
                 >

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CalendarOff, Clock, Percent, Plus, Receipt, Snowflake, X, Zap } from 'lucide-react';
+import { CalendarOff, Clock, Percent, Plus, Receipt, Snowflake, X, Zap } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -16,7 +16,7 @@ import {
   useFormatters,
   useToast,
 } from '@ias/ui';
-import { DEFAULT_SETTINGS, businessSettingsSchema, type BusinessSettings, type BusinessSettingsDto, type DayHours, type WeeklyHours } from '@ias/shared';
+import { businessSettingsSchema, type BusinessSettings, type BusinessSettingsDto, type DayHours, type WeeklyHours } from '@ias/shared';
 import { useSettings } from '../../api/schedule';
 import { api } from '../../lib/api';
 import { errorMessage, zodFieldErrors, type FieldErrors } from '../../lib/errors';
@@ -164,11 +164,12 @@ export function SettingsPage() {
       <PageHeader title={t('nav.settings')} subtitle={t('settings.subtitle')}>
         <SettingsNav />
       </PageHeader>
-      {settings.data.updatedAt ? (
-        <p className="-mt-2 mb-5 text-caption text-subtle">
-          {settings.data.updatedBy ? t('settings.lastChange', { time: f.dateTime(settings.data.updatedAt), name: settings.data.updatedBy.name }) : t('settings.lastChangeAt', { time: f.dateTime(settings.data.updatedAt) })}
-        </p>
-      ) : null}
+      {/* A fresh database carries a timestamp from the seed but no author: those are the default values, not a change. */}
+      <p className="-mt-2 mb-5 text-caption text-subtle">
+        {settings.data.updatedAt && settings.data.updatedBy
+          ? t('settings.lastChange', { time: f.dateTime(settings.data.updatedAt), name: settings.data.updatedBy.name })
+          : t('settings.defaultValues')}
+      </p>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pb-28 xl:grid-cols-2">
         <Card padding="lg">
           <CardHeader icon={<Receipt aria-hidden className="size-5 text-primary" />} title={t('settings.fees')} description={t('settings.feesHint')} />
@@ -254,10 +255,6 @@ export function SettingsPage() {
             <Input label={t('common.from')} type="time" value={s.emergencyDispatchFrom} onChange={(e) => setS({ emergencyDispatchFrom: e.target.value })} error={errors.emergencyDispatchFrom} />
             <Input label={t('common.to')} type="time" value={s.emergencyDispatchUntil} onChange={(e) => setS({ emergencyDispatchUntil: e.target.value })} error={errors.emergencyDispatchUntil} />
           </div>
-          <p className="mt-3 flex items-start gap-2 text-caption text-warning">
-            <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            {t('settings.emergencyPending')}
-          </p>
         </Card>
 
         <Card padding="lg">
@@ -324,9 +321,7 @@ export function SettingsPage() {
           </span>
         </div>
       </div>
-      <p className="text-caption text-subtle">
-        {t('settings.timezone', { tz: s.timezone })} · {t('settings.defaults', { fee: f.money(DEFAULT_SETTINGS.diagnosticFeeCents) })}
-      </p>
+      <p className="text-caption text-subtle">{t('settings.timezone', { tz: s.timezone })}</p>
     </>
   );
 }

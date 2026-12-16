@@ -6,8 +6,9 @@ import { staffLoginSchema } from '@ias/shared';
 import { AuthLayout } from '../../components/AuthLayout';
 import { PasswordInput } from '../../components/PasswordInput';
 import { useAuth } from '../../auth/AuthProvider';
-import { safeRedirect } from '../../auth/logic';
+import { safeRedirect, takeSignInNotice } from '../../auth/logic';
 import { apiFieldErrors, errorMessage, zodFieldErrors, type FieldErrors } from '../../lib/errors';
+import { usePageTitle } from '../../lib/title';
 import { useAppT } from '../../i18n';
 
 export function SignInPage() {
@@ -18,13 +19,23 @@ export function SignInPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  // A message left by another screen (the two-step page after an account lock) is shown once.
+  const [formError, setFormError] = useState<string | null>(() => takeSignInNotice());
   const [busy, setBusy] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  usePageTitle(t('auth.signInTitle'));
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setFormError(null);
+    // Required first: an empty field says what to type, not that an empty string is "invalid".
+    const missing: FieldErrors = {};
+    if (!email.trim()) missing.email = t('auth.emailRequired');
+    if (!password) missing.password = t('auth.passwordRequired');
+    if (Object.keys(missing).length) {
+      setErrors(missing);
+      return;
+    }
     const parsed = staffLoginSchema.safeParse({ email, password });
     if (!parsed.success) {
       setErrors(zodFieldErrors(parsed.error));

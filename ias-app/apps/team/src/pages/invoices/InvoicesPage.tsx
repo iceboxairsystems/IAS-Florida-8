@@ -93,7 +93,7 @@ export function InvoicesPage() {
       header: t('invoices.col.due'),
       sortValue: (r) => (r.dueAt ? new Date(r.dueAt) : null),
       cell: (r) => {
-        const days = r.balanceCents > 0 && r.status !== 'void' && r.status !== 'draft' ? daysOverdue(r.dueAt, today) : 0;
+        const days = r.balanceCents > 0 && r.status !== 'void' && r.status !== 'draft' ? daysOverdue(r, today) : 0;
         return (
           <span className="flex flex-col">
             <span className="tabular-nums text-muted">{r.dueAt ? f.date(r.dueAt, 'medium') : '—'}</span>
@@ -144,7 +144,9 @@ export function InvoicesPage() {
               <div className="text-caption text-subtle">{t('invoices.agingTitle')}</div>
               <MoneyText cents={totalUnpaid} size="xl" strong />
             </div>
-            <span className="text-caption text-subtle">{t('invoices.agingLoaded')}</span>
+            <span className="text-caption text-subtle">
+              {list.hasNextPage ? t('invoices.agingPartial', { count: list.items.length }) : t('invoices.agingLoaded')}
+            </span>
           </div>
           <div className="flex h-3 w-full overflow-hidden rounded-pill bg-surface-3" role="img" aria-label={t('invoices.agingTitle')}>
             {AGING_BUCKETS.map((b) =>

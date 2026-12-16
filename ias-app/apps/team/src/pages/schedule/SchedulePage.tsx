@@ -240,7 +240,18 @@ export function SchedulePage() {
         <ScheduleDialog job={rescheduling} open onClose={() => setRescheduling(null)} />
       ) : null}
 
-      <Sheet open={unscheduledOpen} onClose={() => setUnscheduledOpen(false)} title={p('schedule.unscheduledCount', unscheduled?.count ?? 0)} width="md">
+      <Sheet
+        open={unscheduledOpen}
+        onClose={() => setUnscheduledOpen(false)}
+        title={p('schedule.unscheduledCount', unscheduled?.count ?? 0)}
+        width="md"
+        footer={
+          // The dashboard sends ten at most; the Jobs page has them all.
+          <LinkButton to="/jobs?filter=unscheduled" variant="ghost" onClick={() => setUnscheduledOpen(false)}>
+            {t('common.viewAll')}
+          </LinkButton>
+        }
+      >
         <div className="-mx-4 divide-y divide-border sm:-mx-6">
           {(unscheduled?.jobs ?? []).map((job) => (
             <div key={job.id} className="flex items-center gap-2 pr-4 sm:pr-6">

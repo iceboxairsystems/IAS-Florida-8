@@ -18,6 +18,7 @@ import { useRememberedParams } from '../../../lib/prefs';
 import { useEstimateList, useIsTechnician } from '../api';
 import { CreateEstimateSheet } from '../components/CreateEstimateSheet';
 import { useEstimatesT } from '../i18n';
+import { usePageTitle } from '../../../lib/title';
 
 type Filter = 'all' | 'open' | EstimateStatus;
 
@@ -88,6 +89,7 @@ function EstimateRow({ estimate }: { estimate: EstimateSummaryDto }) {
 /** All estimates (office) or the technician's own, with status filters and search. */
 export function EstimatesListPage() {
   const t = useEstimatesT();
+  usePageTitle(t('estimates.title'));
   useRememberedParams('estimates', ['status']);
   const [params, setParams] = useSearchParams();
   const technician = useIsTechnician();

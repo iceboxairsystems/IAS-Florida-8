@@ -8,7 +8,13 @@ import { RouterProvider, createMemoryRouter } from 'react-router';
 import { UiProvider } from '@ias/ui';
 import type { OfficeDashboardDto, StaffRole, StaffWho } from '@ias/shared';
 import { routes } from '../App';
-import { officeDictionaries } from '../i18n';
+import { estimateDictionaries } from '../features/estimates';
+import { fieldDictionaries } from '../features/field';
+import { paymentsDictionaries } from '../features/payments';
+import { mergeDictionaries, officeDictionaries } from '../i18n';
+
+/** The same dictionaries main.tsx mounts, so field/estimate titles resolve like in the app. */
+const dictionaries = mergeDictionaries(officeDictionaries, fieldDictionaries, estimateDictionaries, paymentsDictionaries);
 
 const who = (role: StaffRole): StaffWho => ({
   kind: 'staff',
@@ -65,7 +71,7 @@ function renderApp(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <QueryClientProvider client={queryClient}>
-      <UiProvider dictionaries={officeDictionaries} defaultLanguage="en">
+      <UiProvider dictionaries={dictionaries} defaultLanguage="en">
         <RouterProvider router={router} />
       </UiProvider>
     </QueryClientProvider>,
@@ -121,6 +127,51 @@ describe('sign-in flow', () => {
     expect(await screen.findByText('Wrong email or password')).toBeTruthy();
   });
 
+  it('asks for the email and password before calling the API, and sets the tab title', async () => {
+    const fetchMock = mockApi(() => undefined);
+    renderApp('/sign-in');
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(document.title).toBe('Sign in · IAS Team');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Enter your email.')).toBeTruthy();
+    expect(screen.getByText('Enter your password.')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the lock message with its retry time when the API locks the account (429)', async () => {
+    mockApi((url) =>
+      url.pathname === '/api/v1/auth/staff/login'
+        ? { status: 429, body: { error: { code: 'rate_limited', message: 'Too many failed attempts. Try again in 15 minutes or reset your password.' } } }
+        : undefined,
+    );
+    renderApp('/sign-in');
+    fireEvent.change(await screen.findByLabelText(/^Email/), { target: { value: 'owner@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'wrong again' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Too many failed attempts. Try again in 15 minutes or reset your password.')).toBeTruthy();
+  });
+
+  it('sends a locked-out two-step attempt back to sign-in with the lock message', async () => {
+    mockApi((url, init) => {
+      if (url.pathname === '/api/v1/auth/staff/login' && init.method === 'POST')
+        return { status: 200, body: { who: { ...who('owner'), mfa: { required: true, enabled: true, pending: true, recoveryCodesLeft: 10 } }, next: 'mfa_verify', expiresAt: '2026-12-01T20:00:00Z' } };
+      if (url.pathname === '/api/v1/auth/staff/mfa/verify')
+        return { status: 429, body: { error: { code: 'rate_limited', message: 'Too many wrong codes. Try again in 15 minutes.' } } };
+      if (url.pathname === '/api/v1/auth/logout') return { status: 204 };
+      return undefined;
+    });
+    const router = renderApp('/sign-in');
+    fireEvent.change(await screen.findByLabelText(/^Email/), { target: { value: 'owner@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'correct horse battery' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('heading', { name: 'Enter your code' });
+    expect(document.title).toBe('Two-step · IAS Team');
+    fireEvent.change(screen.getByLabelText(/code/i), { target: { value: '123456' } });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
+    expect(await screen.findByText('Too many wrong codes. Try again in 15 minutes.')).toBeTruthy();
+    expect(window.sessionStorage.getItem('ias.signInNotice')).toBeNull();
+  });
+
   it('returns to sign-in when the session ends (401) and remembers the page', async () => {
     window.localStorage.setItem('ias.session', '1');
     let expired = false;
@@ -166,7 +217,9 @@ describe('role-based navigation', () => {
     mockApi(signedInAs('technician'));
     const router = renderApp('/');
     await waitFor(() => expect(router.state.location.pathname).toBe('/field'));
+    await waitFor(() => expect(document.title).toBe('My day · IAS Team'));
     await router.navigate('/today');
     expect(await screen.findByText("You don't have access to this page")).toBeTruthy();
+    expect(document.title).toBe("You don't have access to this page · IAS Team");
   });
 });

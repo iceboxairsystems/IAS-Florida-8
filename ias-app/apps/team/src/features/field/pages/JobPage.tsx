@@ -30,6 +30,7 @@ import { PhotosTab } from '../components/PhotosTab';
 import { useFieldT } from '../i18n';
 import { isPaused, stepIndex } from '../jobState';
 import { usePhotoUploads } from '../usePhotoUploads';
+import { usePageTitle } from '../../../lib/title';
 
 const TABS = ['equipment', 'photos', 'estimate', 'invoice', 'activity'] as const;
 type TabId = (typeof TABS)[number];
@@ -38,6 +39,7 @@ export function JobPage() {
   const { id = '' } = useParams();
   const t = useFieldT();
   const job = useJob(id);
+  usePageTitle(job.data ? `${job.data.displayNumber} ${job.data.summary}` : null);
 
   if (job.isPending) {
     return (

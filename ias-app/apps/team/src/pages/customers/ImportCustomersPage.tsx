@@ -152,13 +152,14 @@ export function ImportCustomersPage() {
               <li>{t('import.how3')}</li>
             </ol>
             <div className="mt-4 text-caption text-subtle">{t('import.columns')}</div>
-            <div className="mt-2 flex flex-wrap gap-1">
+            <ul className="mt-2 flex flex-wrap gap-1" aria-label={t('import.columns')}>
               {CUSTOMER_IMPORT_FIELDS.map((f) => (
-                <code key={f} className="rounded-xs bg-surface-2 px-1.5 py-0.5 font-mono text-micro text-muted">
-                  {f}
-                </code>
+                <li key={f} className="rounded-xs bg-surface-2 px-1.5 py-0.5 text-caption text-muted">
+                  {t(`import.field.${f}`)}
+                </li>
               ))}
-            </div>
+            </ul>
+            <p className="mt-2 text-caption text-subtle">{t('import.columnsHint')}</p>
           </Card>
         </div>
       ) : (

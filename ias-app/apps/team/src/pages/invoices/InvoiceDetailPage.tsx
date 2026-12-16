@@ -100,6 +100,8 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
   const [pdfBusy, setPdfBusy] = useState(false);
   const pdfLink = usePdfOpener({ kind: 'invoice_pdf', id: inv.id, lang: inv.customer.language });
   const payable = inv.status === 'open' || inv.status === 'partially_paid';
+  // Issuing a $0 draft would mark it paid at once and text the customer a "pay now" link for nothing.
+  const nothingToBill = inv.status === 'draft' && (inv.totalCents <= 0 || inv.lines.length === 0);
   const sortedLines = [...inv.lines].sort((a, b) => a.sortOrder - b.sortOrder);
 
   const run = async (fn: () => Promise<unknown>, success: string) => {
@@ -144,9 +146,11 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
                 <Button variant="outline" iconLeft={<SlidersHorizontal aria-hidden />} onClick={() => setDialog('reprice')}>
                   {t('invoices.reprice')}
                 </Button>
-                <Button iconLeft={<Stamp aria-hidden />} loading={actions.issue.isPending} onClick={() => run(() => actions.issue.mutateAsync(), t('invoices.issued'))}>
-                  {t('invoices.issue')}
-                </Button>
+                {nothingToBill ? null : (
+                  <Button iconLeft={<Stamp aria-hidden />} loading={actions.issue.isPending} onClick={() => run(() => actions.issue.mutateAsync(), t('invoices.issued'))}>
+                    {t('invoices.issue')}
+                  </Button>
+                )}
               </>
             ) : null}
             {payable ? (
@@ -171,6 +175,13 @@ function InvoiceView({ invoice: inv, back }: { invoice: InvoiceDto; back: Return
           </>
         }
       />
+
+      {nothingToBill ? (
+        <p role="status" className="mb-5 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/8 px-4 py-3 text-sm text-fg">
+          <Ban aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          {t('invoices.nothingToBill')}
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">

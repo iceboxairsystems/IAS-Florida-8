@@ -12,6 +12,7 @@ import {
   useVoidEstimate,
 } from '../api';
 import { useEstimatesT } from '../i18n';
+import { unpricedLines } from '../totals';
 
 /** Confirm sending (or re-sending) the estimate to the customer by text and email. */
 export function SendSheet({
@@ -30,6 +31,8 @@ export function SendSheet({
   const send = useSendEstimate(estimate.id);
   const resend = estimate.status === 'sent' || estimate.status === 'viewed';
   const empty = estimate.options.filter((o) => o.lines.length === 0);
+  // "Quote on site" items still at $0: the customer must not receive (or sign) an unpriced job.
+  const unpriced = estimate.options.flatMap((o) => unpricedLines(o).map((l) => `${o.name}: ${l.description}`));
 
   return (
     <Sheet
@@ -46,7 +49,7 @@ export function SendSheet({
             size="lg"
             iconLeft={<Send aria-hidden />}
             loading={send.isPending}
-            disabled={empty.length > 0}
+            disabled={empty.length > 0 || unpriced.length > 0}
             onClick={() =>
               send.mutate(undefined, {
                 onSuccess: (next) => {
@@ -93,6 +96,14 @@ export function SendSheet({
             className="rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm font-semibold text-fg"
           >
             {t('estimates.send.emptyOptions', { names: empty.map((o) => o.name).join(', ') })}
+          </p>
+        ) : null}
+        {unpriced.length ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm font-semibold text-fg"
+          >
+            {t('estimates.send.unpricedLines', { names: unpriced.join(', ') })}
           </p>
         ) : null}
       </div>

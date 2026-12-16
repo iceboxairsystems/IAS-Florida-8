@@ -9,6 +9,7 @@ import {
   newPasswordSchema,
   type AcceptedResponse,
   type AuthSessionResponse,
+  PASSWORD_MAX_LENGTH,
 } from '@ias/shared';
 import { AuthIcon, AuthLayout } from '../../components/AuthLayout';
 import { NewPasswordFields } from '../../components/NewPasswordFields';
@@ -16,6 +17,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { safeRedirect } from '../../auth/logic';
 import { api } from '../../lib/api';
 import { apiFieldErrors, errorMessage } from '../../lib/errors';
+import { usePageTitle } from '../../lib/title';
 import { useAppT } from '../../i18n';
 
 function FormAlert({ message }: { message: string | null }) {
@@ -30,6 +32,7 @@ function FormAlert({ message }: { message: string | null }) {
 
 export function ForgotPasswordPage() {
   const t = useAppT();
+  usePageTitle(t('auth.forgotTitle'));
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
@@ -143,7 +146,8 @@ function useNewPasswordForm() {
   const validate = (): string | null => {
     const parsed = newPasswordSchema.safeParse(password);
     if (!parsed.success) {
-      setErrors({ password: t('auth.pwTooShort') });
+      const issue = parsed.error.issues[0];
+      setErrors({ password: issue?.code === 'too_big' ? t('auth.pwTooLong', { max: PASSWORD_MAX_LENGTH }) : t('auth.pwTooShort') });
       return null;
     }
     if (password !== confirm) {
@@ -158,6 +162,7 @@ function useNewPasswordForm() {
 
 export function ResetPasswordPage() {
   const t = useAppT();
+  usePageTitle(t('auth.resetTitle'));
   const location = useLocation();
   const token = useMemo(() => actionTokenFromHash(location.hash), [location.hash]);
   const form = useNewPasswordForm();
@@ -231,6 +236,7 @@ export function ResetPasswordPage() {
 
 export function AcceptInvitePage() {
   const t = useAppT();
+  usePageTitle(t('auth.inviteTitle'));
   const location = useLocation();
   const navigate = useNavigate();
   const { applySession } = useAuth();

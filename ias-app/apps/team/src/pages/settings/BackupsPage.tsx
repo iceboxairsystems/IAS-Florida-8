@@ -8,6 +8,15 @@ import { usePageTitle } from '../../lib/title';
 import { useAppT } from '../../i18n';
 import { SettingsNav } from './SettingsNav';
 
+/**
+ * Raw API error → something the owner can act on. Server-side messages name environment
+ * variables ("BACKUP_ENCRYPTION_KEY is missing"), which mean nothing to a business user.
+ */
+export function backupErrorKey(error: string | null): 'backups.errorNotConfigured' | null {
+  if (!error) return null;
+  return /not configured|BACKUP_ENCRYPTION_KEY|BACKUP_S3_BUCKET|SUPABASE_BACKUPS_BUCKET/i.test(error) ? 'backups.errorNotConfigured' : null;
+}
+
 /** Human file size: 1536 → "1.5 KB". */
 export function formatBytes(bytes: number | null, locale = 'en-US'): string {
   if (bytes == null) return '—';
@@ -66,7 +75,7 @@ export function BackupsPage() {
       ) : !data ? (
         <Skeleton className="h-80 w-full rounded-xl" />
       ) : (
-        <div className="grid gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           {!data.configured ? (
             <Card padding="lg" className="border-warning/30">
               <div className="flex items-start gap-3 text-warning">
@@ -78,7 +87,7 @@ export function BackupsPage() {
               </div>
             </Card>
           ) : null}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
             <Card padding="md">
               <div className="text-caption text-subtle">{t('backups.lastSuccess')}</div>
               <div className="mt-1 font-display text-xl">{data.lastSuccessAt ? f.relative(data.lastSuccessAt) : t('common.never')}</div>
@@ -109,7 +118,7 @@ export function BackupsPage() {
             {data.items.length ? (
               <ul className="divide-y divide-border">
                 {data.items.map((b) => (
-                  <li key={b.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center">
+                  <li key={b.id} className="flex min-w-0 flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center">
                     <span
                       className={`grid size-10 shrink-0 place-items-center rounded-[12px] ${
                         b.ok === null ? 'bg-primary/12 text-primary' : b.ok ? 'bg-success/12 text-success' : 'bg-danger/12 text-danger'
@@ -119,7 +128,14 @@ export function BackupsPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold tabular-nums">{f.dateTime(b.startedAt)}</div>
-                      <div className="truncate font-mono text-micro text-subtle">{b.storageKey ?? b.error ?? '—'}</div>
+                      {/* The file name truncates; an error wraps (break-all for paths and hosts without spaces) so the row never widens the page. */}
+                      {b.storageKey ? (
+                        <div className="truncate font-mono text-micro text-subtle">{b.storageKey}</div>
+                      ) : b.error ? (
+                        <div className="text-caption break-all text-muted">{(() => { const key = backupErrorKey(b.error); return key ? t(key) : b.error; })()}</div>
+                      ) : (
+                        <div className="text-micro text-subtle">—</div>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge size="sm">{t(`backups.trigger.${b.trigger === 'manual' || b.trigger === 'cli' ? b.trigger : 'schedule'}`)}</Badge>

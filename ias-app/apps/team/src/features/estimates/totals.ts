@@ -11,6 +11,7 @@ import {
   type AppliedRule,
   type AppliedRuleCode,
   type EstimateAutomaticLineDto,
+  type EstimateLineDto,
   type EstimateOptionDto,
   type Language,
 } from '@ias/shared';
@@ -143,4 +144,17 @@ export function defaultOptionId(
     (options.find((o) => o.approved) ?? options.find((o) => o.recommended) ?? options[0])?.id ??
     null
   );
+}
+
+/**
+ * Lines that still need a price: "quote on site" items from the price list are $0 until the
+ * technician types the quoted amount. Discounts are the only lines that may legitimately be $0.
+ */
+export function unpricedLines(option: Pick<EstimateOptionDto, 'lines'>): EstimateLineDto[] {
+  return option.lines.filter((l) => l.kind !== 'discount' && l.unitPriceCents === 0);
+}
+
+/** "Compressor Replacement (quote on site)" → "Compressor Replacement": the customer never reads the hint. */
+export function stripQuoteSuffix(name: string): string {
+  return name.replace(/\s*\((quote on site|cotizar en sitio)\)\s*$/i, '').trim() || name;
 }

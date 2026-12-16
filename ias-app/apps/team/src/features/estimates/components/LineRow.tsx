@@ -68,6 +68,8 @@ export function LineRow({
 
   const isDiscount = line.kind === 'discount';
   const amount = lineAmountCents(qty, line.unitPriceCents) * (isDiscount ? -1 : 1);
+  // A "quote on site" item added without its price: the estimate can't go out like this.
+  const unpriced = !isDiscount && line.unitPriceCents === 0;
 
   return (
     <motion.li
@@ -95,6 +97,11 @@ export function LineRow({
             <Badge size="sm" tone={isDiscount ? 'success' : 'neutral'}>
               {t(`estimates.kind.${line.kind}`)}
             </Badge>
+            {unpriced ? (
+              <Badge size="sm" tone="warning">
+                {t('estimates.line.needsPrice')}
+              </Badge>
+            ) : null}
             {line.taxable ? (
               <span className="text-caption text-subtle">{t('estimates.line.taxable')}</span>
             ) : null}

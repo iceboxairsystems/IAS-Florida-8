@@ -138,3 +138,16 @@ export function useCancelJob(id: string) {
     onSuccess: invalidate,
   });
 }
+
+/**
+ * Reopens a canceled job (same number, history and request link): scheduled again when its
+ * window is still ahead, otherwise unscheduled. No body; the API answers the JobDto.
+ * TODO(fixer-api merge): use JOB_REOPEN_PATH from @ias/shared once that commit is merged.
+ */
+export function useReopenJob(id: string) {
+  const invalidate = useInvalidateJobs();
+  return useMutation({
+    mutationFn: () => api.post<JobDto>(`/team/jobs/${id}/reopen`),
+    onSuccess: invalidate,
+  });
+}

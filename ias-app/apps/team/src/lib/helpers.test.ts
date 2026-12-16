@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addMinutesToClock, dayRange, daysBetween, greetingPeriod, localClock, localDate, weekRange, zonedToUtc } from './time';
-import { agingBucket, agingSummary, bpsToPercentText, centsToInput, daysOverdue, parseCentsInput, percentTextToBps } from './money';
+import { agingBucket, agingSummary, bpsToPercentText, centsToInput, checkOfflineAmount, daysOverdue, parseCentsInput, percentTextToBps } from './money';
 import { hexToHsl, techColor } from './colors';
 import { presetRange } from './ranges';
 
@@ -37,16 +37,49 @@ describe('Miami business time', () => {
 });
 
 describe('money helpers', () => {
-  it('parses typed amounts into cents', () => {
-    expect(parseCentsInput('105.93')).toBe(10593);
-    expect(parseCentsInput('$1,050')).toBe(105000);
-    expect(parseCentsInput('12,5')).toBe(1250);
-    expect(parseCentsInput('7')).toBe(700);
-    expect(parseCentsInput('abc')).toBeNull();
-    expect(parseCentsInput('1.234')).toBeNull();
-    expect(parseCentsInput('')).toBeNull();
+  it.each([
+    ['105.93', 10593],
+    ['$1,050', 105000],
+    ['1,250.00', 125000],
+    ['1,250.5', 125050],
+    ['1050.5', 105050],
+    ['105.', 10500],
+    ['.5', 50],
+    [' 20 ', 2000],
+    ['7', 700],
+    ['0', 0],
+    ['12,5', 1250],
+    ['89,99', 8999],
+    ['1.250,00', 125000],
+    ['12.345.678,90', 1234567890],
+    ['$ 1 250,00', 125000],
+  ])('parses %j as %d cents (both decimal conventions)', (text, cents) => {
+    expect(parseCentsInput(text)).toBe(cents);
+  });
+
+  it.each(['', '$', 'abc', '1.234', '1,0500', '1,23,4', '-5', '1e3', '12.3.4', '89,999,', '1234567890', '1.250,000'])(
+    'rejects %j',
+    (text) => {
+      expect(parseCentsInput(text)).toBeNull();
+    },
+  );
+
+  it('formats cents for editing without float drift', () => {
     expect(centsToInput(10593)).toBe('105.93');
+    expect(centsToInput(5)).toBe('0.05');
+    expect(centsToInput(100000)).toBe('1000.00');
+    expect(centsToInput(-5)).toBe('-0.05');
     expect(centsToInput(null)).toBe('');
+    expect(parseCentsInput(centsToInput(33333))).toBe(33333);
+  });
+
+  it('checks offline amounts against the balance', () => {
+    expect(checkOfflineAmount('120', 12000)).toEqual({ cents: 12000, problem: null });
+    expect(checkOfflineAmount('50', 12000)).toEqual({ cents: 5000, problem: null });
+    expect(checkOfflineAmount('1,50', 12000)).toEqual({ cents: 150, problem: null });
+    expect(checkOfflineAmount('0', 12000).problem).toBe('zero');
+    expect(checkOfflineAmount('120.01', 12000).problem).toBe('over_balance');
+    expect(checkOfflineAmount('ten', 12000)).toEqual({ cents: null, problem: 'invalid' });
   });
 
   it('converts percentages and basis points', () => {
@@ -58,10 +91,15 @@ describe('money helpers', () => {
     expect(percentTextToBps('seven')).toBeNull();
   });
 
-  it('ages unpaid invoices by days past due', () => {
-    expect(daysOverdue(null, '2026-12-01')).toBe(0);
-    expect(daysOverdue('2026-12-05T17:00:00Z', '2026-12-01')).toBe(0);
-    expect(daysOverdue('2026-11-01T17:00:00Z', '2026-12-01')).toBe(30);
+  it('ages unpaid invoices by days past due, following the API', () => {
+    expect(daysOverdue({ dueAt: null, overdue: false }, '2026-12-01')).toBe(0);
+    expect(daysOverdue({ dueAt: '2026-12-05T17:00:00Z', overdue: false }, '2026-12-01')).toBe(0);
+    // The due date has passed but the API has not called it overdue yet (its day of grace): no count, no badge.
+    expect(daysOverdue({ dueAt: '2026-11-30T17:00:00Z', overdue: false }, '2026-12-01')).toBe(0);
+    expect(daysOverdue({ dueAt: '2026-11-01T17:00:00Z', overdue: true }, '2026-12-01')).toBe(30);
+    // The API's own number wins when it sends one.
+    expect(daysOverdue({ dueAt: '2026-11-01T17:00:00Z', overdue: true, daysOverdue: 29 }, '2026-12-01')).toBe(29);
+    expect(daysOverdue({ dueAt: '2026-11-30T23:00:00Z', overdue: true }, '2026-12-01')).toBe(1);
     expect(agingBucket(0)).toBe('current');
     expect(agingBucket(30)).toBe('1_30');
     expect(agingBucket(45)).toBe('31_60');
@@ -69,10 +107,10 @@ describe('money helpers', () => {
     expect(agingBucket(91)).toBe('90_plus');
     const summary = agingSummary(
       [
-        { dueAt: '2026-12-10T17:00:00Z', balanceCents: 1000, status: 'open' },
-        { dueAt: '2026-11-20T17:00:00Z', balanceCents: 2000, status: 'partially_paid' },
-        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 4000, status: 'open' },
-        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 9999, status: 'paid' },
+        { dueAt: '2026-12-10T17:00:00Z', balanceCents: 1000, status: 'open', overdue: false },
+        { dueAt: '2026-11-20T17:00:00Z', balanceCents: 2000, status: 'partially_paid', overdue: true },
+        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 4000, status: 'open', overdue: true, daysOverdue: 122 },
+        { dueAt: '2026-08-01T17:00:00Z', balanceCents: 9999, status: 'paid', overdue: false },
       ],
       '2026-12-01',
     );

@@ -9,6 +9,7 @@ import {
   pickNextJob,
   primaryAction,
   secondaryActions,
+  startsOnLaterDay,
   stepIndex,
   unsignedEstimateWarning,
   type JobAction,
@@ -129,9 +130,21 @@ describe('unsignedEstimateWarning', () => {
   const est = (displayNumber: string, status: string) => ({ id: `id-${displayNumber}`, displayNumber, status });
   const base = { diagnosticVisit: true, membership: null };
 
-  it('says nothing when every estimate is signed, a draft or closed', () => {
+  it('says nothing when every estimate is signed or closed', () => {
     expect(unsignedEstimateWarning({ ...base, estimates: [] })).toBeNull();
-    expect(unsignedEstimateWarning({ ...base, estimates: [est('E-1', 'approved'), est('E-2', 'draft'), est('E-3', 'declined')] })).toBeNull();
+    expect(unsignedEstimateWarning({ ...base, estimates: [est('E-1', 'approved'), est('E-3', 'declined'), est('E-4', 'expired')] })).toBeNull();
+  });
+
+  it('warns about a draft built on site that was never sent or signed', () => {
+    expect(unsignedEstimateWarning({ ...base, estimates: [est('E-2', 'draft')] })).toEqual({
+      kind: 'draft',
+      numbers: 'E-2',
+      estimateId: 'id-E-2',
+    });
+    // A draft next to a sent one: the draft explains the risk best; the link goes to the first unsigned one.
+    expect(unsignedEstimateWarning({ ...base, estimates: [est('E-1', 'sent'), est('E-2', 'draft')] })?.kind).toBe('draft');
+    // Another estimate is signed: only that one is billed, draft or not.
+    expect(unsignedEstimateWarning({ ...base, estimates: [est('E-1', 'approved'), est('E-2', 'draft')] })?.kind).toBe('partly');
   });
 
   it('warns that only the diagnostic is billed when the customer signed nothing', () => {
@@ -155,5 +168,16 @@ describe('unsignedEstimateWarning', () => {
       numbers: 'E-2',
       estimateId: 'id-E-2',
     });
+  });
+});
+
+describe('startsOnLaterDay', () => {
+  it('is true only when the window starts on a later Miami day', () => {
+    expect(startsOnLaterDay({ window: { start: '2026-12-20T15:00:00.000Z' } }, '2026-12-16')).toBe(true);
+    expect(startsOnLaterDay({ window: { start: '2026-12-16T23:30:00.000Z' } }, '2026-12-16')).toBe(false);
+    // 00:30 UTC on the 17th is still the evening of the 16th in Miami.
+    expect(startsOnLaterDay({ window: { start: '2026-12-17T00:30:00.000Z' } }, '2026-12-16')).toBe(false);
+    expect(startsOnLaterDay({ window: { start: '2026-12-15T15:00:00.000Z' } }, '2026-12-16')).toBe(false);
+    expect(startsOnLaterDay({ window: null }, '2026-12-16')).toBe(false);
   });
 });

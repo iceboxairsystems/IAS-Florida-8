@@ -13,9 +13,10 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import type { CompleteJobResultDto, JobDetailDto } from '@ias/shared';
-import { Button, Sheet, Textarea, createTranslator, cn, useToast } from '@ias/ui';
+import { Button, ConfirmDialog, Sheet, Textarea, createTranslator, cn, useFormatters, useToast } from '@ias/ui';
 import { errorMessage } from '../../../lib/errors';
 import { haptic } from '../../../lib/haptics';
+import { todayLocal } from '../../../lib/time';
 import { useJobAction } from '../api';
 import { draftKey, useDraft } from '../drafts';
 import { useFieldT, type FieldKey } from '../i18n';
@@ -23,6 +24,7 @@ import { DraftStatus } from './DraftStatus';
 import {
   primaryAction,
   secondaryActions,
+  startsOnLaterDay,
   unsignedEstimateWarning,
   type JobAction,
   type UnsignedEstimateWarning,
@@ -43,6 +45,7 @@ const UNSIGNED_TEXT: Record<UnsignedEstimateWarning['kind'], FieldKey> = {
   diagnosticOnly: 'field.complete.unsignedDiagnostic',
   notBilled: 'field.complete.unsignedNotBilled',
   partly: 'field.complete.unsignedPartly',
+  draft: 'field.complete.unsignedDraft',
 };
 
 const ACTION_DONE: Partial<Record<JobAction, FieldKey>> = {
@@ -64,9 +67,13 @@ export interface JobActionsProps {
 /** The buttons that move the job forward. Status taps are optimistic; errors roll back with a message. */
 export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: JobActionsProps) {
   const t = useFieldT();
+  const f = useFormatters();
   const toast = useToast();
   const action = useJobAction(job.id);
   const [completeOpen, setCompleteOpen] = useState(false);
+  // "On my way" / "Start" message the customer at once: on a visit booked for another day they ask first.
+  const laterDay = startsOnLaterDay(job, todayLocal());
+  const [confirmLater, setConfirmLater] = useState<JobAction | null>(null);
   // Confirmations show inline next to the buttons: a toast would cover the next button on a phone.
   const [notice, setNotice] = useState<{ id: number; title: string; detail?: string } | null>(null);
   useEffect(() => {
@@ -78,10 +85,14 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
   const secondary = secondaryActions(job);
   useStickyBarSpace(layout === 'bar' && Boolean(primary || secondary.length));
 
-  const run = (name: JobAction) => {
+  const run = (name: JobAction, confirmed = false) => {
     haptic('tap');
     if (name === 'complete') {
       setCompleteOpen(true);
+      return;
+    }
+    if (!confirmed && laterDay && (name === 'en_route' || name === 'start')) {
+      setConfirmLater(name);
       return;
     }
     action.mutate(
@@ -199,6 +210,17 @@ export function JobActions({ job, pendingUploads = 0, onCompleted, layout }: Job
           {flash}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmLater !== null}
+        onClose={() => setConfirmLater(null)}
+        danger
+        title={t('field.action.laterDayTitle', { date: job.window ? f.date(job.window.start, 'weekday') : '' })}
+        description={t('field.action.laterDayBody', { name: job.customer.displayName })}
+        confirmLabel={confirmLater ? t(`field.action.${confirmLater}`) : ''}
+        onConfirm={() => {
+          if (confirmLater) run(confirmLater, true);
+        }}
+      />
       <CompleteJobSheet
         job={job}
         open={completeOpen}

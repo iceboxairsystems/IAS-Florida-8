@@ -8,6 +8,7 @@ import { hasPermission, homePathFor, safeRedirect } from '../auth/logic';
 import { Splash } from '../components/AuthLayout';
 import { LinkButton } from '../components/LinkButton';
 import { useAppT } from '../i18n';
+import { usePageTitle } from '../lib/title';
 
 function SessionError() {
   const t = useAppT();
@@ -65,6 +66,7 @@ export function RequirePermission({ permission, children }: { permission: Permis
 export function NoAccess() {
   const t = useAppT();
   const { who } = useAuth();
+  usePageTitle(t('common.noAccess'));
   return (
     <div className="py-16">
       <EmptyState
@@ -80,6 +82,7 @@ export function NoAccess() {
 export function NotFoundPage() {
   const t = useAppT();
   const { who } = useAuth();
+  usePageTitle(t('common.notFound'));
   return (
     <div className="py-16">
       <EmptyState

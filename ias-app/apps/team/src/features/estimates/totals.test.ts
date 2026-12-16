@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { EstimateOptionPricingDto } from '@ias/shared';
+import type { EstimateLineDto, EstimateOptionPricingDto } from '@ias/shared';
 import { parseQuantity } from './components/QuantityStepper';
 import { filterPriceBook, itemName } from './components/PriceBookSheet';
 import {
@@ -10,7 +10,9 @@ import {
   optionTotalRange,
   ruleNotes,
   shortHash,
+  stripQuoteSuffix,
   totalsRows,
+  unpricedLines,
 } from './totals';
 
 /** Member repair: $285 capacitor + $245 contactor, 10% member discount, diagnostic waived, 7% tax. */
@@ -177,5 +179,34 @@ describe('estimate builder inputs', () => {
     expect(filterPriceBook(items, '', 'drainage').map((i) => i.id)).toEqual(['2']);
     expect(itemName(items[0]!, 'es')).toBe('Cambio de capacitor doble');
     expect(itemName({ ...items[0]!, nameEs: null }, 'es')).toBe('Dual run capacitor');
+  });
+});
+
+describe('quote-on-site lines', () => {
+  const line = (over: Partial<EstimateLineDto>): EstimateLineDto => ({
+    id: 'l1',
+    optionId: 'o1',
+    priceBookItemId: null,
+    kind: 'labor',
+    description: 'Compressor Replacement (quote on site)',
+    quantity: 1,
+    unitPriceCents: 0,
+    taxable: false,
+    memberDiscountEligible: true,
+    sortOrder: 0,
+    ...over,
+  }) as EstimateLineDto;
+
+  it('flags $0 lines that are not discounts', () => {
+    const lines = [line({ id: 'a' }), line({ id: 'b', unitPriceCents: 145000 }), line({ id: 'c', kind: 'discount', unitPriceCents: 0 })];
+    expect(unpricedLines({ lines }).map((l) => l.id)).toEqual(['a']);
+    expect(unpricedLines({ lines: [] })).toEqual([]);
+  });
+
+  it('drops the "(quote on site)" hint from the customer-facing name in both languages', () => {
+    expect(stripQuoteSuffix('Compressor Replacement (quote on site)')).toBe('Compressor Replacement');
+    expect(stripQuoteSuffix('Cambio de compresor (Cotizar en sitio) ')).toBe('Cambio de compresor');
+    expect(stripQuoteSuffix('Contactor 2-Pole')).toBe('Contactor 2-Pole');
+    expect(stripQuoteSuffix('(quote on site)')).toBe('(quote on site)');
   });
 });

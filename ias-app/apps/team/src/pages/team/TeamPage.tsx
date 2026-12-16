@@ -301,7 +301,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const t = useAppT();
   const toast = useToast();
   const m = useStaffMutations();
-  const [form, setForm] = useState({ name: '', email: '', role: 'technician' as StaffRole, phone: '', color: STAFF_COLORS[0] as string, language: 'es' as Language });
+  const [form, setForm] = useState({ name: '', email: '', role: 'technician' as StaffRole, phone: '', color: STAFF_COLORS[0] as string, language: 'en' as Language });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((s) => ({ ...s, [key]: value }));

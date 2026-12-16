@@ -19,7 +19,7 @@ const en = {
   'ui.more': 'More',
   'ui.showMore': 'Load more',
   'ui.showingCount': 'Showing {shown} of {total}',
-  'ui.endOfList': "You're all caught up",
+  'ui.endOfList': 'End of list',
   'ui.skipToContent': 'Skip to content',
   'ui.notifications': 'Notifications',
   'ui.dismiss': 'Dismiss',

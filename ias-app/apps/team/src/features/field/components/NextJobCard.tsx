@@ -108,31 +108,32 @@ export function NextJobCard({
         </div>
 
         <div className="flex flex-col gap-1">
-          {job.window ? (
-            <p className="font-display text-[1.75rem] leading-tight font-normal tracking-tight tabular-nums sm:text-[2rem]">
-              {f.timeRange(job.window.start, job.window.end)}
-            </p>
-          ) : null}
-          <h2
-            id={`next-${job.id}`}
-            className="font-sans text-xl leading-snug font-bold tracking-normal text-fg"
+          {/* Time, name and summary are one link: anywhere on the header opens the job, not just the name. */}
+          <Link
+            to={`/field/jobs/${job.id}`}
+            className="group/name -mx-2 -my-1 flex flex-col gap-1 rounded-lg px-2 py-1 transition-colors hover:bg-fg/4"
           >
-            <Link
-              to={`/field/jobs/${job.id}`}
-              className="group/name inline-flex min-h-11 items-center gap-1 rounded-xs hover:text-primary"
+            {job.window ? (
+              <p className="font-display text-[1.75rem] leading-tight font-normal tracking-tight tabular-nums sm:text-[2rem]">
+                {f.timeRange(job.window.start, job.window.end)}
+              </p>
+            ) : null}
+            <h2
+              id={`next-${job.id}`}
+              className="inline-flex min-h-11 items-center gap-1 font-sans text-xl leading-snug font-bold tracking-normal text-fg group-hover/name:text-primary"
             >
               {job.customer.displayName}
               <ChevronRight
                 aria-hidden
-                className="size-5 text-subtle transition-transform group-hover/name:translate-x-0.5"
+                className="size-5 shrink-0 text-subtle transition-transform group-hover/name:translate-x-0.5"
               />
-            </Link>
-          </h2>
-          <p className="text-[0.9375rem] text-muted">
-            <span className="font-semibold text-fg/90">{t(`field.type.${job.type}`)}</span>
-            <span aria-hidden> · </span>
-            {job.summary}
-          </p>
+            </h2>
+            <p className="text-[0.9375rem] text-muted">
+              <span className="font-semibold text-fg/90">{t(`field.type.${job.type}`)}</span>
+              <span aria-hidden> · </span>
+              {job.summary}
+            </p>
+          </Link>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <JobBadges job={job} member={member} size="md" />
             <span className="text-caption text-subtle">{job.displayNumber}</span>

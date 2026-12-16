@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { Dialog } from './Dialog';
+import { ConfirmDialog, Dialog } from './Dialog';
 
 function Harness({ onClose }: { onClose?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -87,5 +87,27 @@ describe('Dialog', () => {
     await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ConfirmDialog', () => {
+  it('closes itself after the confirmation succeeds', async () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+    render(<ConfirmDialog open onClose={onClose} onConfirm={onConfirm} title="Remove this person?" confirmLabel="Remove" danger />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('stays open when the confirmation fails', async () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn(() => Promise.reject(new Error('nope')));
+    render(<ConfirmDialog open onClose={onClose} onConfirm={onConfirm} title="Archive?" confirmLabel="Archive" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeTruthy();
   });
 });

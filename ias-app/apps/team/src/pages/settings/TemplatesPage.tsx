@@ -141,7 +141,7 @@ export function TemplatesPage() {
           {active ? <TemplateEditor key={active} templateKey={active} items={byKey.get(active) ?? []} /> : null}
         </div>
       ) : selected ? (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <Button variant="ghost" size="sm" className="-ml-3 justify-self-start" iconLeft={<ArrowLeft aria-hidden />} onClick={() => setParams({})}>
             {t('templates.allMessages')}
           </Button>
@@ -233,12 +233,15 @@ function TemplateEditor({ templateKey, items }: { templateKey: NotificationKey; 
         action={template?.customized ? <Badge tone="violet">{t('templates.customized')}</Badge> : <Badge>{t('templates.default')}</Badge>}
       />
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <SegmentedControl
-          aria-label={t('templates.channel')}
-          value={channel}
-          onChange={setChannel}
-          options={channels.map((c) => ({ value: c, label: t(`channel.${c}`), icon: CHANNEL_ICON[c] }))}
-        />
+        {/* Three channel labels with icons are wider than a phone: the control scrolls sideways instead of widening the page. */}
+        <div className="scrollbar-none max-w-full overflow-x-auto">
+          <SegmentedControl
+            aria-label={t('templates.channel')}
+            value={channel}
+            onChange={setChannel}
+            options={channels.map((c) => ({ value: c, label: t(`channel.${c}`), icon: CHANNEL_ICON[c] }))}
+          />
+        </div>
         <SegmentedControl
           aria-label={t('common.language')}
           value={language}

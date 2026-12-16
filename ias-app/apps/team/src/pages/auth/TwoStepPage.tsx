@@ -13,9 +13,10 @@ import {
 import { AuthIcon, AuthLayout, Splash } from '../../components/AuthLayout';
 import { RecoveryCodesList } from '../../components/RecoveryCodes';
 import { useAuth } from '../../auth/AuthProvider';
-import { formatSecret, safeRedirect } from '../../auth/logic';
+import { formatSecret, rememberSignInNotice, safeRedirect } from '../../auth/logic';
 import { ApiError, api } from '../../lib/api';
 import { errorMessage } from '../../lib/errors';
+import { usePageTitle } from '../../lib/title';
 import { useAppT } from '../../i18n';
 
 /** /two-step: set up the authenticator (first sign-in) or enter its code. */
@@ -23,6 +24,7 @@ export function TwoStepPage() {
   const t = useAppT();
   const { phase, who } = useAuth();
   const [enabled, setEnabled] = useState<MfaEnableResponse | null>(null);
+  usePageTitle(t('team.twoStep'));
 
   if (enabled && who) return <RecoveryStep response={enabled} account={who.email} />;
   if (phase === 'loading') return <Splash label={t('auth.loadingSession')} />;
@@ -228,6 +230,7 @@ function StepNumber({ n }: { n: number }) {
 function VerifyStep() {
   const t = useAppT();
   const finish = useFinish();
+  const { signOut } = useAuth();
   const [mode, setMode] = useState<'code' | 'recovery'>('code');
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | undefined>();
@@ -249,6 +252,13 @@ function VerifyStep() {
     try {
       await finish(await api.post<AuthSessionResponse>('/auth/staff/mfa/verify', parsed.data));
     } catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
+        // Too many wrong codes: the API locked the account and ended this session. Another code
+        // here would only get a confusing 401, so go back to sign-in and show the lock (with its time).
+        rememberSignInNotice(errorMessage(err, t('common.errorRetry')));
+        await signOut();
+        return;
+      }
       setFormError(errorMessage(err, t('common.errorRetry')));
       setValue('');
     } finally {
