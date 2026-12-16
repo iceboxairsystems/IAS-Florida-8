@@ -17,7 +17,7 @@ import type { CollectPaymentDialogProps } from './index';
 import { useInvoice, useRecordOfflinePayment, useRefreshAfterPayment } from './api';
 import type { CardOutcome } from './CardPayment';
 import { usePaymentsT, type PaymentsKey } from './i18n';
-import { centsToInput, checkOfflineAmount } from './money';
+import { centsToInput, checkOfflineAmount } from '../../lib/money';
 
 const CardPayment = lazy(() => import('./CardPayment'));
 

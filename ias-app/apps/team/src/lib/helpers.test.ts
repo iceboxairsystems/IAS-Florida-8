@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addMinutesToClock, dayRange, daysBetween, greetingPeriod, localClock, localDate, weekRange, zonedToUtc } from './time';
-import { agingBucket, agingSummary, bpsToPercentText, centsToInput, daysOverdue, parseCentsInput, percentTextToBps } from './money';
+import { agingBucket, agingSummary, bpsToPercentText, centsToInput, checkOfflineAmount, daysOverdue, parseCentsInput, percentTextToBps } from './money';
 import { hexToHsl, techColor } from './colors';
 import { presetRange } from './ranges';
 
@@ -37,16 +37,49 @@ describe('Miami business time', () => {
 });
 
 describe('money helpers', () => {
-  it('parses typed amounts into cents', () => {
-    expect(parseCentsInput('105.93')).toBe(10593);
-    expect(parseCentsInput('$1,050')).toBe(105000);
-    expect(parseCentsInput('12,5')).toBe(1250);
-    expect(parseCentsInput('7')).toBe(700);
-    expect(parseCentsInput('abc')).toBeNull();
-    expect(parseCentsInput('1.234')).toBeNull();
-    expect(parseCentsInput('')).toBeNull();
+  it.each([
+    ['105.93', 10593],
+    ['$1,050', 105000],
+    ['1,250.00', 125000],
+    ['1,250.5', 125050],
+    ['1050.5', 105050],
+    ['105.', 10500],
+    ['.5', 50],
+    [' 20 ', 2000],
+    ['7', 700],
+    ['0', 0],
+    ['12,5', 1250],
+    ['89,99', 8999],
+    ['1.250,00', 125000],
+    ['12.345.678,90', 1234567890],
+    ['$ 1 250,00', 125000],
+  ])('parses %j as %d cents (both decimal conventions)', (text, cents) => {
+    expect(parseCentsInput(text)).toBe(cents);
+  });
+
+  it.each(['', '$', 'abc', '1.234', '1,0500', '1,23,4', '-5', '1e3', '12.3.4', '89,999,', '1234567890', '1.250,000'])(
+    'rejects %j',
+    (text) => {
+      expect(parseCentsInput(text)).toBeNull();
+    },
+  );
+
+  it('formats cents for editing without float drift', () => {
     expect(centsToInput(10593)).toBe('105.93');
+    expect(centsToInput(5)).toBe('0.05');
+    expect(centsToInput(100000)).toBe('1000.00');
+    expect(centsToInput(-5)).toBe('-0.05');
     expect(centsToInput(null)).toBe('');
+    expect(parseCentsInput(centsToInput(33333))).toBe(33333);
+  });
+
+  it('checks offline amounts against the balance', () => {
+    expect(checkOfflineAmount('120', 12000)).toEqual({ cents: 12000, problem: null });
+    expect(checkOfflineAmount('50', 12000)).toEqual({ cents: 5000, problem: null });
+    expect(checkOfflineAmount('1,50', 12000)).toEqual({ cents: 150, problem: null });
+    expect(checkOfflineAmount('0', 12000).problem).toBe('zero');
+    expect(checkOfflineAmount('120.01', 12000).problem).toBe('over_balance');
+    expect(checkOfflineAmount('ten', 12000)).toEqual({ cents: null, problem: 'invalid' });
   });
 
   it('converts percentages and basis points', () => {

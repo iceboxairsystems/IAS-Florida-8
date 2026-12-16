@@ -3,7 +3,7 @@ import { Save } from 'lucide-react';
 import { MANUAL_LINE_KINDS, type EstimateLineDto, type ManualLineKind } from '@ias/shared';
 import { Button, Input, Select, Sheet, Switch, useToast } from '@ias/ui';
 import { apiFieldErrors, errorMessage, type FieldErrors } from '../../../lib/errors';
-import { centsToInput, parseMoneyInput } from '../../payments/money';
+import { centsToInput, parseCentsInput } from '../../../lib/money';
 import { useAddLine, useUpdateLine } from '../api';
 import { useEstimatesT } from '../i18n';
 import { parseQuantity } from './QuantityStepper';
@@ -65,8 +65,8 @@ export function LineSheet({
   const submit = () => {
     const next: FieldErrors = {};
     const quantity = parseQuantity(form.quantity);
-    const price = parseMoneyInput(form.price);
-    const cost = form.cost.trim() ? parseMoneyInput(form.cost) : null;
+    const price = parseCentsInput(form.price);
+    const cost = form.cost.trim() ? parseCentsInput(form.cost) : null;
     if (!form.description.trim()) next.description = t('estimates.line.descriptionRequired');
     if (quantity === null) next.quantity = t('estimates.line.quantityInvalid');
     if (price === null) next.unitPriceCents = t('estimates.line.priceInvalid');
