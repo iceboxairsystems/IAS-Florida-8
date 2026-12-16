@@ -113,14 +113,36 @@ export function firstVisitDue(
 /** Visits are kept scheduled this far ahead (rolling). */
 export const VISIT_HORIZON_MONTHS = 12;
 
+const AVERAGE_MONTH_DAYS = 365.25 / 12;
+
+/** Whole days from `a` to `b` (negative when `b` is earlier). */
+export function daysBetween(a: string, b: string): number {
+  const [ay, am, ad] = parts(a);
+  const [by, bm, bd] = parts(b);
+  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / DAY_MS);
+}
+
 /**
- * Due dates to add so the schedule covers the horizon. The series is
- * anchored on the earliest visit, every `interval` months; only dates after
- * the latest existing visit and not in the past are added.
+ * True when an existing visit falls within half an interval of the cadence
+ * date `due`: that visit counts as the period's visit (it was moved, done early
+ * or added by hand), so the cadence date would be a near-duplicate.
+ */
+export function coveredByExisting(due: string, existing: readonly string[], intervalMonths: number): boolean {
+  const halfIntervalDays = (intervalMonths * AVERAGE_MONTH_DAYS) / 2;
+  return existing.some((e) => Math.abs(daysBetween(due, e)) < halfIntervalDays);
+}
+
+/**
+ * Due dates to add so the schedule covers the horizon. The series is anchored
+ * on `anchor` (the first visit of the membership) every `interval` months. A
+ * cadence date is skipped when any existing visit, open or completed, is within
+ * half an interval of it (see `coveredByExisting`); dates before today are never
+ * added. Gaps in the cadence are filled, so a plan with four visits a year gets
+ * four visits a year even after a visit was moved or added by hand.
  */
 export function nextVisitDates(options: {
   anchor: string;
-  latest: string | null;
+  existing: readonly string[];
   today: string;
   intervalMonths: number;
   horizon: string;
@@ -129,8 +151,8 @@ export function nextVisitDates(options: {
   for (let k = 0; k < 240; k++) {
     const due = addMonths(options.anchor, k * options.intervalMonths);
     if (due > options.horizon) break;
-    if (options.latest !== null && due <= options.latest) continue;
     if (due < options.today) continue;
+    if (coveredByExisting(due, options.existing, options.intervalMonths)) continue;
     out.push(due);
   }
   return out;
