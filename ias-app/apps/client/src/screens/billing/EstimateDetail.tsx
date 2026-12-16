@@ -25,7 +25,7 @@ export function EstimateDetailScreen() {
 
   if (query.isPending) {
     return (
-      <Page {...back} title={<Skeleton className="h-9 w-72" />} width="wide">
+      <Page {...back} title={<Skeleton className="h-9 w-72" />} documentTitle={t('billing.tab.estimates')} width="wide">
         <div className="grid gap-4 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-96 rounded-xl" />
@@ -37,7 +37,7 @@ export function EstimateDetailScreen() {
   if (query.isError) {
     return (
       <Page {...back} title={t('billing.tab.estimates')}>
-        <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+        <LoadError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} missingTitle={t('estimate.notFound')} />
       </Page>
     );
   }

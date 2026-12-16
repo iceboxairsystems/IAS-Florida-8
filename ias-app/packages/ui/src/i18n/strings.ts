@@ -348,7 +348,7 @@ const es: Record<UiStringKey, string> = {
   'membership.deep_freeze.tagline': 'Membresía para hogares',
   'membership.glacier.tagline': 'Mantenimiento comercial',
   'membership.deep_freeze.perk1': '2 mantenimientos al año',
-  'membership.deep_freeze.perk2': '10% en reparaciones',
+  'membership.deep_freeze.perk2': '10% de descuento en reparaciones',
   'membership.deep_freeze.perk3': 'Sin cargo de diagnóstico',
   'membership.glacier.perk1': 'Mantenimiento trimestral',
   'membership.glacier.perk2': 'Fan coils · manejadoras · chillers',

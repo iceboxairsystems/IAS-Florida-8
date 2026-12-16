@@ -41,6 +41,8 @@ export const model3d = defineDictionaries({
     'qr.printHint': '2 × 2 inch label. In the print window choose actual size (100%).',
     'qr.printNow': 'Print',
     'qr.back': 'Back to the unit',
+    'qr.none.title': 'This unit has no QR sticker yet',
+    'qr.none.body': 'Ask your technician to add one on the next visit. You can still see the unit and its history on its page.',
 
     // Scan landing (/q/:token)
     'scan.eyebrow': 'IAS Florida unit',
@@ -95,6 +97,8 @@ export const model3d = defineDictionaries({
     'qr.printHint': 'Etiqueta de 2 × 2 pulgadas. En la ventana de impresión elige tamaño real (100 %).',
     'qr.printNow': 'Imprimir',
     'qr.back': 'Volver al equipo',
+    'qr.none.title': 'Este equipo aún no tiene etiqueta QR',
+    'qr.none.body': 'Pídele a tu técnico que le ponga una en la próxima visita. Mientras tanto puedes ver el equipo y su historial en su página.',
 
     'scan.eyebrow': 'Equipo de IAS Florida',
     'scan.title': 'Este es un equipo de IAS Florida',

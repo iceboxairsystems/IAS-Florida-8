@@ -5,7 +5,7 @@ export const auth = defineDictionaries({
   en: {
     'welcome.eyebrow': 'Miami-Dade & Broward',
     'welcome.title': 'Your cool home, handled.',
-    'welcome.subtitle': 'See your visits and your technician on the way, approve estimates, pay bills and manage Deep Freeze, all in one place.',
+    'welcome.subtitle': 'See your visits and your technician on the way, approve estimates, pay invoices and manage Deep Freeze, all in one place.',
     'welcome.signIn': 'Sign in',
     'welcome.register': 'Create an account',
     'welcome.feature.visits': 'Know when we’re on the way',
@@ -16,6 +16,7 @@ export const auth = defineDictionaries({
     'welcome.feature.signBody': 'Sign estimates on screen. Pay by card or bank.',
     'welcome.emergency': 'AC emergency? We dispatch every day until 10 PM.',
     'welcome.noPassword': 'No password to remember. We send you a code.',
+    'welcome.cardName': 'Your name here',
 
     'signin.title': 'Sign in',
     'signin.subtitle': 'We’ll send you a 6-digit code. No password needed.',
@@ -67,7 +68,7 @@ export const auth = defineDictionaries({
     'register.detailsHint': 'Helps our office find you fast. Example: 1420 Alhambra Cir, Coral Gables 33134',
     'register.detailsPlaceholder': 'Street, city and ZIP, or your company name',
     'register.smsTitle': 'Text me about my visits and account',
-    'register.smsBody': 'I agree that IAS Florida LLC may send text messages about my service requests, appointments, technician arrival, estimates, bills and account to the mobile number above. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of purchase.',
+    'register.smsBody': 'I agree that IAS Florida LLC may send text messages about my service requests, appointments, technician arrival, estimates, invoices and account to the mobile number above. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of purchase.',
     'register.smsNeedsPhone': 'Add a mobile number to get text messages.',
     'register.terms': 'I agree to the {terms} and the {privacy}.',
     'register.termsLink': 'Terms of Service',
@@ -85,7 +86,7 @@ export const auth = defineDictionaries({
     'pending.next': 'What happens next',
     'pending.step1': 'We check your details and find your address.',
     'pending.step2': 'We text or email you when your account is ready.',
-    'pending.step3': 'Then you’ll see your home, visits, estimates and bills here.',
+    'pending.step3': 'Then you’ll see your home, visits, estimates and invoices here.',
     'pending.hours': 'Office hours: {hours}.',
     'pending.check': 'Check again',
     'pending.stillPending': 'Still in review. We’ll let you know as soon as it’s ready.',
@@ -108,6 +109,7 @@ export const auth = defineDictionaries({
     'welcome.feature.signBody': 'Firma presupuestos en pantalla. Paga con tarjeta o cuenta bancaria.',
     'welcome.emergency': '¿Emergencia con el aire? Despachamos todos los días hasta las 10 PM.',
     'welcome.noPassword': 'Sin contraseñas. Te enviamos un código.',
+    'welcome.cardName': 'Tu nombre aquí',
 
     'signin.title': 'Entrar',
     'signin.subtitle': 'Te enviamos un código de 6 dígitos. No necesitas contraseña.',

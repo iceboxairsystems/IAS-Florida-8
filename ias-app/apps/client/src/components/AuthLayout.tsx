@@ -13,7 +13,8 @@ export function AuthLayout({ children, wide = false, className }: { children: Re
   const t = useAppT();
   const f = useFormatters();
   return (
-    <div className="relative flex min-h-dvh flex-col bg-bg text-fg">
+    // overflow-x-clip: the Welcome card's tilt and glow may poke past the edge on phones; nothing here scrolls sideways.
+    <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-bg text-fg">
       <AuroraBackground />
       <header className="relative z-[2] pt-safe px-safe">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6">

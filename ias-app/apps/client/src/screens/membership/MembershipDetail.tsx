@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { AlertTriangle, CalendarCheck2, CalendarClock, CircleCheck, CreditCard, Info, Plus } from 'lucide-react';
 import { MEMBERSHIP_CANCEL_REASONS, type MembershipCancelReason, type MembershipDto } from '@ias/shared';
 import {
@@ -16,6 +16,7 @@ import {
   cn,
   useFormatters,
   useI18n,
+  useNow,
   useToast,
 } from '@ias/ui';
 import { usePaymentMethods } from '../../api/billing';
@@ -26,6 +27,7 @@ import { Page, Section } from '../../components/Page';
 import { LoadError, useErrorMessage } from '../../components/QueryState';
 import { expiryState, paymentMethodLabel } from '../../lib/billing';
 import { COMPANY, telHref } from '../../lib/config';
+import { membershipChargeDate, membershipMissingPayment, membershipVisitStats } from '../../lib/membership';
 import { useAppT } from '../../i18n';
 import { DeepFreezeBenefits } from './Benefits';
 
@@ -43,7 +45,7 @@ export function MembershipDetailScreen() {
   if (query.isError) {
     return (
       <Page title={t('mem.title')}>
-        <LoadError error={query.error} onRetry={() => void query.refetch()} />
+        <LoadError error={query.error} onRetry={() => void query.refetch()} missingTitle={t('mem.notFound')} />
       </Page>
     );
   }
@@ -54,15 +56,24 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
   const t = useAppT();
   const f = useFormatters();
   const { language } = useI18n();
+  const now = useNow();
+  const navigate = useNavigate();
   const me = usePortalMe();
+  const methods = usePaymentMethods();
   const [canceling, setCanceling] = useState(false);
   const [changing, setChanging] = useState(false);
   const deepFreeze = m.plan === 'deep_freeze';
   const canceled = m.status === 'canceled';
   const troubled = m.status === 'past_due' || m.status === 'paused';
-  const done = m.visits.filter((v) => v.completedAt).length;
   const visits = [...m.visits].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  const chargeDate = m.status === 'pending' ? m.firstChargeAt : m.currentPeriodEnd;
+  const chargeDate = membershipChargeDate(m);
+  // Nothing to charge on the next billing date: warn now, and lead straight to the fix.
+  const missingPayment = membershipMissingPayment(m);
+  const usableMethods = (methods.data ?? []).filter((x) => (x.type === 'card' || x.type === 'us_bank_account') && expiryState(x) !== 'expired');
+  const addOrChooseMethod = () => {
+    if (usableMethods.length) setChanging(true);
+    else void navigate(`/payment-methods/new?return=/memberships/${m.id}`);
+  };
 
   return (
     <Page title={t('mem.title')} eyebrow={t(`membership.${m.plan}`)} subtitle={m.property ? addressToString(m.property) : undefined} width="medium">
@@ -77,7 +88,7 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
             priceCents={m.priceCents}
             interval={m.billingInterval === 'quarter' ? 'quarter' : 'month'}
             nextVisit={m.nextMaintenanceDue ?? undefined}
-            visits={{ used: done, total: Math.max(m.visitsPerYear, m.visits.length) }}
+            visits={membershipVisitStats(m, now)}
           />
           {m.benefitsActive && !canceled ? (
             <p className="flex items-center gap-2 text-sm font-semibold text-success">
@@ -97,6 +108,19 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
               </p>
               <Button size="sm" variant="secondary" className="self-start" onClick={() => setChanging(true)} iconLeft={<CreditCard aria-hidden />}>
                 {t('mem.changePayment')}
+              </Button>
+            </Card>
+            </Rise>
+          ) : null}
+          {missingPayment ? (
+            <Rise>
+            <Card role="status" className="flex flex-col gap-3 border-warning/40 bg-warning/8">
+              <p className="flex items-start gap-2 text-sm font-semibold text-fg">
+                <AlertTriangle aria-hidden className="mt-0.5 size-4.5 shrink-0 text-warning" />
+                {chargeDate ? t('mem.noPayment.body', { date: f.date(chargeDate, 'medium') }) : t('mem.noPayment.bodyNoDate')}
+              </p>
+              <Button size="sm" className="self-start" onClick={addOrChooseMethod} loading={methods.isPending} iconLeft={<CreditCard aria-hidden />}>
+                {usableMethods.length ? t('mem.noPayment.choose') : t('mem.join.addMethod')}
               </Button>
             </Card>
             </Rise>
@@ -162,14 +186,14 @@ function MembershipView({ membership: m }: { membership: MembershipDto }) {
           {!canceled ? (
             <Rise>
             <Section title={t('mem.payment')} id="payment">
-              <div className="surface-lift flex items-center gap-3 rounded-xl border border-border bg-surface-1 p-4">
+              <div className="surface-lift flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-1 p-4">
                 <CreditCard aria-hidden className="size-5 text-subtle" />
                 <span className="min-w-0 flex-1 font-semibold text-fg tabular-nums">
                   {m.paymentMethod ? paymentMethodLabel({ type: m.paymentMethod.type, brand: m.paymentMethod.brand, last4: m.paymentMethod.last4 }, language) : t('mem.noPayment')}
                 </span>
                 {deepFreeze ? (
-                  <Button variant="ghost" size="sm" onClick={() => setChanging(true)}>
-                    {t('mem.changePayment')}
+                  <Button variant={m.paymentMethod ? 'ghost' : 'secondary'} size="sm" className="ml-auto" onClick={m.paymentMethod ? () => setChanging(true) : addOrChooseMethod}>
+                    {m.paymentMethod ? t('mem.changePayment') : t('mem.addPayment')}
                   </Button>
                 ) : null}
               </div>

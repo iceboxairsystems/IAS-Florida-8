@@ -1,6 +1,6 @@
 /** Helpers for visits (jobs) as the customer sees them. Times are Miami time. */
 import type { JobStatus, JobType, ServiceRequestKind } from '@ias/shared';
-import { zonedParts, type DateLike } from '@ias/ui';
+import { addDays, zonedParts, type DateLike } from '@ias/ui';
 
 /** Progress steps shown on a visit: booked → on the way → working → done. */
 export const VISIT_STAGES = ['scheduled', 'en_route', 'in_progress', 'completed'] as const;
@@ -44,6 +44,15 @@ export function dayPart(now: DateLike = new Date()): DayPart {
   if (hour >= 5 && hour < 12) return 'morning';
   if (hour >= 12 && hour < 18) return 'afternoon';
   return 'evening';
+}
+
+/** 'today' or 'tomorrow' when the moment falls on that Miami day, otherwise null. */
+export function relativeDay(value: DateLike, now: DateLike = new Date()): 'today' | 'tomorrow' | null {
+  const day = zonedParts(value).date;
+  const today = zonedParts(now).date;
+  if (day === today) return 'today';
+  if (day === addDays(today, 1)) return 'tomorrow';
+  return null;
 }
 
 /** "María Rodríguez" → "María". */

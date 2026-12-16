@@ -214,10 +214,13 @@ function AutopaySection({ methods }: { methods: SavedPaymentMethodDto[] }) {
             {usable.length === 0 ? (
               <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border-strong/60 p-4">
                 <p className="text-sm text-muted">{t('autopay.needMethod')}</p>
-                <Link to="/payment-methods/new" className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
-                  <Plus aria-hidden />
-                  {t('methods.add')}
-                </Link>
+                {/* With no methods at all, the empty state above already offers to add one. */}
+                {methods.length ? (
+                  <Link to="/payment-methods/new" className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
+                    <Plus aria-hidden />
+                    {t('methods.add')}
+                  </Link>
+                ) : null}
               </div>
             ) : (
               <>

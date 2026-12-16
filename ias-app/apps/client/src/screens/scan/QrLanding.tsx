@@ -11,6 +11,7 @@ import { useSession } from '../../lib/auth';
 import { COMPANY, telHref } from '../../lib/config';
 import type { SignInLocationState } from '../auth/SignIn';
 import { useAppT } from '../../i18n';
+import { usePageTitle } from '../../lib/title';
 
 /**
  * /q/:token — where a unit's QR sticker leads. Signed in: opens the unit's
@@ -32,6 +33,7 @@ export function QrLandingScreen() {
 function ScanResolve({ token }: { token: string | null }) {
   const t = useAppT();
   const lookup = useQrLookup(token);
+  usePageTitle(t('scan.opening'));
 
   if (!token) return <NotYours />;
   if (lookup.data) return <Navigate to={`/equipment/${lookup.data.equipmentId}`} replace />;
@@ -77,6 +79,7 @@ function ScanBadge() {
 function ScanWelcome({ path }: { path: string }) {
   const t = useAppT();
   const f = useFormatters();
+  usePageTitle(t('scan.title'));
   const state: SignInLocationState = { from: path };
   return (
     <AuthLayout>
@@ -114,6 +117,7 @@ function ScanWelcome({ path }: { path: string }) {
 function NotYours() {
   const t = useAppT();
   const f = useFormatters();
+  usePageTitle(t('scan.notYours.title'));
   return (
     <AuthLayout>
       <div className="flex flex-1 flex-col justify-center py-4 sm:py-8">

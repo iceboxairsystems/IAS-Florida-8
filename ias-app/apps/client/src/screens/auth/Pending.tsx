@@ -8,6 +8,7 @@ import { AuthCard, AuthLayout } from '../../components/AuthLayout';
 import { useSession } from '../../lib/auth';
 import { hoursText } from '../../lib/billing';
 import { COMPANY, telHref } from '../../lib/config';
+import { usePageTitle } from '../../lib/title';
 import { firstName } from '../../lib/visits';
 import { useAppT } from '../../i18n';
 
@@ -20,6 +21,7 @@ export function PendingScreen() {
   const session = useSession();
   const [checking, setChecking] = useState(false);
   const [stillPending, setStillPending] = useState(false);
+  usePageTitle(session.status === 'blocked' ? t('blocked.title') : t('pending.title'));
 
   // Look again every minute while this screen is open.
   useEffect(() => {

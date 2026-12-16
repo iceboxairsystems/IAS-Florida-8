@@ -23,6 +23,7 @@ import {
   type VerifyErrorKind,
 } from '../../lib/signin';
 import { useAppT } from '../../i18n';
+import { usePageTitle } from '../../lib/title';
 
 /** Router state other screens pass to /sign-in. */
 export interface SignInLocationState {
@@ -71,6 +72,8 @@ export function SignInScreen() {
       at: Date.now(),
     });
   });
+
+  usePageTitle(state.step === 'code' ? t('code.title') : t('signin.title'));
 
   // After a successful code: store the session and go where the person was heading.
   const finish = async (response: AuthSessionResponse) => {

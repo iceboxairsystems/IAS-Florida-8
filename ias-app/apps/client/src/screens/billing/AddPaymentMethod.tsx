@@ -44,10 +44,12 @@ export function AddPaymentMethodScreen() {
       .catch(() => setStripeError(true));
   }, [setup.data]);
 
+  const unavailable = setup.isError && setup.error instanceof ApiError && setup.error.status === 503;
   return (
-    <Page title={t('addMethod.title')} subtitle={t('addMethod.subtitle')} backTo={back} width="narrow">
+    // No "saved securely with Stripe" promise above a notice that online payments are off.
+    <Page title={t('addMethod.title')} subtitle={unavailable ? undefined : t('addMethod.subtitle')} backTo={back} width="narrow">
       {setup.isError ? (
-        setup.error instanceof ApiError && setup.error.status === 503 ? (
+        unavailable ? (
           <PaymentsUnavailable />
         ) : (
           <LoadError error={setup.error} onRetry={() => mutate()} />

@@ -28,12 +28,15 @@ import { CardSkeletons, LoadError } from '../components/QueryState';
 import { Section } from '../components/Page';
 import { VisitCard } from '../components/VisitCard';
 import { BuildingModel } from '../model3d/BuildingModel';
-import { billState, estimateAwaitsDecision, isPayable, sortBills, totalOwedCents } from '../lib/billing';
-import { dayPart, firstName, isLiveStatus } from '../lib/visits';
+import { billState, estimateAwaitsDecision, isPayable, percentFromBps, sortBills, totalOwedCents } from '../lib/billing';
+import { membershipChargeDate, membershipMissingPayment, membershipVisitStats } from '../lib/membership';
+import { usePageTitle } from '../lib/title';
+import { dayPart, firstName, isLiveStatus, relativeDay } from '../lib/visits';
 import { useAppT } from '../i18n';
 
 export function HomeScreen() {
   const t = useAppT();
+  usePageTitle(t('nav.home'));
   const f = useFormatters();
   const now = useNow();
   const me = usePortalMe();
@@ -53,9 +56,12 @@ export function HomeScreen() {
   const owed = totalOwedCents(unpaid);
   const membership = pickMembership(memberships.data);
   const pastDue = membership && (membership.status === 'past_due' || membership.status === 'paused');
+  // An active membership with nothing to charge: the next charge would fail, so say it before it does.
+  const missingPayment = membership ? membershipMissingPayment(membership) : false;
+  const chargeDate = membership ? membershipChargeDate(membership) : null;
 
   const live = nextVisit.data ? isLiveStatus(nextVisit.data.status) : false;
-  const actionCount = (unpaid.length > 0 ? 1 : 0) + (waitingEstimates.length > 0 ? 1 : 0) + (pastDue ? 1 : 0);
+  const actionCount = (unpaid.length > 0 ? 1 : 0) + (waitingEstimates.length > 0 ? 1 : 0) + (pastDue ? 1 : 0) + (missingPayment ? 1 : 0);
   const needsAction = actionCount > 0;
   // The summary already says whether anything is pending: hold the space while the details load.
   const expectedActions = data
@@ -64,14 +70,19 @@ export function HomeScreen() {
       (data.membership && (data.membership.status === 'past_due' || data.membership.status === 'paused') ? 1 : 0)
     : 0;
   const actionsLoading = expectedActions > 0 && !needsAction && (invoices.isPending || estimates.isPending || memberships.isPending);
+  const window = nextVisit.data?.window ?? null;
+  // "today, 1–3 PM" and "tomorrow, 8–10 AM" instead of repeating the date in the eyebrow.
+  const windowDay = window ? relativeDay(window.start, now) : null;
   const summary = live
     ? t('home.summary.live')
     : needsAction
       ? actionCount === 1
         ? t('home.summary.actionOne')
         : t('home.summary.action')
-      : nextVisit.data?.window
-        ? t('home.summary.next', { date: f.date(nextVisit.data.window.start, 'day') })
+      : window
+        ? windowDay
+          ? t(`home.summary.${windowDay}`, { time: f.timeRange(window.start, window.end) })
+          : t('home.summary.next', { date: f.date(window.start, 'day') })
         : t('home.summary.calm');
 
   if (home.isError && !data) {
@@ -111,6 +122,20 @@ export function HomeScreen() {
                       body={t('home.alert.membership.body')}
                       to={`/memberships/${membership.id}`}
                       action={t('home.alert.membership.action')}
+                    />
+                  ) : null}
+                  {missingPayment && membership ? (
+                    <Alert
+                      tone="ice"
+                      icon={<CreditCard aria-hidden />}
+                      title={t('home.alert.membershipPayment.title')}
+                      body={
+                        chargeDate
+                          ? t('home.alert.membershipPayment.body', { date: f.date(chargeDate, 'medium') })
+                          : t('home.alert.membershipPayment.bodyNoDate')
+                      }
+                      to={`/memberships/${membership.id}`}
+                      action={t('home.alert.membershipPayment.action')}
                     />
                   ) : null}
                   {unpaid.length ? (
@@ -219,10 +244,7 @@ export function HomeScreen() {
                     priceCents={membership.priceCents}
                     interval={membership.billingInterval === 'quarter' ? 'quarter' : 'month'}
                     nextVisit={membership.nextMaintenanceDue ?? undefined}
-                    visits={{
-                      used: membership.visits.filter((v) => v.completedAt).length,
-                      total: Math.max(membership.visitsPerYear, membership.visits.length),
-                    }}
+                    visits={membershipVisitStats(membership, now)}
                     footer={
                       <Link
                         to={`/memberships/${membership.id}`}
@@ -382,6 +404,7 @@ function JoinInvite() {
   const t = useAppT();
   const f = useFormatters();
   const price = f.money(business.deepFreezeMonthlyCents).replace(/\.00$/, '');
+  const perkVars = { count: business.deepFreezeVisitsPerYear, pct: percentFromBps(business.memberRepairDiscountBps) };
   return (
     <Card variant="featured" padding="lg" className="surface-lift overflow-hidden">
       <span aria-hidden className="pointer-events-none absolute -top-24 -right-20 size-64 rounded-full bg-primary/16 blur-3xl" />
@@ -401,7 +424,7 @@ function JoinInvite() {
               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
                 <Check aria-hidden className="size-3" strokeWidth={3.2} />
               </span>
-              {t(key)}
+              {t(key, perkVars)}
             </li>
           ))}
         </ul>

@@ -9,6 +9,7 @@ import { ApiError, api } from '../../lib/api';
 import { LINKS } from '../../lib/config';
 import { formatPhoneInput, parseContact, type ContactPayload } from '../../lib/signin';
 import { useAppT } from '../../i18n';
+import { usePageTitle } from '../../lib/title';
 import type { SignInLocationState } from './SignIn';
 
 interface FormState {
@@ -26,6 +27,7 @@ type Errors = Partial<Record<'name' | 'phone' | 'email' | 'terms' | 'form', stri
 /** New customer sign-up → code → "we're reviewing your account". */
 export function RegisterScreen() {
   const t = useAppT();
+  usePageTitle(t('register.title'));
   const navigate = useNavigate();
   const { language, setLanguage } = useI18n();
   const [form, setForm] = useState<FormState>({

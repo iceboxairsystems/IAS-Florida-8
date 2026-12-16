@@ -17,6 +17,7 @@ export const property = defineDictionaries({
     'myHome.retired': 'Retired units',
 
     'equipment.title': 'Equipment',
+    'equipment.notFound': 'We can’t find this unit',
     'equipment.specs': 'Details',
     'equipment.seer': 'Efficiency',
     'equipment.seerValue': '{value} SEER',
@@ -75,6 +76,7 @@ export const property = defineDictionaries({
     'myHome.retired': 'Equipos retirados',
 
     'equipment.title': 'Equipo',
+    'equipment.notFound': 'No encontramos este equipo',
     'equipment.specs': 'Detalles',
     'equipment.seer': 'Eficiencia',
     'equipment.seerValue': '{value} SEER',

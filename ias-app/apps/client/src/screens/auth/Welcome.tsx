@@ -7,11 +7,13 @@ import { AuthLayout } from '../../components/AuthLayout';
 import { IconTile } from '../../components/IconTile';
 import { IntroSplash } from '../../components/IntroSplash';
 import { useAppT } from '../../i18n';
+import { usePageTitle } from '../../lib/title';
 
 /** First screen: what the app does, sign in or create an account. */
 export function WelcomeScreen() {
   const business = useBusiness();
   const t = useAppT();
+  usePageTitle(null);
   const features = [
     { icon: <BellRing aria-hidden />, tone: 'ice' as const, title: t('welcome.feature.visits'), body: t('welcome.feature.visitsBody') },
     { icon: <Snowflake aria-hidden />, tone: 'mint' as const, title: t('welcome.feature.home'), body: t('welcome.feature.homeBody') },
@@ -82,11 +84,11 @@ export function WelcomeScreen() {
             style={{ transformStyle: 'preserve-3d' }}
             className="relative"
           >
+            {/* A sample card: no real (or invented) person on the public first screen. */}
             <MembershipCard
               plan="deep_freeze"
               status="active"
-              memberName="María Rodríguez"
-              memberSince="2025-08-03"
+              memberName={t('welcome.cardName')}
               priceCents={business.deepFreezeMonthlyCents}
               className="relative"
             />

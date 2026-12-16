@@ -12,17 +12,18 @@ import { Page } from '../../components/Page';
 import { useErrorMessage } from '../../components/QueryState';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/auth';
+import { usePageTitle } from '../../lib/title';
 import { useAppT } from '../../i18n';
 
 /** Self-service account deletion (App Store / Google Play requirement). Works for pending accounts too. */
 export function DeleteAccountScreen() {
   const session = useSession();
-  const [deleted, setDeleted] = useState<string | null>(null);
-  if (deleted === null) {
+  const [deleted, setDeleted] = useState(false);
+  if (!deleted) {
     if (session.status === 'loading') return <Splash />;
     if (session.status === 'signedOut' || session.status === 'error') return <Navigate to="/welcome" replace />;
   }
-  const content = <DeleteAccount onDeleted={setDeleted} deletedMessage={deleted} active={session.status === 'active'} />;
+  const content = <DeleteAccount onDeleted={() => setDeleted(true)} deleted={deleted} active={session.status === 'active'} />;
   if (session.status === 'active' && !deleted) return <ClientShell>{content}</ClientShell>;
   return (
     <AuthLayout>
@@ -31,8 +32,9 @@ export function DeleteAccountScreen() {
   );
 }
 
-function DeleteAccount({ onDeleted, deletedMessage, active }: { onDeleted: (message: string) => void; deletedMessage: string | null; active: boolean }) {
+function DeleteAccount({ onDeleted, deleted, active }: { onDeleted: () => void; deleted: boolean; active: boolean }) {
   const t = useAppT();
+  usePageTitle(deleted ? t('delete.done.title') : t('delete.title'));
   const navigate = useNavigate();
   const session = useSession();
   const errorMessage = useErrorMessage();
@@ -43,14 +45,15 @@ function DeleteAccount({ onDeleted, deletedMessage, active }: { onDeleted: (mess
   const word = t('delete.word');
   const hasMembership = memberships.data?.some((m) => m.status !== 'canceled' && !m.cancelAtPeriodEnd);
 
-  if (deletedMessage !== null) {
+  if (deleted) {
+    // The sentence lives here, in the language the person is reading (the API answers in the profile's language).
     return (
       <Card variant="glass" padding="lg" className="surface-lift text-center">
         <DrawnCheck size={80} className="mx-auto text-success" />
         <h1 role="status" className="mt-4 font-display text-title font-normal text-fg">
           {t('delete.done.title')}
         </h1>
-        {deletedMessage ? <p className="mx-auto mt-2 max-w-md text-[0.9375rem] text-muted">{deletedMessage}</p> : null}
+        <p className="mx-auto mt-2 max-w-md text-[0.9375rem] text-muted">{t('delete.done.body')}</p>
         <Button
           size="lg"
           className="mt-6"
@@ -73,8 +76,8 @@ function DeleteAccount({ onDeleted, deletedMessage, active }: { onDeleted: (mess
     }
     setBusy(true);
     try {
-      const result = await api.delete<AccountDeletedResponse>('/auth/portal/account');
-      onDeleted(result.message);
+      await api.delete<AccountDeletedResponse>('/auth/portal/account');
+      onDeleted();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
