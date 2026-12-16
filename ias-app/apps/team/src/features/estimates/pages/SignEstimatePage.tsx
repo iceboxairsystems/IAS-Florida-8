@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   Check,
@@ -223,39 +223,37 @@ function SignFlow({
         step={step}
         onBack={step === 'sign' ? () => go('review') : undefined}
       />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={step}
-          initial={{ opacity: 0, x: 24 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -24 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-1 flex-col"
-        >
-          {blocked ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 py-16 text-center">
-              <Lock aria-hidden className="size-10 text-warning" />
-              <h1 id="sign-title" className="font-display text-title">
-                {blocked}
-              </h1>
-              <Button size="lg" onClick={onExit}>
-                {t('estimates.sign.close')}
-              </Button>
-            </div>
-          ) : step === 'done' ? (
-            <DoneStep estimate={estimate} onExit={onExit} exitTo={exitTo} />
-          ) : step === 'review' ? (
-            <ReviewStep
-              estimate={estimate}
-              option={option}
-              onOption={setOptionId}
-              onContinue={() => go('sign')}
-            />
-          ) : option ? (
-            <SignStep estimate={estimate} option={option} onSigned={() => go('done')} />
-          ) : null}
-        </motion.div>
-      </AnimatePresence>
+      {/* Each step slides in on its own; the next step never waits for the previous one to animate out. */}
+      <motion.div
+        key={step}
+        initial={{ opacity: 0, x: 24 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="flex flex-1 flex-col"
+      >
+        {blocked ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 py-16 text-center">
+            <Lock aria-hidden className="size-10 text-warning" />
+            <h1 id="sign-title" className="font-display text-title">
+              {blocked}
+            </h1>
+            <Button size="lg" onClick={onExit}>
+              {t('estimates.sign.close')}
+            </Button>
+          </div>
+        ) : step === 'done' ? (
+          <DoneStep estimate={estimate} onExit={onExit} exitTo={exitTo} />
+        ) : step === 'review' ? (
+          <ReviewStep
+            estimate={estimate}
+            option={option}
+            onOption={setOptionId}
+            onContinue={() => go('sign')}
+          />
+        ) : option ? (
+          <SignStep estimate={estimate} option={option} onSigned={() => go('done')} />
+        ) : null}
+      </motion.div>
       <span className="sr-only" aria-live="polite">
         {step === 'sign'
           ? t('estimates.sign.stepSign')
@@ -431,7 +429,9 @@ function ReviewStep({
           role="alert"
           className="rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm font-semibold text-fg"
         >
-          {t('estimates.send.unpricedLines', { names: unpriced.map((l) => l.description).join(', ') })}
+          {t('estimates.send.unpricedLines', {
+            names: unpriced.map((l) => l.description).join(', '),
+          })}
         </p>
       ) : null}
       {error ? (
@@ -449,7 +449,12 @@ function ReviewStep({
           fullWidth
           className="h-16 text-lg shadow-pop"
           onClick={proceed}
-          disabled={!option || option.lines.length === 0 || unpriced.length > 0 || (draft && empty.length > 0)}
+          disabled={
+            !option ||
+            option.lines.length === 0 ||
+            unpriced.length > 0 ||
+            (draft && empty.length > 0)
+          }
           loading={send.isPending}
           iconLeft={<PenLine aria-hidden />}
         >
@@ -625,7 +630,11 @@ function DoneStep({
       <motion.div
         variants={{
           hidden: { scale: 0.5, opacity: 0 },
-          show: { scale: 1, opacity: 1, transition: { type: 'spring', stiffness: 300, damping: 16 } },
+          show: {
+            scale: 1,
+            opacity: 1,
+            transition: { type: 'spring', stiffness: 300, damping: 16 },
+          },
         }}
         className="relative grid size-28 place-items-center"
       >
@@ -656,7 +665,10 @@ function DoneStep({
         </p>
       </motion.div>
       {option ? (
-        <motion.div variants={item} className="w-full rounded-xl border border-border bg-surface-1/85 p-4 text-left">
+        <motion.div
+          variants={item}
+          className="w-full rounded-xl border border-border bg-surface-1/85 p-4 text-left"
+        >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-caption font-semibold text-subtle">
@@ -672,7 +684,12 @@ function DoneStep({
       <motion.div
         variants={{
           hidden: { opacity: 0, scale: 1.25, rotate: -5 },
-          show: { opacity: 1, scale: 1, rotate: 0, transition: { type: 'spring', stiffness: 380, damping: 22 } },
+          show: {
+            opacity: 1,
+            scale: 1,
+            rotate: 0,
+            transition: { type: 'spring', stiffness: 380, damping: 22 },
+          },
         }}
         className="relative w-full rounded-xl border border-success/35 bg-success/8 p-4 text-left shadow-[0_0_0_1px_rgb(52_211_153/0.12),0_20px_50px_-24px_rgb(16_185_129/0.6)]"
       >

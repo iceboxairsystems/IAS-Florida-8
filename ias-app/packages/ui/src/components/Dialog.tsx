@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { useExitFallback } from '../lib/useExitFallback';
 import { X } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { useModalBehavior } from '../lib/modal';
@@ -43,7 +44,9 @@ export interface DialogProps {
 export function Dialog(props: DialogProps) {
   return (
     <Portal>
-      <AnimatePresence>{props.open ? <DialogLayer key="dialog" {...props} /> : null}</AnimatePresence>
+      <AnimatePresence>
+        {props.open ? <DialogLayer key="dialog" {...props} /> : null}
+      </AnimatePresence>
     </Portal>
   );
 }
@@ -65,13 +68,22 @@ function DialogLayer({
 }: DialogProps) {
   const t = useT();
   const present = useIsPresent();
+  // Leaving: never blocks the page, and hides itself if the exit animation does not finish.
+  const { exiting, gone } = useExitFallback();
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
   useModalBehavior(panelRef, { open: present, onClose, initialFocusRef, closeOnEsc });
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6">
+    <div
+      aria-hidden={exiting || undefined}
+      className={cn(
+        'fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6',
+        exiting && 'pointer-events-none',
+        gone && 'hidden',
+      )}
+    >
       <motion.div
         aria-hidden
         className="absolute inset-0 bg-overlay backdrop-blur-[6px]"
@@ -102,7 +114,10 @@ function DialogLayer({
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             {icon}
             <div className="flex flex-col gap-1">
-              <h2 id={titleId} className="font-display text-[1.5rem] leading-tight font-normal text-fg">
+              <h2
+                id={titleId}
+                className="font-display text-[1.5rem] leading-tight font-normal text-fg"
+              >
                 {title}
               </h2>
               {description ? (
@@ -124,7 +139,9 @@ function DialogLayer({
             </button>
           ) : null}
         </div>
-        {children ? <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-6">{children}</div> : null}
+        {children ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-6">{children}</div>
+        ) : null}
         {footer ? (
           <div className="flex flex-col-reverse gap-2.5 border-t border-border bg-surface-1 px-5 pt-4 pb-[max(1rem,var(--ias-safe-bottom))] sm:flex-row sm:justify-end sm:px-6 sm:pb-5 [&>*]:w-full sm:[&>*]:w-auto">
             {footer}

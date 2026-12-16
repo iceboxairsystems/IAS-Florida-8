@@ -1,5 +1,6 @@
 import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion, useDragControls, useIsPresent, type PanInfo } from 'motion/react';
+import { useExitFallback } from '../lib/useExitFallback';
 import { X } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { useIsDesktop } from '../lib/hooks';
@@ -48,6 +49,8 @@ function SheetLayer({
 }: SheetProps) {
   const t = useT();
   const present = useIsPresent();
+  // Leaving: never blocks the page, and hides itself if the exit animation does not finish.
+  const { exiting, gone } = useExitFallback();
   const isDesktop = useIsDesktop();
   const panelRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
@@ -64,7 +67,10 @@ function SheetLayer({
   };
 
   return (
-    <div className="fixed inset-0 z-[80]">
+    <div
+      aria-hidden={exiting || undefined}
+      className={cn('fixed inset-0 z-[80]', exiting && 'pointer-events-none', gone && 'hidden')}
+    >
       <motion.div
         aria-hidden
         className="absolute inset-0 bg-overlay backdrop-blur-[4px]"
@@ -96,7 +102,11 @@ function SheetLayer({
           'absolute flex flex-col border-border bg-surface-1 shadow-pop outline-none',
           bottom
             ? 'inset-x-0 bottom-0 max-h-[92dvh] rounded-t-2xl border-t'
-            : cn('inset-y-0 max-w-full', widthClass[width], resolved === 'right' ? 'right-0 border-l' : 'left-0 border-r'),
+            : cn(
+                'inset-y-0 max-w-full',
+                widthClass[width],
+                resolved === 'right' ? 'right-0 border-l' : 'left-0 border-r',
+              ),
           className,
         )}
       >
@@ -104,35 +114,46 @@ function SheetLayer({
           onPointerDown={bottom ? (e) => dragControls.start(e) : undefined}
           className={cn(bottom && 'cursor-grab touch-none active:cursor-grabbing')}
         >
-        {bottom ? (
-          <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
-            <span className="h-1.5 w-11 rounded-full bg-fg/20" />
-          </div>
-        ) : null}
-        <div className={cn('flex items-start gap-3 px-5', bottom ? 'pt-2 pb-3' : 'pt-[max(1.25rem,var(--ias-safe-top))] pb-4 sm:px-6')}>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 id={titleId} className="font-display text-[1.375rem] leading-tight font-normal text-fg">
-              {title}
-            </h2>
-            {description ? (
-              <p id={descId} className="text-sm text-muted">
-                {description}
-              </p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('ui.close')}
-              data-modal-close=""
-            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-subtle transition-colors hover:bg-fg/8 hover:text-fg"
+          {bottom ? (
+            <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
+              <span className="h-1.5 w-11 rounded-full bg-fg/20" />
+            </div>
+          ) : null}
+          <div
+            className={cn(
+              'flex items-start gap-3 px-5',
+              bottom ? 'pt-2 pb-3' : 'pt-[max(1.25rem,var(--ias-safe-top))] pb-4 sm:px-6',
+            )}
           >
-            <X aria-hidden className="size-5" />
-          </button>
-        </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h2
+                id={titleId}
+                className="font-display text-[1.375rem] leading-tight font-normal text-fg"
+              >
+                {title}
+              </h2>
+              {description ? (
+                <p id={descId} className="text-sm text-muted">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('ui.close')}
+              data-modal-close=""
+              className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-subtle transition-colors hover:bg-fg/8 hover:text-fg"
+            >
+              <X aria-hidden className="size-5" />
+            </button>
+          </div>
         </div>
         <div
-          className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6', !footer && 'pb-[max(1.25rem,var(--ias-safe-bottom))]')}
+          className={cn(
+            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6',
+            !footer && 'pb-[max(1.25rem,var(--ias-safe-bottom))]',
+          )}
         >
           {children}
         </div>

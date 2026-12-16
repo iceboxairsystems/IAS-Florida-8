@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 import { LANGUAGES, type Language } from '@ias/shared';
 import { cn } from '../lib/cn';
@@ -20,7 +20,10 @@ export function LanguageToggle({ size = 'sm', className }: LanguageToggleProps) 
     <div
       role="group"
       aria-label={t('language.label')}
-      className={cn('inline-flex rounded-pill border border-border bg-surface-2/70 p-1 pointer-coarse:p-0.5', className)}
+      className={cn(
+        'inline-flex rounded-pill border border-border bg-surface-2/70 p-1 pointer-coarse:p-0.5',
+        className,
+      )}
     >
       {LANGUAGES.map((lang: Language) => {
         const active = lang === language;
@@ -93,22 +96,20 @@ export function ThemeToggle({ variant = 'icon', className }: ThemeToggleProps) {
         className,
       )}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={theme}
-          initial={{ y: 14, opacity: 0, rotate: -40 }}
-          animate={{ y: 0, opacity: 1, rotate: 0 }}
-          exit={{ y: -14, opacity: 0, rotate: 40 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="grid place-items-center"
-        >
-          {theme === 'dark' ? (
-            <Sun aria-hidden className="size-5 text-sunset" />
-          ) : (
-            <Moon aria-hidden className="size-5 text-primary" />
-          )}
-        </motion.span>
-      </AnimatePresence>
+      {/* The new icon rolls in on its own; it never waits for the old one to roll out. */}
+      <motion.span
+        key={theme}
+        initial={{ y: 14, opacity: 0, rotate: -40 }}
+        animate={{ y: 0, opacity: 1, rotate: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="grid place-items-center"
+      >
+        {theme === 'dark' ? (
+          <Sun aria-hidden className="size-5 text-sunset" />
+        ) : (
+          <Moon aria-hidden className="size-5 text-primary" />
+        )}
+      </motion.span>
     </button>
   );
 }

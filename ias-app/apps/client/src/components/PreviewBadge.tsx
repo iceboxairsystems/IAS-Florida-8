@@ -13,20 +13,20 @@ export function isPreviewBuild(): boolean {
 }
 
 /**
- * A small pill at the top of every screen of the hosted preview, so nobody mistakes
- * the demo for the real system. Renders nothing on real builds.
+ * A slim strip above every screen of the hosted preview, so nobody mistakes the demo for the
+ * real system. It sits in the page flow (it scrolls away with the page) instead of floating over
+ * the header, so it never covers the logo, the EN/ES toggle or any button. Theme colors, so it
+ * stays readable in light and dark. Renders nothing on real builds.
  */
 export function PreviewBadge() {
   const { language } = useI18n();
   if (!isPreviewBuild()) return null;
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 top-0 z-[1000] flex justify-center p-1">
-      <span
-        className="rounded-pill border px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] backdrop-blur"
-        style={{ background: 'rgba(245, 158, 11, 0.16)', color: '#fbbf24', borderColor: 'rgba(251, 191, 36, 0.45)' }}
-      >
-        {previewBadgeText(language)}
-      </span>
+    <div
+      role="note"
+      className="w-full border-b border-warning/30 bg-warning/10 px-4 py-1 text-center text-[11px] leading-4 font-semibold tracking-[0.06em] text-warning uppercase"
+    >
+      {previewBadgeText(language)}
     </div>
   );
 }

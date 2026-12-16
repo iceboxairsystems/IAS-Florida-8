@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { useExitFallback } from '../lib/useExitFallback';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { useT } from '../providers/I18nProvider';
@@ -105,7 +106,13 @@ export function useToast(): ToastApi {
   return ctx;
 }
 
-function ToastViewport({ items, onDismiss }: { items: ToastItem[]; onDismiss: (id: string) => void }) {
+function ToastViewport({
+  items,
+  onDismiss,
+}: {
+  items: ToastItem[];
+  onDismiss: (id: string) => void;
+}) {
   const t = useT();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -132,6 +139,8 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
   const { icon: Icon, className } = toneStyles[item.tone];
   const duration = item.duration ?? (item.tone === 'error' ? 8000 : 5000);
   const [paused, setPaused] = useState(false);
+  // A dismissed toast never covers the page, even if its exit animation does not finish.
+  const { exiting, gone } = useExitFallback();
   const remaining = useRef(duration);
   const startedAt = useRef(0);
 
@@ -158,12 +167,18 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="pointer-events-auto flex w-full max-w-[420px] items-start gap-3 rounded-lg border border-border bg-surface-2/95 p-3.5 pr-2 shadow-pop backdrop-blur-xl"
+      className={cn(
+        'flex w-full max-w-[420px] items-start gap-3 rounded-lg border border-border bg-surface-2/95 p-3.5 pr-2 shadow-pop backdrop-blur-xl',
+        exiting ? 'pointer-events-none' : 'pointer-events-auto',
+        gone && 'hidden',
+      )}
     >
       <Icon aria-hidden className={cn('mt-0.5 size-5 shrink-0', className)} strokeWidth={2.2} />
       <div className="min-w-0 flex-1 py-0.5">
         <div className="text-[0.9375rem] font-semibold leading-snug text-fg">{item.title}</div>
-        {item.description ? <div className="mt-0.5 text-sm leading-snug text-muted">{item.description}</div> : null}
+        {item.description ? (
+          <div className="mt-0.5 text-sm leading-snug text-muted">{item.description}</div>
+        ) : null}
         {item.action ? (
           <button
             type="button"

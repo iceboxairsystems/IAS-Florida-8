@@ -30,6 +30,7 @@
  *   --real-clock   do not shift the clock (default: the next Tuesday or Thursday, 9:30 AM Miami,
  *                  so "today" has room for the visit whatever the real time is)
  *   --headed       show the browser
+ *   --hold         debugging: start both services, then keep them running (values in the run folder)
  *
  * Requires the local Postgres (`npm run db:start`), openssl and the Playwright Chromium of the
  * e2e suite. Prints PASS/FAIL lines and exits 1 on any failure. Logs: .local/demo-hosted-rehearsal/.
@@ -55,7 +56,7 @@ const PHONE = { width: 390, height: 844 };
 const CLOCK_SHIM = path.join(ROOT, 'e2e', 'support', 'clock.mjs');
 
 const args = new Set(process.argv.slice(2));
-const flags = { build: !args.has('--no-build'), keep: args.has('--keep'), realClock: args.has('--real-clock'), headed: args.has('--headed') };
+const flags = { build: !args.has('--no-build'), keep: args.has('--keep'), realClock: args.has('--real-clock'), headed: args.has('--headed'), hold: args.has('--hold') };
 if (fs.existsSync('/opt/pw-browsers')) process.env.PLAYWRIGHT_BROWSERS_PATH ??= '/opt/pw-browsers';
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // this process talks to its own self-signed terminators
 
@@ -341,7 +342,10 @@ async function newPerson(browser, name, { phone = false, ip }) {
     extraHTTPHeaders: { 'x-forwarded-for': ip },
     ...(phone ? { viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } }),
   });
-  if (clockOffset !== 0) await context.clock.install({ time: now() });
+  // Only Date is shifted (to the demo morning the server uses too); timers, animation frames and Web
+  // Animations keep the browser's real clock, as on a tester's phone. A full fake clock (clock.install)
+  // left the apps' page-change animation half done, an artefact no real browser has.
+  if (clockOffset !== 0) await context.clock.setFixedTime(now());
   const errors = [];
   context.on('page', (page) => {
     page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
@@ -500,6 +504,14 @@ async function main() {
     },
     { critical: true },
   );
+
+  // --hold (debugging only): keep both services running for manual probes; the run's random test
+  // values go to a file in the run folder (git-ignored), never to the console.
+  if (flags.hold) {
+    fs.writeFileSync(path.join(RUN_DIR, 'hold.json'), JSON.stringify({ TEAM_URL, CLIENT_URL, GATE_CODE, DEMO_PASSWORD }, null, 2), { mode: 0o600 });
+    log('holding: services stay up until this process is stopped (Ctrl+C)');
+    await new Promise(() => {});
+  }
 
   await check('a page without the gate cookie answers the gate page (401 HTML); an API call answers 401 demo_gate_required (JSON)', async () => {
     const page = await fetchStatus(`${TEAM_URL}/today`);
@@ -737,6 +749,17 @@ async function main() {
           await expect(nameField).toBeVisible({ timeout: 15_000 });
         } catch (err) {
           await page.screenshot({ path: path.join(RUN_DIR, 'sign-step.png') }).catch(() => undefined);
+          const dom = await page
+            .evaluate(() => {
+              const layers = [...document.querySelectorAll('div.min-w-0')].filter((el) => el.querySelector('h1'));
+              return {
+                path: location.pathname + location.search,
+                headings: [...document.querySelectorAll('h1')].map((h) => h.textContent?.trim()),
+                layers: layers.map((el) => ({ opacity: getComputedStyle(el).opacity, style: el.getAttribute('style'), h1: el.querySelector('h1')?.textContent?.trim() })),
+              };
+            })
+            .catch((e) => ({ error: String(e) }));
+          fs.writeFileSync(path.join(RUN_DIR, 'sign-step.json'), JSON.stringify(dom, null, 2));
           throw new Error(`sign screen did not show the name field (now at ${page.url()}; page errors: ${people.maria.errors.join(' | ') || 'none'}): ${err.message.split('\n')[0]}`);
         }
         await nameField.fill(MARIA.name);
@@ -757,7 +780,7 @@ async function main() {
         await page.getByRole('button', { name: 'Complete job' }).click();
         const complete = page.getByRole('dialog');
         await complete.getByLabel(/Work summary/).fill('Replaced the dual run capacitor. System cooling normally.');
-        await complete.getByRole('button', { name: 'Complete & create invoice' }).click();
+        await complete.getByRole('button', { name: /^(Complete the job|Complete & create invoice|Terminar el trabajo)$/ }).click();
         await expect(page.getByText('Job completed')).toBeVisible();
         const invoices = await db.rows(`SELECT id, status, total_cents FROM invoices WHERE job_id = $1`, [visit.jobId]);
         if (invoices.length !== 1) throw new Error(`${invoices.length} invoices for the job`);
@@ -893,9 +916,17 @@ async function main() {
       notes.push(await noHorizontalOverflow(people.maria.page, 'estimate'));
       return notes.join('; ');
     });
-    await check('the test-version badge shows on both apps', async () => {
-      await expect(people.owner.page.getByRole('status').filter({ hasText: /Test version/ }).first()).toBeVisible();
-      await expect(people.maria.page.getByRole('status').filter({ hasText: /Test version/ }).first()).toBeVisible();
+    await check('the test-version strip shows on both apps and covers nothing on a phone', async () => {
+      await expect(people.owner.page.getByRole('note').filter({ hasText: /Test version/ }).first()).toBeVisible();
+      const { page } = people.maria;
+      await page.goto(`${CLIENT_URL}/`);
+      const strip = page.getByRole('note').filter({ hasText: /Test version/ }).first();
+      await expect(strip).toBeVisible();
+      const stripBox = await strip.boundingBox();
+      const headerBox = await page.locator('header').first().boundingBox();
+      if (!stripBox || !headerBox) throw new Error('strip or header not found');
+      if (stripBox.y + stripBox.height > headerBox.y + 1) throw new Error(`the strip overlaps the header (strip ends at ${stripBox.y + stripBox.height}, header starts at ${headerBox.y})`);
+      return 'above the header, in the page flow';
     });
     for (const person of Object.values(people)) {
       await check(`no console errors, uncaught exceptions or 5xx responses in ${person.name}'s browser`, async () => {

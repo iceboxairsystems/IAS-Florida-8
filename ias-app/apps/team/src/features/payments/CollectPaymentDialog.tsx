@@ -12,6 +12,7 @@ import {
   Skeleton,
   useFormatters,
 } from '@ias/ui';
+import { isPreviewBuild } from '../../components/PreviewBadge';
 import { errorMessage } from '../../lib/errors';
 import type { CollectPaymentDialogProps } from './index';
 import { useInvoice, useRecordOfflinePayment, useRefreshAfterPayment } from './api';
@@ -46,13 +47,15 @@ export function CollectPaymentDialog({
   const f = useFormatters();
   const invoice = useInvoice(invoiceId, open);
   const refresh = useRefreshAfterPayment();
-  const [method, setMethod] = useState<Method>('card');
+  // The hosted test version has no card processing (no Stripe keys): it starts on cash. Card stays
+  // selectable and explains that cards are off, as everywhere else Stripe is not set up.
+  const [method, setMethod] = useState<Method>(isPreviewBuild() ? 'cash' : 'card');
   const [success, setSuccess] = useState<Success | null>(null);
 
   useEffect(() => {
     if (open) {
       setSuccess(null);
-      setMethod('card');
+      setMethod(isPreviewBuild() ? 'cash' : 'card');
     }
   }, [open]);
 
