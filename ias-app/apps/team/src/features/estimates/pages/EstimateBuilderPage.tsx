@@ -33,6 +33,7 @@ import { useAddOption, useEstimate, useIsOwner, useIsTechnician, useUpdateEstima
 import { STICKY_BAR_CLASS, useStickyBarSpace } from '../../field/stickyBar';
 import { estimateDictionaries, useEstimatesT } from '../i18n';
 import { defaultOptionId } from '../totals';
+import { usePageTitle } from '../../../lib/title';
 
 /** Where "back" goes: the screen we came from, else the list. Only same-app paths are accepted. */
 export function safeFrom(from: string | null): string | null {
@@ -43,6 +44,7 @@ export function EstimateBuilderPage() {
   const { id = '' } = useParams();
   const t = useEstimatesT();
   const query = useEstimate(id);
+  usePageTitle(query.data ? `${query.data.numberLabel} ${query.data.title}` : t('estimates.title'));
   if (query.isPending) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">

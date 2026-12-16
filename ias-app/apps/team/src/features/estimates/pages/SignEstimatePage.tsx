@@ -46,8 +46,9 @@ import { paymentsDictionaries } from '../../payments/i18n';
 import { useEstimate, useSendEstimate, useSignEstimate } from '../api';
 import { TotalsCard } from '../components/TotalsCard';
 import { estimateDictionaries, useEstimatesT } from '../i18n';
-import { defaultOptionId, shortHash } from '../totals';
+import { defaultOptionId, shortHash, unpricedLines } from '../totals';
 import { safeFrom } from './EstimateBuilderPage';
+import { usePageTitle } from '../../../lib/title';
 
 const signDictionaries = mergeDictionaries(estimateDictionaries, paymentsDictionaries);
 
@@ -68,6 +69,7 @@ export function SignEstimatePage() {
   const language = chosenLanguage ?? query.data?.customer.language ?? appLanguage;
   const exitTo = from ?? `/estimates/${id}`;
   const toast = useToast();
+  usePageTitle(query.data ? `${query.data.numberLabel} · ${query.data.title}` : null);
 
   // The customer is holding the phone: clear the technician's pending messages.
   useEffect(() => {
@@ -307,6 +309,8 @@ function ReviewStep({
   const send = useSendEstimate(estimate.id);
   const [error, setError] = useState<string | null>(null);
   const empty = estimate.options.filter((o) => o.lines.length === 0);
+  // A chosen option with a "quote on site" item still at $0 can't be signed.
+  const unpriced = option ? unpricedLines(option) : [];
   const validUntil = estimate.validUntil;
 
   const proceed = () => {
@@ -422,6 +426,14 @@ function ReviewStep({
           {t('estimates.send.emptyOptions', { names: empty.map((o) => o.name).join(', ') })}
         </p>
       ) : null}
+      {unpriced.length ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm font-semibold text-fg"
+        >
+          {t('estimates.send.unpricedLines', { names: unpriced.map((l) => l.description).join(', ') })}
+        </p>
+      ) : null}
       {error ? (
         <p
           role="alert"
@@ -437,7 +449,7 @@ function ReviewStep({
           fullWidth
           className="h-16 text-lg shadow-pop"
           onClick={proceed}
-          disabled={!option || option.lines.length === 0 || (draft && empty.length > 0)}
+          disabled={!option || option.lines.length === 0 || unpriced.length > 0 || (draft && empty.length > 0)}
           loading={send.isPending}
           iconLeft={<PenLine aria-hidden />}
         >
