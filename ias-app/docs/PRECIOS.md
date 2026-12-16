@@ -223,6 +223,11 @@ Parecen el mismo servicio con dos nombres (la lista vieja con códigos `S-0xxx` 
 | S-0830 Diagnostic Service (Residential) ($150) | DIAG-RES Diagnostic / Estimate Visit ($105.93) |
 | S-0710 Add 410-A Refrigerant per lb ($200, servicio) | M-0109 Refrigerant R-410A ($0, material) y M-0261 R-410A refrigerant ($95/lb, comercial) |
 
+Los dos pares que tenían el mismo nombre en español ya se distinguen: S-0260 "Reemplazo de bomba de
+condensado" / S-9025 "Cambio de bomba de condensado", y S-0360 "Reparación o cambio de aspa del
+ventilador del condensador" (su descripción ofrece reparar o cambiar) / S-9010 "Cambio de aspa del
+ventilador del condensador".
+
 También: S-0940 "Install Ductless Mini Split System" ($2,800) frente a S-9050 "Install 2.5-Ton Mini
 Split HVAC System" ($9,500): parecen cosas distintas (¿una zona vs. sistema completo?), confirmar.
 
@@ -247,8 +252,9 @@ Exportar / Importar CSV, que ahora incluye las columnas `subcategory`, `part_num
 
 ## 10. Para revisar
 
-1. **Traducciones al español** (`translations.json`): 420 nombres y 132 descripciones escritas por el
-   equipo de desarrollo para clientes de Miami. Falta la revisión del negocio: términos preferidos
+1. **Traducciones al español** (`translations.json`): 420 nombres y 408 descripciones escritas por el
+   equipo de desarrollo para clientes de Miami (los 12 materiales que no traen descripción en inglés
+   tampoco la tienen en español). Falta la revisión del negocio: términos preferidos
    (serpentín / coil, manejadora / air handler, soplador / blower), tono y nombres comerciales.
    Se cambian desde la app (Nombre en español) o editando el archivo y reimportando con `force`.
 2. **La discrepancia del diagnóstico** ($150 vs $105.93) y del recargo fuera de horario ($350 - $105.93
