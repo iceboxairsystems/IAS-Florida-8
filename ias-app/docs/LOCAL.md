@@ -111,29 +111,37 @@ IAS Florida — local version (demo)
 ✓ Everything is up.
 ```
 
-y después un recuadro con las dos direcciones y las cuentas de prueba:
+y después un recuadro con las dos direcciones y las cuentas de prueba (tal cual
+lo imprime el programa, en inglés y en español):
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ IAS Florida is running on this computer (demo data)                  │
-│                                                                      │
-│ IAS Team     staff app / app del equipo      http://localhost:5174   │
-│ IAS Florida  customer app / app de clientes  http://127.0.0.1:5173   │
-│                                                                      │
-│ IAS Team sign-in — password / contraseña: IAS-Demo-Pass-2026         │
-│   owner@demo.iasflorida.com      owner / dueño                       │
-│   dispatch@demo.iasflorida.com   dispatcher / despacho               │
-│   carlos@demo.iasflorida.com     technician / técnico                │
-│   mike@demo.iasflorida.com       technician / técnico                │
-│                                                                      │
-│ IAS Florida (customers) sign-in — phone / teléfono:                  │
-│   (305) 555-0110  María Rodríguez    customer / cliente              │
-│   (305) 555-0150  Patricia Morales   sign-up to approve              │
-│   En esta demo los clientes entran solo con el número (sin código).  │
-│                                                                      │
-│ Stop: press Ctrl+C in this window.   Detener: Ctrl+C en esta ventana.│
-└──────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│ IAS Florida is running on this computer (demo data)                    │
+│ IAS Florida está funcionando en esta computadora (datos de ejemplo)    │
+│                                                                        │
+│ IAS Team     staff app / app del equipo      http://localhost:5174     │
+│ IAS Florida  customer app / app de clientes  http://127.0.0.1:5173     │
+│                                                                        │
+│ IAS Team sign-in — password / contraseña: IAS-Demo-Pass-2026           │
+│   owner@demo.iasflorida.com       owner / dueño                        │
+│   dispatch@demo.iasflorida.com    dispatcher / despacho                │
+│   carlos@demo.iasflorida.com      technician / técnico                 │
+│   mike@demo.iasflorida.com        technician / técnico                 │
+│                                                                        │
+│ IAS Florida (customers) sign-in — phone / teléfono:                    │
+│   (305) 555-0110  María Rodríguez    customer / cliente                │
+│   (305) 555-0150  Patricia Morales   sign-up to approve / por aprobar  │
+│   Customers sign in with the phone number alone in this demo (no code).│
+│   En esta demo los clientes entran solo con el número de teléfono (sin │
+│   código).                                                             │
+│                                                                        │
+│ Stop: press Ctrl+C in this window.   Detener: Ctrl+C en esta ventana.  │
+└────────────────────────────────────────────────────────────────────────┘
 ```
+
+Debajo del recuadro el programa recuerda que en esta demo la verificación en
+dos pasos está apagada y que los mensajes que el sistema "envía" (textos y
+correos) van apareciendo en esa misma ventana.
 
 El navegador se abre solo con las dos aplicaciones. Si no se abre, escribe
 las direcciones a mano:
