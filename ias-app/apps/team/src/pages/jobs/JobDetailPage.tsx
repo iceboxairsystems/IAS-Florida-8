@@ -17,12 +17,14 @@ import {
   Snowflake,
   XCircle,
   Zap,
+  RotateCcw,
 } from 'lucide-react';
 import {
   AddressLink,
   Avatar,
   Badge,
   Button,
+  ConfirmDialog,
   Card,
   CardHeader,
   Dialog,
@@ -55,7 +57,7 @@ import {
   type JobType,
   type Refrigerant,
 } from '@ias/shared';
-import { useCancelJob, useJob, useJobTimeline, useUpdateJob } from '../../api/jobs';
+import { useCancelJob, useJob, useJobTimeline, useReopenJob, useUpdateJob } from '../../api/jobs';
 import { useCreateEstimate, useInvoiceFromJob, useJobInvoice } from '../../api/invoices';
 import { useWho } from '../../auth/AuthProvider';
 import { hasPermission } from '../../auth/logic';
@@ -105,7 +107,9 @@ function JobView({ job, back }: { job: JobDetailDto; back: ReturnType<typeof use
   const who = useWho();
   const canSchedule = hasPermission(who, 'jobs.schedule');
   const [tab, setTab] = useState('overview');
-  const [dialog, setDialog] = useState<'schedule' | 'cancel' | 'edit' | 'afterHours' | null>(null);
+  const [dialog, setDialog] = useState<'schedule' | 'cancel' | 'edit' | 'afterHours' | 'reopen' | null>(null);
+  const reopen = useReopenJob(job.id);
+  const toast = useToast();
   const timeline = useJobTimeline(job.id);
   const open = job.status !== 'completed' && job.status !== 'canceled';
   const reschedulable = job.status === 'scheduled' || job.status === 'unscheduled';
@@ -158,14 +162,36 @@ function JobView({ job, back }: { job: JobDetailDto; back: ReturnType<typeof use
       />
 
       {job.status === 'canceled' ? (
-        <div className="mb-5 flex items-start gap-3 rounded-lg border border-border bg-surface-2/60 px-4 py-3 text-sm">
+        <div className="mb-5 flex flex-wrap items-start gap-3 rounded-lg border border-border bg-surface-2/60 px-4 py-3 text-sm">
           <XCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-subtle" />
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="font-semibold">{job.canceledAt ? t('job.canceledOn', { date: f.dateTime(job.canceledAt) }) : t('job.canceled')}</div>
             {job.cancelReason ? <p className="text-muted">{t('job.cancelReasonLabel', { reason: job.cancelReason })}</p> : null}
           </div>
+          {canSchedule ? (
+            // A cancellation by mistake (or a customer who calls back) must not force a new job.
+            <Button variant="outline" size="sm" iconLeft={<RotateCcw aria-hidden />} onClick={() => setDialog('reopen')}>
+              {t('job.reopen')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
+      <ConfirmDialog
+        open={dialog === 'reopen'}
+        onClose={() => setDialog(null)}
+        title={t('job.reopenTitle', { number: job.displayNumber })}
+        description={t('job.reopenBody')}
+        confirmLabel={t('job.reopen')}
+        onConfirm={async () => {
+          try {
+            await reopen.mutateAsync();
+            toast.success(t('job.reopened'));
+          } catch (err) {
+            toast.error(errorMessage(err, t('common.errorRetry')));
+            throw err;
+          }
+        }}
+      />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">

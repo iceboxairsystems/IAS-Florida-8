@@ -138,3 +138,17 @@ export function useCancelJob(id: string) {
     onSuccess: invalidate,
   });
 }
+
+/**
+ * Canceled → unscheduled again (same number, history and request link).
+ * TODO(fixer-api): POST /team/jobs/:id/reopen is being added with its contract in @ias/shared;
+ * this hook codes against that path and a JobDto answer (like cancel). Switch to the shared
+ * input/output types once they land.
+ */
+export function useReopenJob(id: string) {
+  const invalidate = useInvalidateJobs();
+  return useMutation({
+    mutationFn: () => api.post<JobDto>(`/team/jobs/${id}/reopen`),
+    onSuccess: invalidate,
+  });
+}
